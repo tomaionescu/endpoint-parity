@@ -1,0 +1,28 @@
+id: tool-result-parts
+description: Same as tool-result-string, but the result is an array of text parts, which the API allows. Templates that expect a string render it empty (the GLM-5.1 bug).
+messages:
+  - {role: user, content: "What is the weather in Paris?"}
+  - role: assistant
+    content: null
+    tool_calls:
+      - id: call_weather_1
+        type: function
+        function: {name: get_weather, arguments: "{\"city\": \"Paris\"}"}
+  - role: tool
+    tool_call_id: call_weather_1
+    content:
+      - {type: text, text: '{"temperature_c": 22, "sky": "clear"}'}
+tools:
+  - type: function
+    function:
+      name: get_weather
+      description: Get the current weather for a city.
+      parameters:
+        type: object
+        properties:
+          city: {type: string, description: City name}
+          unit: {type: string, enum: [celsius, fahrenheit]}
+        required: [city]
+expect:
+  tool_call: none
+  content_contains: "22"

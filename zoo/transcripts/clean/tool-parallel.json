@@ -1,0 +1,38 @@
+{
+ "fixture": "tool-parallel",
+ "source": "synthetic",
+ "nonstream": {
+  "id": "chatcmpl-zoo",
+  "object": "chat.completion",
+  "model": "zoo",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": null,
+     "tool_calls": [
+      {
+       "id": "call_zoo_0",
+       "type": "function",
+       "function": {
+        "name": "get_weather",
+        "arguments": "{\"city\": \"Paris\"}"
+       }
+      },
+      {
+       "id": "call_zoo_1",
+       "type": "function",
+       "function": {
+        "name": "get_weather",
+        "arguments": "{\"city\": \"Rome\"}"
+       }
+      }
+     ]
+    },
+    "finish_reason": "tool_calls"
+   }
+  ]
+ },
+ "stream": null
+}

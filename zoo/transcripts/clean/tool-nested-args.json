@@ -1,0 +1,30 @@
+{
+ "fixture": "tool-nested-args",
+ "source": "synthetic",
+ "nonstream": {
+  "id": "chatcmpl-zoo",
+  "object": "chat.completion",
+  "model": "zoo",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": null,
+     "tool_calls": [
+      {
+       "id": "call_zoo_0",
+       "type": "function",
+       "function": {
+        "name": "create_event",
+        "arguments": "{\"title\": \"Design review\", \"start\": {\"date\": \"2027-01-14\", \"time\": \"10:30\"}, \"attendees\": [{\"name\": \"Ana\", \"email\": \"ana@example.com\"}, {\"name\": \"Luc\", \"email\": \"luc@example.com\"}]}"
+       }
+      }
+     ]
+    },
+    "finish_reason": "tool_calls"
+   }
+  ]
+ },
+ "stream": null
+}

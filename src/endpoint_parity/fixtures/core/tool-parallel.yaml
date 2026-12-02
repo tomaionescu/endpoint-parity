@@ -1,0 +1,18 @@
+id: tool-parallel
+description: A question that needs two calls. If the server returns two, a streamed answer must keep them under separate indexes.
+messages:
+  - {role: user, content: "Get the weather in Paris and the weather in Rome. Call the tool once per city."}
+tools:
+  - type: function
+    function:
+      name: get_weather
+      description: Get the current weather for a city.
+      parameters:
+        type: object
+        properties:
+          city: {type: string, description: City name}
+          unit: {type: string, enum: [celsius, fahrenheit]}
+        required: [city]
+expect:
+  tool_call: likely
+  tool_name: get_weather

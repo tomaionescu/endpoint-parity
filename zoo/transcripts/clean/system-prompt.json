@@ -1,0 +1,20 @@
+{
+ "fixture": "system-prompt",
+ "source": "synthetic",
+ "nonstream": {
+  "id": "chatcmpl-zoo",
+  "object": "chat.completion",
+  "model": "zoo",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "Paris."
+    },
+    "finish_reason": "stop"
+   }
+  ]
+ },
+ "stream": null
+}

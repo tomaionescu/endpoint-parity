@@ -1,0 +1,20 @@
+{
+ "fixture": "plain-chat",
+ "source": "synthetic",
+ "nonstream": {
+  "id": "chatcmpl-zoo",
+  "object": "chat.completion",
+  "model": "zoo",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "A clear daytime sky is blue."
+    },
+    "finish_reason": "stop"
+   }
+  ]
+ },
+ "stream": null
+}

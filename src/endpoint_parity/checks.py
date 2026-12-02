@@ -1,0 +1,236 @@
+"""Checks: pure functions from (fixture, what the server sent) to verdicts. No network.
+
+Outcomes, worst first:
+  fail          the response is broken for a client, whatever the cause
+  warn          legal, but known to break strict clients
+  inconclusive  the model may simply have chosen this; not evidence of a server bug
+  skipped       the request never got an answer (network, rate limit)
+  pass
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import asdict, dataclass
+
+from . import sse
+from .fixture import Fixture
+
+OUTCOMES = ("fail", "warn", "inconclusive", "skipped", "pass")
+
+# Tool-call syntax of common model families. In `content` it means the server
+# did not turn the model's call into structured `tool_calls`.
+_MARKUP = re.compile(
+    r"</?tool_call>|</?tool_calls>|<\|tool_call|<｜tool▁call|\[TOOL_CALLS\]|<function=|<\|python_tag\|>"
+)
+
+
+@dataclass
+class Attempt:
+    fixture: str
+    mode: str
+    status: int | None = None
+    raw: str = ""
+    transport_error: str | None = None
+    latency_ms: int = 0
+    retries: int = 0
+
+
+@dataclass
+class Verdict:
+    fixture: str
+    mode: str  # "nonstream", "stream" or "both"
+    check: str
+    outcome: str
+    detail: str = ""
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def schema_errors(value, schema: dict, path: str = "arguments") -> list[str]:
+    """Check a value against the JSON Schema subset tool definitions use.
+
+    shortcut: covers type, required, properties, items and enum only;
+    switch to the jsonschema package when a fixture needs more.
+    """
+    types = {
+        "object": dict, "array": list, "string": str, "boolean": bool,
+        "integer": int, "number": (int, float),
+    }
+    expected = schema.get("type")
+    if expected in types:
+        ok = isinstance(value, types[expected])
+        if expected in ("integer", "number") and isinstance(value, bool):
+            ok = False
+        if not ok:
+            return [f"{path}: expected {expected}, got {type(value).__name__}"]
+    if "enum" in schema and value not in schema["enum"]:
+        return [f"{path}: {value!r} is not one of {schema['enum']}"]
+    errors = []
+    if isinstance(value, dict):
+        for key in schema.get("required", []):
+            if key not in value:
+                errors.append(f"{path}: missing required '{key}'")
+        for key, sub in (schema.get("properties") or {}).items():
+            if key in value:
+                errors += schema_errors(value[key], sub, f"{path}.{key}")
+    if isinstance(value, list) and isinstance(schema.get("items"), dict):
+        for i, item in enumerate(value):
+            errors += schema_errors(item, schema["items"], f"{path}[{i}]")
+    return errors
+
+
+def _message_checks(fx: Fixture, mode: str, message: dict, finish: str | None) -> list[Verdict]:
+    out: list[Verdict] = []
+
+    def add(check: str, outcome: str, detail: str = "") -> None:
+        out.append(Verdict(fx.id, mode, check, outcome, detail))
+
+    content = message.get("content")
+    content = content if isinstance(content, str) else ""
+    calls = message.get("tool_calls") or []
+    if not isinstance(calls, list) or not all(isinstance(c, dict) for c in calls):
+        add("response.shape", "fail", f"tool_calls is not a list of objects: {json.dumps(calls)[:120]}")
+        return out
+    truncated = finish == "length"
+    forced = fx.tool_choice == "required" or isinstance(fx.tool_choice, dict)
+    markup = _MARKUP.search(content)
+    if markup:
+        # A call cut off by max_tokens is correctly left in content.
+        add("tool.markup_in_content", "inconclusive" if truncated else "fail",
+            f"content holds raw tool-call markup {markup.group(0)!r}: the call was not parsed into tool_calls"
+            + (" (output hit max_tokens, the call may be unfinished)" if truncated else ""))
+
+    names = []
+    offered = {tool["function"]["name"] for tool in fx.tools}
+    for i, call in enumerate(calls):
+        fn = call.get("function") or {}
+        if not isinstance(fn, dict):
+            add("response.shape", "fail", f"call {i}: function is not an object")
+            continue
+        name = fn.get("name")
+        names.append(name)
+        if not isinstance(name, str) or not name:
+            add("tool.unknown_name", "fail", f"call {i}: the call has no usable name ({name!r})")
+        elif name not in offered:
+            # Under tool_choice auto, servers pass through whatever name the model wrote.
+            add("tool.unknown_name", "fail" if forced else "inconclusive",
+                f"call {i}: name {name!r} is not one of the offered tools")
+        if not call.get("id"):
+            add("tool.missing_id", "warn", f"call {i} has no id; clients cannot send its result back")
+        args = fn.get("arguments")
+        if not isinstance(args, str):
+            add("tool.arguments_not_string", "fail",
+                f"call {i}: arguments must be a JSON-encoded string, got {type(args).__name__}")
+            continue
+        try:
+            parsed = json.loads(args)
+        except json.JSONDecodeError as err:
+            add("tool.arguments_invalid_json", "inconclusive" if truncated else "fail",
+                f"call {i}: {err.msg} at {err.pos}" + (" (output hit max_tokens)" if truncated else ""))
+            continue
+        if not isinstance(parsed, dict):
+            add("tool.arguments_not_object", "fail" if forced else "inconclusive",
+                f"call {i}: arguments decode to {type(parsed).__name__}, not an object")
+            continue
+        schema = fx.tool_schema(name) if isinstance(name, str) else None
+        if schema:
+            errors = schema_errors(parsed, schema)
+            if errors:
+                # Without constrained decoding a model can break the schema by itself.
+                add("tool.arguments_schema", "inconclusive", f"call {i}: " + "; ".join(errors[:3]))
+
+    # OpenAI and vLLM report "stop" when tool_choice names one function.
+    named_stop = isinstance(fx.tool_choice, dict) and finish == "stop"
+    if calls and finish not in ("tool_calls", "length", None) and not named_stop:
+        add("finish_reason.mismatch", "warn",
+            f"tool_calls present but finish_reason is {finish!r}; strict clients ignore the calls")
+
+    want = fx.expect["tool_call"]
+    if want == "none" and calls:
+        if not fx.tools:
+            add("tool.unexpected_call", "fail", "a tool call was returned although no tools were offered")
+        else:
+            add("tool.unexpected_call", "inconclusive",
+                f"expected a text answer, got a call to {names}; after a tool result this often means the result was rendered empty")
+    elif want != "none" and not calls and not markup:
+        if want == "required" and forced and not truncated:
+            add("tool.required_missing", "fail", f"tool_choice {fx.tool_choice!r} forces a call; the server answered 200 without one, so it accepted the setting and ignored it")
+        else:
+            add("tool.not_called", "inconclusive", "the model did not call a tool")
+    wanted_name = fx.expect.get("tool_name")
+    if wanted_name and calls and wanted_name not in names and all(n in offered for n in names):
+        add("tool.wrong_name", "fail" if isinstance(fx.tool_choice, dict) else "inconclusive",
+            f"expected a call to {wanted_name!r}, got {names}")
+
+    if not calls and not content.strip():
+        # A reasoning model can spend its whole answer thinking, or stop right after.
+        add("content.empty", "inconclusive", f"no content and no tool calls (finish_reason {finish!r})")
+    needle = fx.expect.get("content_contains")
+    if needle and not calls and needle not in content:
+        add("content.missing_fact", "inconclusive", f"the answer does not mention {needle!r}")
+    return out
+
+
+def _parse_nonstream(fx: Fixture, attempt: Attempt) -> tuple[dict | None, str | None, list[Verdict]]:
+    try:
+        body = json.loads(attempt.raw)
+        choice = body["choices"][0]
+        message = choice["message"]
+        if not isinstance(message, dict):
+            raise TypeError("message is not an object")
+        return message, choice.get("finish_reason"), []
+    except (json.JSONDecodeError, KeyError, IndexError, TypeError) as err:
+        detail = f"no choices[0].message in the body ({type(err).__name__}): {attempt.raw[:120]!r}"
+        return None, None, [Verdict(fx.id, "nonstream", "response.shape", "fail", detail)]
+
+
+def evaluate(fx: Fixture, attempts: dict[str, Attempt]) -> list[Verdict]:
+    verdicts: list[Verdict] = []
+    messages: dict[str, dict] = {}
+    for mode, attempt in attempts.items():
+        if attempt.transport_error:
+            verdicts.append(Verdict(fx.id, mode, "transport", "skipped", attempt.transport_error))
+            continue
+        if attempt.status != 200:
+            verdicts.append(Verdict(fx.id, mode, "http.rejected", "fail",
+                                    f"HTTP {attempt.status} for a valid request: {attempt.raw[:200]!r}"))
+            continue
+        before = len(verdicts)
+        if mode == "stream":
+            result = sse.reassemble(attempt.raw)
+            if result.error is not None:
+                verdicts.append(Verdict(fx.id, mode, "stream.error_event", "fail",
+                                        f"the server sent an error inside the stream: {json.dumps(result.error)[:200]}"))
+            for v in result.violations:
+                severity, text = sse.RULES[v.rule]
+                verdicts.append(Verdict(fx.id, mode, f"stream.{v.rule}", "fail" if severity == "spec" else "warn",
+                                        f"{text} (event {v.event}{': ' + v.detail if v.detail else ''})"))
+            message, finish = result.message, result.finish_reason
+        else:
+            message, finish, shape = _parse_nonstream(fx, attempt)
+            verdicts += shape
+        if message is not None:
+            verdicts += _message_checks(fx, mode, message, finish)
+            if not any(v.check == "response.shape" for v in verdicts[before:]):
+                messages[mode] = message
+        if len(verdicts) == before:
+            verdicts.append(Verdict(fx.id, mode, "ok", "pass"))
+
+    if len(messages) == 2:
+        shapes = {
+            mode: sorted(str((c.get("function") or {}).get("name") or "") for c in m.get("tool_calls") or [])
+            for mode, m in messages.items()
+        }
+        if shapes["stream"] != shapes["nonstream"]:
+            # The same request at temperature 0 gave a different kind of answer.
+            # Evidence of a streaming-parser bug only if markup leaked, which is reported above.
+            verdicts.append(Verdict(fx.id, "both", "stream.shape_differs", "inconclusive",
+                                    f"non-streamed tool calls {shapes['nonstream']}, streamed {shapes['stream']}"))
+    return verdicts
+
+
+def worst(verdicts: list[Verdict]) -> str:
+    return min((v.outcome for v in verdicts), key=OUTCOMES.index, default="pass")

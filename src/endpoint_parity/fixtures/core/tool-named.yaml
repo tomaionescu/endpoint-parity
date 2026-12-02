@@ -1,0 +1,28 @@
+id: tool-named
+description: Two tools, tool_choice names one of them. The call must be to that tool.
+messages:
+  - {role: user, content: "Tell me about Lisbon."}
+tools:
+  - type: function
+    function:
+      name: get_weather
+      description: Get the current weather for a city.
+      parameters:
+        type: object
+        properties:
+          city: {type: string, description: City name}
+          unit: {type: string, enum: [celsius, fahrenheit]}
+        required: [city]
+  - type: function
+    function:
+      name: get_time
+      description: Get the current local time for a city.
+      parameters:
+        type: object
+        properties:
+          city: {type: string}
+        required: [city]
+tool_choice: {type: function, function: {name: get_time}}
+expect:
+  tool_call: required
+  tool_name: get_time

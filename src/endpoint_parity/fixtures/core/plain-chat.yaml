@@ -1,0 +1,4 @@
+id: plain-chat
+description: One user turn, no tools. The answer must be text and must not contain a tool call.
+messages:
+  - {role: user, content: "Reply with one short sentence: what colour is a clear daytime sky?"}

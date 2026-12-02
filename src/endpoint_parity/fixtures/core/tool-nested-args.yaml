@@ -1,0 +1,33 @@
+id: tool-nested-args
+description: Arguments with a nested object and an array of objects. Parsers that handle flat arguments can break here.
+messages:
+  - role: user
+    content: "Create a calendar event titled Design review on 2027-01-14 at 10:30 with Ana (ana@example.com) and Luc (luc@example.com)."
+tools:
+  - type: function
+    function:
+      name: create_event
+      description: Create a calendar event.
+      parameters:
+        type: object
+        properties:
+          title: {type: string}
+          start:
+            type: object
+            properties:
+              date: {type: string, description: "YYYY-MM-DD"}
+              time: {type: string, description: "HH:MM"}
+            required: [date, time]
+          attendees:
+            type: array
+            items:
+              type: object
+              properties:
+                name: {type: string}
+                email: {type: string}
+              required: [name, email]
+        required: [title, start, attendees]
+tool_choice: required
+expect:
+  tool_call: required
+  tool_name: create_event

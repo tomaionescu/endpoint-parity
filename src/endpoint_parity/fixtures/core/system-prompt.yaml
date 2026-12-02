@@ -1,0 +1,7 @@
+id: system-prompt
+description: A system message before the user turn. Some templates drop or move it.
+messages:
+  - {role: system, content: "You are a terse assistant. Answer in at most five words."}
+  - {role: user, content: "What is the capital of France?"}
+expect:
+  content_contains: Paris
