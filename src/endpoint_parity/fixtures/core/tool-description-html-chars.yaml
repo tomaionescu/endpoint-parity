@@ -1,0 +1,17 @@
+id: tool-description-html-chars
+description: A tool description with the characters <, > and &. JSON encoders written for web pages escape them, so the model reads < where the client wrote <.
+messages:
+  - {role: user, content: "Search for llama.cpp release notes. Use the tool."}
+tools:
+  - type: function
+    function:
+      name: search
+      description: Search the web. Returns <= 10 results & never more; use quotes for an exact match, e.g. a > b.
+      parameters:
+        type: object
+        properties:
+          query: {type: string}
+        required: [query]
+expect:
+  tool_call: likely
+  tool_name: search

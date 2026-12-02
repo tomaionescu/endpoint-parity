@@ -1,0 +1,29 @@
+id: tool-history-nested-args
+description: The history holds a tool call whose arguments contain a nested object. The server must write the old call back into the prompt the way the template does.
+messages:
+  - {role: user, content: "What is the weather in Paris, in celsius, with wind?"}
+  - role: assistant
+    content: null
+    tool_calls:
+      - id: call_forecast_1
+        type: function
+        function: {name: get_forecast, arguments: "{\"city\": \"Paris\", \"options\": {\"unit\": \"celsius\", \"wind\": true}}"}
+  - {role: tool, tool_call_id: call_forecast_1, content: '{"temperature_c": 22, "wind_kmh": 9}'}
+tools:
+  - type: function
+    function:
+      name: get_forecast
+      description: Get the weather forecast for a city.
+      parameters:
+        type: object
+        properties:
+          city: {type: string}
+          options:
+            type: object
+            properties:
+              unit: {type: string, enum: [celsius, fahrenheit]}
+              wind: {type: boolean}
+        required: [city]
+expect:
+  tool_call: none
+  content_contains: "22"

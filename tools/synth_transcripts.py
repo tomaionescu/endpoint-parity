@@ -27,6 +27,8 @@ ANSWERS = {
     "tool-result-string": "It is 22 °C and clear in Paris.",
     "tool-result-parts": "It is 22 °C and clear in Paris.",
     "tool-parallel": [call(0, "get_weather", city="Paris"), call(1, "get_weather", city="Rome")],
+    "tool-description-html-chars": [call(0, "search", query="llama.cpp release notes")],
+    "tool-history-nested-args": "It is 22 °C in Paris with a 9 km/h wind.",
 }
 
 out = Path(__file__).parent.parent / "zoo" / "transcripts" / "clean"

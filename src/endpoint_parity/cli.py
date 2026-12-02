@@ -22,9 +22,10 @@ def markdown(verdicts: list[Verdict], base_url: str, model: str) -> str:
     by_fixture: dict[str, list[Verdict]] = {}
     for v in verdicts:
         by_fixture.setdefault(v.fixture, []).append(v)
-    totals = Counter(worst(vs) for vs in by_fixture.values())
+    real = [vs for fixture, vs in by_fixture.items() if fixture != "(all)"]  # "(all)" carries run-wide notices
+    totals = Counter(worst(vs) for vs in real)
     lines = [
-        f"# Endpoint Parity report\n\nEndpoint `{base_url}`, model `{model}`, {len(by_fixture)} fixtures.\n",
+        f"# Endpoint Parity report\n\nEndpoint `{base_url}`, model `{model}`, {len(real)} fixtures.\n",
         "  ".join(f"**{totals[o]} {o}**" for o in OUTCOMES if totals[o]) + "\n",
         "| Fixture | Result | Mode | Check | Detail |", "|---|---|---|---|---|",
     ]
@@ -47,12 +48,25 @@ def check(args: argparse.Namespace) -> int:
         if not fixtures:
             print(f"error: no fixture named {args.only}", file=sys.stderr)
             return 2
+    reference = None
+    if args.reference:
+        from .reference import Reference
+        try:
+            options = json.loads(args.reference_options) if args.reference_options else {}
+            if not isinstance(options, dict):
+                raise ValueError("--reference-options must be a JSON object")
+            reference = Reference(Path(args.reference), **options)
+            reference.prompt(fixtures[0])  # a missing chat template shows up on the first render
+        except (OSError, ValueError, TypeError) as err:
+            print(f"error: --reference: {err}", file=sys.stderr)
+            return 2
     verdicts = asyncio.run(run(
         fixtures, args.base_url, args.model,
         api_key=os.environ.get(args.api_key_env),
         concurrency=args.concurrency,
         timeout=args.timeout,
         record_dir=Path(args.record) if args.record else None,
+        reference=reference,
     ))
     answered = [v for v in verdicts if v.outcome != "skipped"]
     if answered and all(v.check == "http.rejected" for v in answered):
@@ -99,6 +113,8 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--concurrency", type=int, default=2)
     c.add_argument("--timeout", type=float, default=120.0, help="seconds per request")
     c.add_argument("--out", help="directory for report.md and run.json")
+    c.add_argument("--reference", help="directory with the model's tokenizer files; turns on prompt parity")
+    c.add_argument("--reference-options", help='JSON object of chat-template options, for example \'{"enable_thinking": false}\'')
     c.add_argument("--record", help="directory to save raw answers as bug-zoo transcripts")
     c.set_defaults(func=check)
 

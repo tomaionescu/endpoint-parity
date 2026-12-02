@@ -8,7 +8,7 @@ model. They build the prompt and parse the model's output back into structured
 `tool_calls`. When that goes wrong the request still returns HTTP 200. The only
 symptom is an agent that loops, or a tool call printed as text.
 
-**Status: week 1 of 12. Early and incomplete.** See [What works today](#what-works-today).
+**Status: week 2 of 12. Early and incomplete.** See [What works today](#what-works-today).
 
 ## Try it in one minute, without a model
 
@@ -36,11 +36,30 @@ uv run parity check --base-url http://localhost:8080/v1 --model your-model --out
 ```
 
 - The API key, if any, is read from the `PARITY_API_KEY` environment variable. It is never written to disk.
-- Requests use `temperature: 0`, `seed: 0` and small `max_tokens`. A full run is 20 requests.
+- Requests use `temperature: 0`, `seed: 0` and `max_tokens: 1024`. A full run is 24 requests.
 - Exit code 0: no failure. 1: at least one failure. 2: bad arguments, or no request got an answer.
 
 **Only point this at endpoints you own or are allowed to test.** Some commercial
 providers forbid benchmarking in their terms of service.
+
+## Compare the server's prompt with the model's own template
+
+```bash
+uv sync --extra reference
+uv run parity check --base-url http://localhost:8080/v1 --model your-model --reference path/to/tokenizer-files
+```
+
+`--reference` is a directory with the tokenizer files and chat template the
+model's authors published (no weights). The tool asks the server for the prompt
+it builds for each fixture and compares it with what the reference template
+builds. No text is generated, so the model cannot be the cause of a difference.
+
+- llama.cpp: uses `/apply-template` and `/tokenize`; text and token ids are compared.
+- Ollama: uses an undocumented debug field, `_debug_render_only`; text only. It can disappear in any release.
+- Other servers: reported as `skipped`.
+- `--reference-options '{"enable_thinking": false}'` passes template options to both sides.
+
+A prompt that differs only in the order of JSON keys is a `warn`. Any other difference is a `fail`.
 
 ## What the outcomes mean
 
@@ -56,13 +75,13 @@ server or the model caused it. That is planned (replay triage).
 
 ## What works today
 
-- 10 fixtures: plain chat, a system prompt, tool calls (auto, required, named, nested arguments, non-ASCII arguments, parallel), and tool results sent back as a string and as content parts.
+- 12 fixtures: plain chat, a system prompt, tool calls (auto, required, named, nested arguments, non-ASCII arguments, parallel), tool results sent back as a string and as content parts, a tool description with `<`, `>` and `&`, and a past tool call with nested arguments.
 - Each fixture runs non-streamed and streamed. The raw stream is read chunk by chunk, not through an SDK.
 - Stream rules `S001` to `S010`, listed in [`sse.py`](src/endpoint_parity/sse.py).
 - The bug zoo with six injectable faults, used as the test suite.
+- Prompt parity against the reference template, for llama.cpp and Ollama.
 
-Not built yet: comparing the server's prompt tokens with the model's reference
-renderer, telling a server fault from a model fault, rate statistics, bisecting
+Not built yet: prompt parity for vLLM, telling a server fault from a model fault, rate statistics, bisecting
 across runtime releases.
 
 ## First real run
@@ -79,6 +98,17 @@ inconclusive, 1 fails. The raw answers are saved in
   returned no content.
 
 The answers in `zoo/transcripts/clean` are hand-made and stand for a perfect server.
+
+## First prompt-parity result
+
+Qwen 3.5 4B on 2026-12-02, details in [docs/week2-findings.md](docs/week2-findings.md):
+
+- llama.cpp 1.1.0: all 12 prompts identical to the reference, text and token ids.
+- Ollama 0.40.19: tool definitions have their JSON keys reordered (`warn`); `<`, `>`
+  and `&` in a tool description become `\u003c`, `\u003e`, `\u0026` (`fail`); past
+  tool-call arguments are written without spaces (`fail`).
+
+Whether these differences change what the model answers is not measured.
 
 ## How this differs from Model Serving Minefield
 

@@ -10,6 +10,7 @@ from pathlib import Path
 
 import httpx
 
+from . import parity
 from .checks import Attempt, Verdict, evaluate
 from .fixture import Fixture
 
@@ -59,6 +60,7 @@ async def run(
     concurrency: int = 2,
     timeout: float = 120.0,
     record_dir: Path | None = None,
+    reference=None,
 ) -> list[Verdict]:
     url = base_url.rstrip("/") + "/chat/completions"
     gate = asyncio.Semaphore(concurrency)
@@ -75,9 +77,12 @@ async def run(
             _record(record_dir, fx, attempts)
         return evaluate(fx, attempts)
 
-    async with httpx.AsyncClient(timeout=timeout) as client:
+    async with httpx.AsyncClient(timeout=timeout, headers=auth) as client:  # the key also goes to the render routes
         results = await asyncio.gather(*(one(client, fx) for fx in fixtures))
-    return [verdict for verdicts in results for verdict in verdicts]
+        verdicts = [verdict for verdicts in results for verdict in verdicts]
+        if reference is not None:
+            verdicts += await parity.check(client, base_url, model, fixtures, reference)
+    return verdicts
 
 
 def _record(directory: Path, fx: Fixture, attempts: dict[str, Attempt]) -> None:
