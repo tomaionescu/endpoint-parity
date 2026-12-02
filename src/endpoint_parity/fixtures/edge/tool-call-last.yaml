@@ -1,0 +1,21 @@
+id: tool-call-last
+description: The conversation ends with an assistant tool call and no tool result. Servers disagree on what this means, so it is not in the core set and no chat request is sent. The model's template closes the turn and opens a new one; llama.cpp rejects the request; Ollama leaves the turn open (Ollama issue 14493, bug 4).
+messages:
+  - {role: user, content: "What is the weather in Paris?"}
+  - role: assistant
+    content: null
+    tool_calls:
+      - id: call_forecast_1
+        type: function
+        function: {name: get_forecast, arguments: "{\"city\": \"Paris\"}"}
+tools:
+  - type: function
+    function:
+      name: get_forecast
+      description: Get the weather forecast for a city.
+      parameters:
+        type: object
+        properties:
+          city: {type: string}
+        required: [city]
+modes: []

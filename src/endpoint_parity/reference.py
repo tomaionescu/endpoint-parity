@@ -143,17 +143,28 @@ class Reference:
         if "<tool_call>" in template:
             self.call_layout = "function" if "<function=" in template else "json" if '"arguments"' in template else None
 
-    def prompt(self, fx: Fixture) -> str:
+    def prompt(self, fx: Fixture, **overrides) -> str:
         # A final assistant message is a prefill: servers continue it instead of opening a new turn.
-        prefill = fx.messages[-1].get("role") == "assistant"
+        # One that holds a tool call is finished: llama.cpp refuses to continue it, transformers refuses
+        # when its content is null and otherwise continues the text and leaves the call out.
+        last = fx.messages[-1]
+        prefill = last.get("role") == "assistant" and not last.get("tool_calls")
+        settings = {"add_generation_prompt": not prefill, "continue_final_message": prefill, **overrides}
         return self.tokenizer.apply_chat_template(
-            normalise(fx.messages),
-            tools=fx.tools or None,
-            add_generation_prompt=not prefill,
-            continue_final_message=prefill,
-            tokenize=False,
-            **self.template_options,
-        )
+            normalise(fx.messages), tools=fx.tools or None, tokenize=False, **settings, **self.template_options)
+
+    def context(self, fx: Fixture) -> dict:
+        """What explain() needs to word a difference: special tokens, BOS and the generation prompt."""
+        generation_prompt = None
+        try:
+            closed = self.prompt(fx, add_generation_prompt=False, continue_final_message=False)
+            opened = self.prompt(fx, add_generation_prompt=True, continue_final_message=False)
+            if opened.startswith(closed):
+                generation_prompt = opened[len(closed):] or None
+        except Exception:  # the wording gets less specific, the verdict does not change
+            pass
+        return {"markers": sorted(self.tokenizer.get_added_vocab()), "bos": self.tokenizer.bos_token,
+                "generation_prompt": generation_prompt}
 
     def tokens(self, text: str) -> list[int]:
         # The template already wrote every special token, so none are added here.

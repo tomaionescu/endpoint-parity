@@ -1,0 +1,191 @@
+[
+ {
+  "round": 0,
+  "cond": "none",
+  "sha": "46a686f9",
+  "tokens": 200,
+  "hellos": 200,
+  "done": "length",
+  "text": "hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello"
+ },
+ {
+  "round": 0,
+  "cond": "model defaults",
+  "sha": "46a686f9",
+  "tokens": 200,
+  "hellos": 200,
+  "done": "length",
+  "text": "hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello"
+ },
+ {
+  "round": 0,
+  "cond": "repeat_penalty=2.0",
+  "sha": "412457d9",
+  "tokens": 59,
+  "hellos": 4,
+  "done": "stop",
+  "text": "hello h e llo hel lo he ll o hell oh el hl ol eh lh le ho hh ee ell olll llellleelllleelhlhhehellolohellohelohlholo hello 1234567890 abcdefghijklmnopqrstuvwxyz"
+ },
+ {
+  "round": 0,
+  "cond": "presence_penalty=2.0",
+  "sha": "46a686f9",
+  "tokens": 200,
+  "hellos": 200,
+  "done": "length",
+  "text": "hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello"
+ },
+ {
+  "round": 0,
+  "cond": "presence_penalty=100",
+  "sha": "412457d9",
+  "tokens": 59,
+  "hellos": 4,
+  "done": "stop",
+  "text": "hello h e llo hel lo he ll o hell oh el hl ol eh lh le ho hh ee ell olll llellleelllleelhlhhehellolohellohelohlholo hello 1234567890 abcdefghijklmnopqrstuvwxyz"
+ },
+ {
+  "round": 0,
+  "cond": "frequency_penalty=2.0",
+  "sha": "80bee6e7",
+  "tokens": 6,
+  "hellos": 6,
+  "done": "stop",
+  "text": "hello hello hello hello hello hello"
+ },
+ {
+  "round": 0,
+  "cond": "temperature=1.5 (control)",
+  "sha": "d109820e",
+  "tokens": 59,
+  "hellos": 59,
+  "done": "stop",
+  "text": "hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello"
+ },
+ {
+  "round": 1,
+  "cond": "none",
+  "sha": "46a686f9",
+  "tokens": 200,
+  "hellos": 200,
+  "done": "length",
+  "text": "hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello"
+ },
+ {
+  "round": 1,
+  "cond": "model defaults",
+  "sha": "46a686f9",
+  "tokens": 200,
+  "hellos": 200,
+  "done": "length",
+  "text": "hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello"
+ },
+ {
+  "round": 1,
+  "cond": "repeat_penalty=2.0",
+  "sha": "412457d9",
+  "tokens": 59,
+  "hellos": 4,
+  "done": "stop",
+  "text": "hello h e llo hel lo he ll o hell oh el hl ol eh lh le ho hh ee ell olll llellleelllleelhlhhehellolohellohelohlholo hello 1234567890 abcdefghijklmnopqrstuvwxyz"
+ },
+ {
+  "round": 1,
+  "cond": "presence_penalty=2.0",
+  "sha": "46a686f9",
+  "tokens": 200,
+  "hellos": 200,
+  "done": "length",
+  "text": "hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello"
+ },
+ {
+  "round": 1,
+  "cond": "presence_penalty=100",
+  "sha": "412457d9",
+  "tokens": 59,
+  "hellos": 4,
+  "done": "stop",
+  "text": "hello h e llo hel lo he ll o hell oh el hl ol eh lh le ho hh ee ell olll llellleelllleelhlhhehellolohellohelohlholo hello 1234567890 abcdefghijklmnopqrstuvwxyz"
+ },
+ {
+  "round": 1,
+  "cond": "frequency_penalty=2.0",
+  "sha": "80bee6e7",
+  "tokens": 6,
+  "hellos": 6,
+  "done": "stop",
+  "text": "hello hello hello hello hello hello"
+ },
+ {
+  "round": 1,
+  "cond": "temperature=1.5 (control)",
+  "sha": "d109820e",
+  "tokens": 59,
+  "hellos": 59,
+  "done": "stop",
+  "text": "hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello"
+ },
+ {
+  "round": 2,
+  "cond": "none",
+  "sha": "46a686f9",
+  "tokens": 200,
+  "hellos": 200,
+  "done": "length",
+  "text": "hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello"
+ },
+ {
+  "round": 2,
+  "cond": "model defaults",
+  "sha": "46a686f9",
+  "tokens": 200,
+  "hellos": 200,
+  "done": "length",
+  "text": "hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello"
+ },
+ {
+  "round": 2,
+  "cond": "repeat_penalty=2.0",
+  "sha": "412457d9",
+  "tokens": 59,
+  "hellos": 4,
+  "done": "stop",
+  "text": "hello h e llo hel lo he ll o hell oh el hl ol eh lh le ho hh ee ell olll llellleelllleelhlhhehellolohellohelohlholo hello 1234567890 abcdefghijklmnopqrstuvwxyz"
+ },
+ {
+  "round": 2,
+  "cond": "presence_penalty=2.0",
+  "sha": "46a686f9",
+  "tokens": 200,
+  "hellos": 200,
+  "done": "length",
+  "text": "hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello"
+ },
+ {
+  "round": 2,
+  "cond": "presence_penalty=100",
+  "sha": "412457d9",
+  "tokens": 59,
+  "hellos": 4,
+  "done": "stop",
+  "text": "hello h e llo hel lo he ll o hell oh el hl ol eh lh le ho hh ee ell olll llellleelllleelhlhhehellolohellohelohlholo hello 1234567890 abcdefghijklmnopqrstuvwxyz"
+ },
+ {
+  "round": 2,
+  "cond": "frequency_penalty=2.0",
+  "sha": "80bee6e7",
+  "tokens": 6,
+  "hellos": 6,
+  "done": "stop",
+  "text": "hello hello hello hello hello hello"
+ },
+ {
+  "round": 2,
+  "cond": "temperature=1.5 (control)",
+  "sha": "d109820e",
+  "tokens": 59,
+  "hellos": 59,
+  "done": "stop",
+  "text": "hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello hello"
+ }
+]

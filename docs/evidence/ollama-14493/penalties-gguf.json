@@ -1,0 +1,167 @@
+[
+ {
+  "round": 0,
+  "cond": "none",
+  "error": {
+   "error": "prediction aborted, token repeat limit reached"
+  }
+ },
+ {
+  "round": 0,
+  "cond": "model defaults",
+  "error": {
+   "error": "prediction aborted, token repeat limit reached"
+  }
+ },
+ {
+  "round": 0,
+  "cond": "repeat_penalty=2.0",
+  "sha": "e36f9674",
+  "tokens": 69,
+  "hellos": 2,
+  "done": "stop",
+  "text": "hello hell o hello h el lo he llll ol ohh oo oll ll lol hol ho hl lh hh hi il in ir is it te re er ed do od on om op or os ot ou ov ow ox oy oz pa pe pi po pr ps pu pv pw px py pz qu qe qi quo qua que qui"
+ },
+ {
+  "round": 0,
+  "cond": "presence_penalty=2.0",
+  "error": {
+   "error": "prediction aborted, token repeat limit reached"
+  }
+ },
+ {
+  "round": 0,
+  "cond": "presence_penalty=100",
+  "sha": "e36f9674",
+  "tokens": 69,
+  "hellos": 2,
+  "done": "stop",
+  "text": "hello hell o hello h el lo he llll ol ohh oo oll ll lol hol ho hl lh hh hi il in ir is it te re er ed do od on om op or os ot ou ov ow ox oy oz pa pe pi po pr ps pu pv pw px py pz qu qe qi quo qua que qui"
+ },
+ {
+  "round": 0,
+  "cond": "frequency_penalty=2.0",
+  "sha": "ddb62d2e",
+  "tokens": 34,
+  "hellos": 5,
+  "done": "stop",
+  "text": "hello hello hello hello hello helo helo helo holo hollo lollo lolo loho loho loko lokko lokkko lokkkk"
+ },
+ {
+  "round": 0,
+  "cond": "temperature=1.5 (control)",
+  "error": {
+   "error": "prediction aborted, token repeat limit reached"
+  }
+ },
+ {
+  "round": 1,
+  "cond": "none",
+  "error": {
+   "error": "prediction aborted, token repeat limit reached"
+  }
+ },
+ {
+  "round": 1,
+  "cond": "model defaults",
+  "error": {
+   "error": "prediction aborted, token repeat limit reached"
+  }
+ },
+ {
+  "round": 1,
+  "cond": "repeat_penalty=2.0",
+  "sha": "e36f9674",
+  "tokens": 69,
+  "hellos": 2,
+  "done": "stop",
+  "text": "hello hell o hello h el lo he llll ol ohh oo oll ll lol hol ho hl lh hh hi il in ir is it te re er ed do od on om op or os ot ou ov ow ox oy oz pa pe pi po pr ps pu pv pw px py pz qu qe qi quo qua que qui"
+ },
+ {
+  "round": 1,
+  "cond": "presence_penalty=2.0",
+  "error": {
+   "error": "prediction aborted, token repeat limit reached"
+  }
+ },
+ {
+  "round": 1,
+  "cond": "presence_penalty=100",
+  "sha": "e36f9674",
+  "tokens": 69,
+  "hellos": 2,
+  "done": "stop",
+  "text": "hello hell o hello h el lo he llll ol ohh oo oll ll lol hol ho hl lh hh hi il in ir is it te re er ed do od on om op or os ot ou ov ow ox oy oz pa pe pi po pr ps pu pv pw px py pz qu qe qi quo qua que qui"
+ },
+ {
+  "round": 1,
+  "cond": "frequency_penalty=2.0",
+  "sha": "ddb62d2e",
+  "tokens": 34,
+  "hellos": 5,
+  "done": "stop",
+  "text": "hello hello hello hello hello helo helo helo holo hollo lollo lolo loho loho loko lokko lokkko lokkkk"
+ },
+ {
+  "round": 1,
+  "cond": "temperature=1.5 (control)",
+  "error": {
+   "error": "prediction aborted, token repeat limit reached"
+  }
+ },
+ {
+  "round": 2,
+  "cond": "none",
+  "error": {
+   "error": "prediction aborted, token repeat limit reached"
+  }
+ },
+ {
+  "round": 2,
+  "cond": "model defaults",
+  "error": {
+   "error": "prediction aborted, token repeat limit reached"
+  }
+ },
+ {
+  "round": 2,
+  "cond": "repeat_penalty=2.0",
+  "sha": "e36f9674",
+  "tokens": 69,
+  "hellos": 2,
+  "done": "stop",
+  "text": "hello hell o hello h el lo he llll ol ohh oo oll ll lol hol ho hl lh hh hi il in ir is it te re er ed do od on om op or os ot ou ov ow ox oy oz pa pe pi po pr ps pu pv pw px py pz qu qe qi quo qua que qui"
+ },
+ {
+  "round": 2,
+  "cond": "presence_penalty=2.0",
+  "error": {
+   "error": "prediction aborted, token repeat limit reached"
+  }
+ },
+ {
+  "round": 2,
+  "cond": "presence_penalty=100",
+  "sha": "e36f9674",
+  "tokens": 69,
+  "hellos": 2,
+  "done": "stop",
+  "text": "hello hell o hello h el lo he llll ol ohh oo oll ll lol hol ho hl lh hh hi il in ir is it te re er ed do od on om op or os ot ou ov ow ox oy oz pa pe pi po pr ps pu pv pw px py pz qu qe qi quo qua que qui"
+ },
+ {
+  "round": 2,
+  "cond": "frequency_penalty=2.0",
+  "sha": "ddb62d2e",
+  "tokens": 34,
+  "hellos": 5,
+  "done": "stop",
+  "text": "hello hello hello hello hello helo helo helo holo hollo lollo lolo loho loho loko lokko lokkko lokkkk"
+ },
+ {
+  "round": 2,
+  "cond": "temperature=1.5 (control)",
+  "error": {
+   "error": "prediction aborted, token repeat limit reached"
+  }
+ }
+]

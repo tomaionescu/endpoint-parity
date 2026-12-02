@@ -8,7 +8,7 @@ model. They build the prompt and parse the model's output back into structured
 `tool_calls`. When that goes wrong the request still returns HTTP 200. The only
 symptom is an agent that loops, or a tool call printed as text.
 
-**Status: week 3 of 12. Early and incomplete.** See [What works today](#what-works-today).
+**Status: week 4 of 12. Early and incomplete.** See [What works today](#what-works-today).
 
 ## Try it in one minute, without a model
 
@@ -61,6 +61,22 @@ builds. No text is generated, so the model cannot be the cause of a difference.
 
 A prompt that differs only in the order of JSON keys is a `warn`. Any other difference is a `fail`.
 
+A failure says what differs, for example `generation prompt missing`,
+`</think> appears 1 times in the reference and 0 in the server's prompt` or
+`the server writes "<" as \u003c`. These lines compare text; they do not know
+JSON or the template's structure.
+
+`--prompt-only` sends no chat request, so nothing is generated:
+
+```bash
+uv run parity check --base-url http://localhost:11434/v1 --model qwen3.5:4b --reference path/to/tokenizer-files --prompt-only
+```
+
+`--fixtures src/endpoint_parity/fixtures/edge` runs the conversations servers
+disagree about, such as one that ends with a tool call. They are not in the
+default set because no answer is agreed to be right. They send no chat request,
+so they need `--reference`.
+
 ## Serving fault or model fault
 
 With `--reference`, a fixture whose answer has no usable tool call gets one more line.
@@ -91,12 +107,13 @@ adds who caused a missing tool call, when that can be shown: it starts with
 
 ## What works today
 
-- 12 fixtures: plain chat, a system prompt, tool calls (auto, required, named, nested arguments, non-ASCII arguments, parallel), tool results sent back as a string and as content parts, a tool description with `<`, `>` and `&`, and a past tool call with nested arguments.
+- 13 fixtures: plain chat, a system prompt, tool calls (auto, required, named, nested arguments, non-ASCII arguments, parallel), tool results sent back as a string and as content parts, a tool description with `<`, `>` and `&`, a past tool call with nested arguments, and a past tool call with reasoning before it.
 - Each fixture runs non-streamed and streamed. The raw stream is read chunk by chunk, not through an SDK.
 - Stream rules `S001` to `S010`, listed in [`sse.py`](src/endpoint_parity/sse.py).
 - The bug zoo with six injectable faults, used as the test suite.
 - Prompt parity against the reference template, for llama.cpp and Ollama.
 - Triage of a missing tool call into serving fault or model fault.
+- A prompt difference explained in words.
 
 Not built yet: prompt parity for vLLM, rate statistics, bisecting
 across runtime releases.
@@ -136,6 +153,19 @@ Same model and date, details in [docs/week3-findings.md](docs/week3-findings.md)
 - llama.cpp with default settings: 12 of 12 pass, no triage line.
 - Ollama gave three different answers to one identical request at
   `temperature: 0`, depending on what ran before it. One run on Ollama is one sample.
+
+## A reported issue, tested on old and current releases
+
+Ollama issue [14493](https://github.com/ollama/ollama/issues/14493), details in [docs/week4-findings.md](docs/week4-findings.md):
+
+- Two of its prompt bugs (wrong tool-call layout, reasoning not closed before a
+  call) reproduce on 0.17.4 and 0.17.5 and are fixed from 0.17.6 on, with
+  thinking on. With thinking off, 0.40.19 still drops past reasoning.
+- The third (no new assistant turn) is still in 0.40.19, but only for a
+  conversation that ends with a tool call. With a tool result after the call,
+  every release tested opens the new turn.
+- Penalties are applied by both runners of 0.40.19. The runner the issue blames
+  is no longer in that release, so this does not test the original claim.
 
 ## How this differs from Model Serving Minefield
 

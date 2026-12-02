@@ -77,9 +77,10 @@ def load(path: Path) -> Fixture:
         raise FixtureError(f"{path}: expect.tool_call must be one of {TOOL_CALL}")
     if expect["tool_call"] != "none" and not tools:
         raise FixtureError(f"{path}: expects a tool call but offers no tools")
-    modes = tuple(raw.get("modes") or MODES)
-    if not modes or set(modes) - set(MODES):
-        raise FixtureError(f"{path}: modes must be a non-empty subset of {MODES}")
+    # An empty list means prompt parity only: no chat request is sent.
+    modes = MODES if raw.get("modes") is None else tuple(raw["modes"])
+    if set(modes) - set(MODES):
+        raise FixtureError(f"{path}: modes must be a subset of {MODES}")
     return Fixture(
         id=raw["id"],
         description=raw["description"],

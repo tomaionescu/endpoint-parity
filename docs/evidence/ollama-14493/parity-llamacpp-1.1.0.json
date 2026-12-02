@@ -1,0 +1,196 @@
+{
+ "tool_version": "0.0.1",
+ "base_url": "http://127.0.0.1:8081/v1",
+ "model": "x",
+ "verdicts": [
+  {
+   "fixture": "plain-chat",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-call-last",
+   "mode": "render",
+   "check": "parity.render_failed",
+   "outcome": "skipped",
+   "detail": "llamacpp render route: HTTP 400: {\"error\":{\"code\":400,\"message\":\"Cannot continue an assistant message that contains tool calls.\",\"type\":\"invalid_request_error\"}}"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  }
+ ]
+}

@@ -61,6 +61,7 @@ async def run(
     timeout: float = 120.0,
     record_dir: Path | None = None,
     reference=None,
+    prompt_only: bool = False,
 ) -> list[Verdict]:
     url = base_url.rstrip("/") + "/chat/completions"
     gate = asyncio.Semaphore(concurrency)
@@ -70,7 +71,7 @@ async def run(
         # The header lets the bug zoo pick its transcript; real servers ignore it.
         headers = {**auth, "X-Parity-Fixture": fx.id}
         attempts = {}
-        for mode in fx.modes:
+        for mode in () if prompt_only else fx.modes:
             async with gate:
                 attempts[mode] = await _send(client, url, headers, fx, model, mode, timeout)
         if record_dir is not None:

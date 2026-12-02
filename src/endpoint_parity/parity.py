@@ -13,6 +13,7 @@ import httpx
 
 from .checks import Verdict
 from .fixture import Fixture
+from .explain import explain
 from .reference import Reference, first_difference
 
 _DECODER = json.JSONDecoder()
@@ -42,15 +43,17 @@ def sort_json_objects(text: str) -> str:
     return "".join(out)
 
 
-def compare_prompts(want: str, got: str) -> tuple[str, str]:
-    """Return (outcome, detail) for the server's prompt against the reference prompt."""
+def compare_prompts(want: str, got: str, **context) -> tuple[str, str]:
+    """Return (outcome, detail) for the server's prompt against the reference prompt.
+
+    `context` is what explain() can use to word the detail: messages, markers, generation_prompt, bos.
+    """
     if want == got:
         return "pass", ""
-    difference = first_difference(want, got)
     # Reordering keys keeps exactly the same characters; anything else is a real difference.
     if Counter(want) == Counter(got) and sort_json_objects(want) == sort_json_objects(got):
-        return "warn", f"same prompt except for the order of JSON keys; {difference}"
-    return "fail", str(difference)
+        return "warn", f"same prompt except for the order of JSON keys; {first_difference(want, got)}"
+    return "fail", "; ".join(explain(want, got, **context))
 
 
 async def detect(client: httpx.AsyncClient, root: str) -> str | None:
@@ -108,10 +111,11 @@ async def check(client: httpx.AsyncClient, base_url: str, model: str, fixtures: 
         try:
             got = await server_prompt(client, root, kind, model, fx, reference.template_options)
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as err:
-            verdicts.append(Verdict(fx.id, "render", "parity.render_failed", "skipped",
-                                    f"{kind} render route: {type(err).__name__}: {err}"))
+            # The server's own words say why it refused, for example a conversation it will not continue.
+            said = f"HTTP {err.response.status_code}: {err.response.text[:200]}" if isinstance(err, httpx.HTTPStatusError) else f"{type(err).__name__}: {err}"
+            verdicts.append(Verdict(fx.id, "render", "parity.render_failed", "skipped", f"{kind} render route: {said}"))
             continue
-        outcome, detail = compare_prompts(want, got)
+        outcome, detail = compare_prompts(want, got, messages=fx.messages, **reference.context(fx))
         verdicts.append(Verdict(fx.id, "render", "parity.prompt", outcome, detail))
         if outcome != "pass" or kind != "llamacpp":
             continue

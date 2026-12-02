@@ -24,7 +24,7 @@ def found(verdicts):
 
 
 def test_core_fixtures_each_have_a_clean_transcript():
-    assert len(FIXTURES) == 12
+    assert len(FIXTURES) == 13
     assert {f.id for f in FIXTURES} == {p.stem for p in CLEAN.glob("*.json")}
 
 
@@ -323,6 +323,9 @@ class FakeReference:
 
     def prompt(self, fx):
         return "PROMPT " + fx.id
+
+    def context(self, fx):
+        return {}
 
     def tokens(self, text):
         return [len(word) for word in text.split()]
@@ -772,3 +775,343 @@ def test_deeply_nested_json_is_a_finding_not_a_crash(monkeypatch):
                         lambda **kw: REAL_CLIENT(transport=httpx.MockTransport(handler), **kw))
     verdicts = asyncio.run(run([BY_ID["plain-chat"]], "http://x/v1", "m"))
     assert {v.mode for v in verdicts if v.outcome == "fail"} == {"nonstream", "stream"}
+
+
+# --- explaining a prompt difference ---
+
+from endpoint_parity import explain as explain_module
+from endpoint_parity.explain import explain
+
+EDGE = CORE.parent / "edge"
+EVIDENCE = json.loads((Path(__file__).parent.parent / "docs" / "evidence" / "ollama-14493" / "prompts.json").read_text(encoding="utf-8"))
+QWEN = ["<|im_start|>", "<|im_end|>", "<think>", "</think>", "<tool_call>", "</tool_call>", "<tool_response>", "</tool_response>"]
+OPEN = "<|im_start|>assistant\n<think>\n"
+
+
+def only(lines, *wanted):
+    """Exactly one line, containing every wanted part."""
+    assert len(lines) == 1 and all(part in lines[0] for part in wanted), lines
+    return True
+
+
+def test_explain_names_the_plans_three_examples():
+    assert explain("<s>hi", "<s>hi") == []
+    assert only(explain("<s>hi", "<s><s>hi", bos="<s>"), "double BOS at position 0")
+    assert "does not have '<s>', the server's prompt has" in explain("hi", "<s>hi", bos="<s>")[0]
+    assert "reference has '<s>', the server's prompt does not" in explain("<s>hi", "hi", bos="<s>")[0]
+    assert not any("BOS" in line for line in explain("<s><s>a", "<s><s>b", bos="<s>"))  # both doubled: not the difference
+
+    want = "<|im_start|>user\nhi<|im_end|>\n<|im_start|>assistant\n"
+    lines = explain(want, want.removesuffix("<|im_start|>assistant\n"), generation_prompt="<|im_start|>assistant\n")
+    assert lines[0] == ("generation prompt missing: the reference ends with '<|im_start|>assistant\\n', "
+                        "the server's prompt ends with '<|im_start|>user\\nhi<|im_end|>\\n'")
+    # The server opened the turn and wrote more after it: that is not "missing".
+    [after] = [l for l in explain(want, want + "<think>\n", generation_prompt="<|im_start|>assistant\n") if "generation prompt" in l]
+    assert after.startswith("the reference ends with the generation prompt") and after.endswith("the server's prompt ends with '>\\n<|im_start|>assistant\\n<think>\\n'")
+    assert not any("generation prompt" in line for line in explain(want, want.replace("hi", "ho"), generation_prompt="<|im_start|>assistant\n"))
+
+    messages = [{"role": "user", "content": "weather?"}, {"role": "assistant", "content": None},
+                {"role": "tool", "content": '{"temperature_c": 22}'}]
+    want = 'weather?<tool_response>\n{"temperature_c": 22}\n</tool_response>'
+    lines = explain(want, "weather?<tool_response>\n\n</tool_response>", messages=messages)
+    assert lines[0] == "the content of message 3 (tool) is in the reference prompt but not, as written, in the server's"
+    parts = [{"role": "tool", "content": [{"type": "text", "text": "22 degrees"}]}]
+    assert "message 1 (tool)" in explain("<r>22 degrees</r>", "<r></r>", messages=parts)[0]
+    # Content the reference prompt does not hold either is not reported as missing from the server's.
+    assert not any("content of message" in l for l in explain("<r>a</r>", "<r>b</r>", messages=parts))
+
+
+def test_explain_tells_escaping_spacing_and_moved_text_apart():
+    assert only(explain('<tools>{"d": "a < b & c"}</tools>', '<tools>{"d": "a \\u003c b \\u0026 c"}</tools>'),
+                'the server writes "&" as \\u0026, "<" as \\u003c')
+    assert explain('one\ntwo\nx {"a": {"b": 1}} y', 'one\ntwo\nx {"a":{"b":1}} y') == [
+        "whitespace differs; first on line 3: reference has ' {\"b\": ', server has '{\"b\":'"]
+    # A control character is not whitespace.
+    assert "whitespace" not in explain('{"a": 1}', '{"a": 1}\x1f')[0]
+    # A key moved and, far away, a value changed: two lines, one each.
+    want = '{"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}\n' + "padding " * 5 + "unit celsius"
+    got = '{"type": "object", "required": ["city"], "properties": {"city": {"type": "string"}}}\n' + "padding " * 5 + "unit kelvin"
+    lines = explain(want, got)
+    assert lines == ["text is in a different place in 1 case(s) (for example a reordered JSON key); first: "
+                     "'required\": [\"city\"]' from line 1 of the reference",
+                     "line 2: reference has 'celsius', server has 'kelvin'"], lines
+    # Line numbers are counted in the reference, also when the server's prompt has more lines before the change.
+    same = "a line that is the same in both prompts\n"
+    assert explain("a\n" + same + "unit celsius", "a\nextra\nextra\n" + same + "unit kelvin")[-1] == "line 3: reference has 'celsius', server has 'kelvin'"
+    # Swapped values and scrambled words did not move: the same pieces in another order are another text.
+    pad = "\nsome long padding text that is equal on both sides\n"
+    for want, got in (('{"a": 1, "b": 2}' + pad + "[]", "{}" + pad + '["a": 2, "b": 1]'),
+                      ("The soup is (not hot)." + pad + "[]", "The soup is ()." + pad + "[hot not]")):
+        assert not any("different place" in l for l in explain(want, got))
+    # Two tools each had a key moved: each deletion pairs with the insertion nearest to it, and nothing is left over.
+    tool = '{"name": "%s", "parameters": {"properties": {"city": {"type": "string"}}, "required": ["city"]}}'
+    moved = '{"name": "%s", "parameters": {"required": ["city"], "properties": {"city": {"type": "string"}}}}'
+    assert only(explain(tool % "a" + "\n" + tool % "b", moved % "a" + "\n" + moved % "b"), "different place in 2 case(s)")
+    # An escape that does not decode to the reference text is not called escaping.
+    assert "the server writes" not in explain('"a < b"', '"a \\u003e b"')[0]
+
+
+def test_explain_counts_special_tokens_and_groups_a_rewritten_sentence():
+    lines = explain("<think>\nplan\n</think>\n\n<tool_call>", "<think>\nplan<tool_call>", markers=QWEN)
+    assert lines[0] == "</think> appears 1 times in the reference and 0 in the server's prompt"
+    # Five changed words in one sentence are one difference, not five.
+    assert only(explain("You have access to the following functions:", "You may call one or more functions now:"), "line 1")
+
+
+def test_explain_is_bounded():
+    want = "\n".join(f"line {i} says alpha and then some more words to keep the differences apart" for i in range(40))
+    lines = explain(want, want.replace("alpha", "beta"))
+    assert len(lines) == explain_module._LIMIT + 1 and lines[-1] == "and 32 more differences"
+    # Lines that come first (here two special-token counts) take their share of the limit.
+    lines = explain(want + "<a><b>", want.replace("alpha", "beta"), markers=["<a>", "<b>"])
+    assert len(lines) == explain_module._LIMIT + 1 and lines[-1] == "and 35 more differences"
+    # Too many lines to compare: the first difference only.
+    many = "x\n" * 600
+    assert only(explain(many + "a", "y\n" + many + "b"), "first difference at 0")
+    # A long prompt with a small change in the middle is still explained: equal lines at both ends cost nothing.
+    long = "".join(f"line {i}\n" for i in range(5000))
+    assert explain(long, long.replace("line 2500\n", "line 2500 changed\n")) == ["line 2501: reference has '', server has ' changed'"]
+    assert explain("a\nb\n", "a\nb\nc\n") == ["line 3: reference has '', server has 'c\\n'"]
+    assert explain("a\nb\nc\n", "c\n") == ["line 1: reference has 'a\\nb\\n', server has ''"]
+    assert explain("x\ny\nx\n", "x\n") in (["line 1: reference has 'x\\ny\\n', server has ''"], ["line 2: reference has 'y\\nx\\n', server has ''"])
+
+
+def test_explain_stays_fast_on_repetitive_prompts():
+    import time
+
+    tools = "\n".join('{"name": "tool_%d", "parameters": {"properties": {"city": {"type": "string"}, "date": {"type": "string"}}, '
+                      '"required": ["city", "date"]}}' % i for i in range(300))
+    moved = tools.replace('"properties": {"city": {"type": "string"}, "date": {"type": "string"}}, "required": ["city", "date"]',
+                          '"required": ["city", "date"], "properties": {"city": {"type": "string"}, "date": {"type": "string"}}')
+    long_list = '{"hours": [' + ", ".join(map(str, range(3000))) + "]}"
+    started = time.monotonic()
+    assert "different place in 300 case(s)" in explain(tools, moved)[0]
+    assert only(explain("a " * 4000, "b " * 4000), "line 1: reference has 'a a a")
+    assert explain("\n".join(f"line {i} alpha" for i in range(400)), "\n".join(f"line {i} beta" for i in range(400)))
+    assert only(explain(long_list, long_list.replace(", ", ",")), "whitespace differs; first on line 1")
+    assert time.monotonic() - started < 10  # each of these took minutes before the work was bounded
+
+
+def test_explain_on_the_prompts_measured_for_ollama_issue_14493():
+    history, last = EVIDENCE["think-history"], EVIDENCE["call-last"]
+    # Bug 3, old release: the reasoning is not closed before the call. Fixed in the current release.
+    assert "</think> appears 1 times in the reference and 0 in the server's prompt" in explain(
+        history["ref_genprompt"], history["ollama_old"], markers=QWEN)
+    assert history["llamacpp"] == history["ref_genprompt"]
+    assert compare_prompts(history["ref_genprompt"], history["ollama_new"])[0] == "warn"  # key order only
+    assert history["ollama_new"].count("</think>") == 1
+    # Bug 4, both releases: a conversation that ends with a tool call gets no new assistant turn.
+    for server in ("ollama_old", "ollama_new"):
+        lines = explain(last["ref_genprompt"], last[server], markers=QWEN, generation_prompt=OPEN)
+        assert lines[0].startswith("generation prompt missing") and any(line.startswith("<|im_end|> appears 3 times") for line in lines)
+    # With a tool result after the call, both releases open the new turn.
+    assert history["ollama_old"].endswith(OPEN) and history["ollama_new"].endswith(OPEN)
+
+
+def test_compare_prompts_explains_a_failure():
+    outcome, detail = compare_prompts("<s>hi", "<s><s>hi", bos="<s>")
+    assert (outcome, detail) == ("fail", "double BOS at position 0: the server's prompt starts with '<s>' twice")
+    assert all(compare_prompts(a, b)[1] for a, b in [("a", "b"), ("a b", "a  b"), ("a", ""), ("", "a")])
+
+
+def test_render_refusal_reports_the_servers_own_words(monkeypatch):
+    def handler(request):
+        if request.url.path == "/props":
+            return httpx.Response(200, json={"chat_template": "x"})
+        if request.url.path == "/apply-template":
+            return httpx.Response(400, json={"error": {"message": "Cannot continue an assistant message that contains tool calls."}})
+        return chat_ok(request)
+
+    monkeypatch.setattr("endpoint_parity.runner.httpx.AsyncClient",
+                        lambda **kw: REAL_CLIENT(transport=httpx.MockTransport(handler), **kw))
+    verdicts = asyncio.run(run([BY_ID["plain-chat"]], "http://x/v1", "m", reference=FakeReference()))
+    [refused] = [v for v in verdicts if v.check == "parity.render_failed"]
+    assert refused.outcome == "skipped" and "HTTP 400" in refused.detail and "Cannot continue an assistant message" in refused.detail
+
+
+def test_edge_fixture_sends_no_chat_request(monkeypatch, tmp_path):
+    [fx] = load_dir(EDGE)
+    assert fx.id == "tool-call-last" and fx.modes == () and fx.messages[-1]["tool_calls"]
+    paths = []
+
+    def handler(request):
+        paths.append(request.url.path)
+        if request.url.path == "/api/version":
+            return httpx.Response(200, json={"version": "0"})
+        if request.url.path == "/props":
+            return httpx.Response(404)
+        return httpx.Response(200, json={"_debug_info": {"rendered_template": "PROMPT tool-call-last"}})
+
+    monkeypatch.setattr("endpoint_parity.runner.httpx.AsyncClient",
+                        lambda **kw: REAL_CLIENT(transport=httpx.MockTransport(handler), **kw))
+    verdicts = asyncio.run(run([fx], "http://x/v1", "m", reference=FakeReference(), record_dir=tmp_path))
+    assert [(v.mode, v.check, v.outcome) for v in verdicts] == [("render", "parity.prompt", "pass")]
+    assert paths.count("/v1/chat/completions") == 1 and list(tmp_path.iterdir()) == []  # the one request is the render
+    assert asyncio.run(run([fx], "http://x/v1", "m")) == []  # without a reference there is nothing to do, and nothing is sent
+
+
+def test_modes_must_still_be_known(tmp_path):
+    from endpoint_parity.fixture import FixtureError, load
+
+    path = tmp_path / "f.yaml"
+    path.write_text("id: f\ndescription: d\nmessages: [{role: user, content: hi}]\nmodes: [batch]\n", encoding="utf-8")
+    with pytest.raises(FixtureError):
+        load(path)
+    path.write_text("id: f\ndescription: d\nmessages: [{role: user, content: hi}]\n", encoding="utf-8")
+    assert load(path).modes == ("nonstream", "stream")
+
+
+@pytest.mark.skipif(not os.environ.get("PARITY_REFERENCE_DIR"), reason="set PARITY_REFERENCE_DIR to a tokenizer directory")
+def test_real_reference_closes_a_final_tool_call_and_knows_its_generation_prompt():
+    from endpoint_parity.reference import Reference
+
+    reference = Reference(Path(os.environ["PARITY_REFERENCE_DIR"]))
+    [fx] = load_dir(EDGE)
+    assert reference.prompt(fx) == EVIDENCE["call-last"]["ref_genprompt"]
+    assert reference.prompt(fx).endswith("</tool_call><|im_end|>\n" + OPEN)
+    context = reference.context(fx)
+    assert context["generation_prompt"] == OPEN and set(QWEN) <= set(context["markers"])
+    assert reference.prompt(BY_ID["tool-history-reasoning"]) == EVIDENCE["think-history"]["ref_genprompt"]
+    # A text prefill is still continued, and its context still names the generation prompt.
+    prefill = dataclasses.replace(BY_ID["plain-chat"], messages=[{"role": "user", "content": "hi"}, {"role": "assistant", "content": "Sure"}])
+    assert reference.prompt(prefill).endswith("Sure") and reference.context(prefill)["generation_prompt"] == OPEN
+
+
+def test_prompt_only_sends_no_chat_request(monkeypatch, capsys):
+    bodies = []
+
+    def handler(request):
+        if request.url.path == "/api/version":
+            return httpx.Response(200, json={"version": "0"})
+        if request.url.path == "/props":
+            return httpx.Response(404)
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json={"_debug_info": {"rendered_template": "PROMPT plain-chat"}})
+
+    monkeypatch.setattr("endpoint_parity.runner.httpx.AsyncClient",
+                        lambda **kw: REAL_CLIENT(transport=httpx.MockTransport(handler), **kw))
+    verdicts = asyncio.run(run([BY_ID["plain-chat"]], "http://x/v1", "m", reference=FakeReference(), prompt_only=True))
+    assert [(v.check, v.outcome) for v in verdicts] == [("parity.prompt", "pass")]
+    assert len(bodies) == 1 and bodies[0]["_debug_render_only"] is True
+    assert main(["check", "--base-url", "http://x/v1", "--model", "m", "--prompt-only"]) == 2
+    assert "--prompt-only needs --reference" in capsys.readouterr().err
+
+
+class ContextReference(FakeReference):
+    def prompt(self, fx):
+        return "<s>" + "".join(str(m["content"]) for m in fx.messages) + "GEN"
+
+    def context(self, fx):
+        return {"bos": "<s>", "generation_prompt": "GEN", "markers": ["<m>"]}
+
+
+def test_parity_check_passes_the_fixture_and_the_reference_context_to_the_explanation(monkeypatch):
+    fx = BY_ID["plain-chat"]
+    text = "".join(str(m["content"]) for m in fx.messages)
+
+    def detail(server_prompt):
+        def handler(request):
+            if request.url.path == "/api/version":
+                return httpx.Response(200, json={"version": "0"})
+            if request.url.path == "/props":
+                return httpx.Response(404)
+            return httpx.Response(200, json={"_debug_info": {"rendered_template": server_prompt}})
+
+        monkeypatch.setattr("endpoint_parity.runner.httpx.AsyncClient",
+                            lambda **kw: REAL_CLIENT(transport=httpx.MockTransport(handler), **kw))
+        [v] = asyncio.run(run([fx], "http://x/v1", "m", reference=ContextReference(), prompt_only=True))
+        return v.detail
+
+    assert detail("<s><s>" + text + "GEN") == "double BOS at position 0: the server's prompt starts with '<s>' twice"
+    assert detail("<s>" + text).startswith("generation prompt missing: the reference ends with 'GEN'")
+    assert "<m> appears 0 times in the reference and 1 in the server's prompt" in detail("<s>" + text + "<m>GEN")
+    assert f"the content of message {len(fx.messages)} (user) is in the reference prompt" in detail("<s>GEN")
+
+
+def test_cli_prompt_only_and_fixtures_without_modes(monkeypatch, capsys, tmp_path):
+    paths = []
+
+    def handler(request):
+        paths.append(request.url.path)
+        if request.url.path == "/api/version":
+            return httpx.Response(200, json={"version": "0"})
+        if request.url.path == "/props":
+            return httpx.Response(404)
+        if json.loads(request.content).get("_debug_render_only"):
+            return httpx.Response(200, json={"_debug_info": {"rendered_template": "PROMPT plain-chat"}})
+        answer = zoo.load_transcript(CLEAN, "plain-chat")["nonstream"]
+        return httpx.Response(200, text=zoo.to_stream(answer)) if json.loads(request.content)["stream"] else httpx.Response(200, json=answer)
+
+    monkeypatch.setattr("endpoint_parity.runner.httpx.AsyncClient",
+                        lambda **kw: REAL_CLIENT(transport=httpx.MockTransport(handler), **kw))
+    monkeypatch.setattr("endpoint_parity.reference.Reference", lambda directory, **options: FakeReference())
+    monkeypatch.setattr(FakeReference, "tokenizer", type("T", (), {"chat_template": "x"}), raising=False)
+    base = ["check", "--base-url", "http://x/v1", "--model", "m", "--only", "plain-chat"]
+    assert main(base + ["--reference", "r", "--prompt-only"]) == 0
+    assert paths.count("/v1/chat/completions") == 1  # the render request only
+    paths.clear()
+    assert main(base + ["--reference", "r"]) == 0
+    assert paths.count("/v1/chat/completions") == 3  # two chat modes and the render
+    # Without a reference a fixture that sends no chat request cannot be checked: say so instead of an empty report.
+    capsys.readouterr()
+    assert main(["check", "--base-url", "http://x/v1", "--model", "m", "--fixtures", str(EDGE)]) == 2
+    captured = capsys.readouterr()
+    assert "error: prompt-only fixtures need --reference, not run: tool-call-last" in captured.err
+    assert captured.out == ""  # and no empty report
+    mixed = tmp_path / "mixed"
+    mixed.mkdir()
+    for source in (EDGE / "tool-call-last.yaml", CORE / "plain-chat.yaml"):
+        (mixed / source.name).write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+    assert main(["check", "--base-url", "http://x/v1", "--model", "m", "--fixtures", str(mixed)]) == 0
+    captured = capsys.readouterr()
+    assert "note: prompt-only fixtures need --reference, not run: tool-call-last" in captured.err and "1 fixtures" in captured.out
+    # A reference without a chat template is a setup error, whatever the first fixture is.
+    monkeypatch.setattr(FakeReference, "tokenizer", type("T", (), {"chat_template": None}), raising=False)
+    assert main(base + ["--reference", "r"]) == 2
+    assert "no chat template" in capsys.readouterr().err
+
+
+def test_reference_context_with_a_stub_tokenizer():
+    from endpoint_parity.reference import Reference
+
+    class Tokenizer:
+        bos_token = "<s>"
+
+        def get_added_vocab(self):
+            return {"<b>": 2, "<a>": 1}
+
+        def apply_chat_template(self, messages, add_generation_prompt, **kw):
+            if kw.get("refuse"):
+                raise ValueError("no")
+            return "<s>" + "|".join(str(m.get("content")) for m in messages) + ("GEN" if add_generation_prompt else "")
+
+    reference = Reference.__new__(Reference)
+    reference.tokenizer, reference.template_options = Tokenizer(), {}
+    assert reference.context(BY_ID["plain-chat"]) == {"markers": ["<a>", "<b>"], "bos": "<s>", "generation_prompt": "GEN"}
+    reference.template_options = {"refuse": True}  # the wording gets less specific; nothing raises
+    assert reference.context(BY_ID["plain-chat"])["generation_prompt"] is None
+    # A final assistant message with a tool call is finished, with or without text; one with text only is a prefill.
+    reference.template_options = {}
+    seen = {}
+    Tokenizer.apply_chat_template = lambda self, messages, **kw: seen.update(kw) or ""
+    call = {"id": "c", "type": "function", "function": {"name": "f", "arguments": "{}"}}
+    for content in (None, "", "Let me check."):
+        reference.prompt(dc.replace(BY_ID["plain-chat"], messages=[{"role": "user", "content": "hi"},
+                                                                   {"role": "assistant", "content": content, "tool_calls": [call]}]))
+        assert (seen["add_generation_prompt"], seen["continue_final_message"]) == (True, False)
+    reference.prompt(dc.replace(BY_ID["plain-chat"], messages=[{"role": "user", "content": "hi"}, {"role": "assistant", "content": "Sure"}]))
+    assert (seen["add_generation_prompt"], seen["continue_final_message"]) == (False, True)
+
+
+def test_explain_cases_the_mutation_run_found_untested():
+    # A reference that does not end with the generation prompt (a prefill): nothing is said about it.
+    assert explain("abc X", "abd X", generation_prompt="GP") == ["line 1: reference has 'abc', server has 'abd'"]
+    # A BOS on one side only is reported once, and not again as a text difference.
+    assert explain("hello\nworld", "<s>hello\nearth", bos="<s>") == [
+        "BOS at position 0: the reference does not have '<s>', the server's prompt has",
+        "line 2: reference has 'world', server has 'earth'"]
+    # Text removed once and added twice: the nearer addition is the move, the farther one stays a difference.
+    pad = "\n".join(f"line number {i} stays the same" for i in range(4))
+    lines = explain(f"{pad}\nMOVED TEXT HERE\n{pad}\nmiddle\n{pad}\nend\n",
+                    f"{pad}\n{pad}\nMOVED TEXT HERE\nmiddle\n{pad}\nend\nMOVED TEXT HERE\n")
+    assert len(lines) == 2 and "different place in 1 case(s)" in lines[0] and lines[1].startswith("line 16: reference has ''")

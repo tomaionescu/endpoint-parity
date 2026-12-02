@@ -49,6 +49,9 @@ def check(args: argparse.Namespace) -> int:
             print(f"error: no fixture named {args.only}", file=sys.stderr)
             return 2
     reference = None
+    if args.prompt_only and not args.reference:
+        print("error: --prompt-only needs --reference", file=sys.stderr)
+        return 2
     if args.reference:
         from .reference import Reference
         try:
@@ -56,9 +59,18 @@ def check(args: argparse.Namespace) -> int:
             if not isinstance(options, dict):
                 raise ValueError("--reference-options must be a JSON object")
             reference = Reference(Path(args.reference), **options)
-            reference.prompt(fixtures[0])  # a missing chat template shows up on the first render
+            if not reference.tokenizer.chat_template:
+                raise ValueError("the tokenizer files have no chat template")
         except (OSError, ValueError, TypeError) as err:
             print(f"error: --reference: {err}", file=sys.stderr)
+            return 2
+    silent = [f.id for f in fixtures if not f.modes] if reference is None else []
+    if silent:
+        # Such a fixture sends no chat request, so without a reference nothing would be checked or reported for it.
+        print(f"{'error' if len(silent) == len(fixtures) else 'note'}: prompt-only fixtures need --reference, not run: "
+              + ", ".join(silent), file=sys.stderr)
+        fixtures = [f for f in fixtures if f.modes]
+        if not fixtures:
             return 2
     verdicts = asyncio.run(run(
         fixtures, args.base_url, args.model,
@@ -67,6 +79,7 @@ def check(args: argparse.Namespace) -> int:
         timeout=args.timeout,
         record_dir=Path(args.record) if args.record else None,
         reference=reference,
+        prompt_only=args.prompt_only,
     ))
     answered = [v for v in verdicts if v.outcome != "skipped"]
     if answered and all(v.check == "http.rejected" for v in answered):
@@ -115,6 +128,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--out", help="directory for report.md and run.json")
     c.add_argument("--reference", help="directory with the model's tokenizer files; turns on prompt parity")
     c.add_argument("--reference-options", help='JSON object of chat-template options, for example \'{"enable_thinking": false}\'')
+    c.add_argument("--prompt-only", action="store_true", help="send no chat request; only compare prompts (needs --reference)")
     c.add_argument("--record", help="directory to save raw answers as bug-zoo transcripts")
     c.set_defaults(func=check)
 

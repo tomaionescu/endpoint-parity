@@ -1,0 +1,20 @@
+{
+ "fixture": "tool-history-reasoning",
+ "source": "synthetic",
+ "nonstream": {
+  "id": "chatcmpl-zoo",
+  "object": "chat.completion",
+  "model": "zoo",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "It is 22 °C in Paris."
+    },
+    "finish_reason": "stop"
+   }
+  ]
+ },
+ "stream": null
+}

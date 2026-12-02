@@ -1,0 +1,27 @@
+id: tool-history-reasoning
+description: The history holds an assistant turn with reasoning and a tool call but no text. The server must close the reasoning before the call when it writes the turn back into the prompt (Ollama issue 14493, bug 3).
+messages:
+  - {role: user, content: "What is the weather in Paris?"}
+  - role: assistant
+    content: null
+    # The same text under both names: the chat template and llama.cpp read reasoning_content, Ollama reads reasoning.
+    reasoning_content: "The user wants the weather in Paris. I should call get_forecast."
+    reasoning: "The user wants the weather in Paris. I should call get_forecast."
+    tool_calls:
+      - id: call_forecast_1
+        type: function
+        function: {name: get_forecast, arguments: "{\"city\": \"Paris\"}"}
+  - {role: tool, tool_call_id: call_forecast_1, content: '{"temperature_c": 22}'}
+tools:
+  - type: function
+    function:
+      name: get_forecast
+      description: Get the weather forecast for a city.
+      parameters:
+        type: object
+        properties:
+          city: {type: string}
+        required: [city]
+expect:
+  tool_call: none
+  content_contains: "22"

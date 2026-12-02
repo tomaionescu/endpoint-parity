@@ -1,0 +1,105 @@
+{
+ "tool_version": "0.0.1",
+ "base_url": "http://127.0.0.1:11434/v1",
+ "model": "qwen3.5:4b",
+ "verdicts": [
+  {
+   "fixture": "plain-chat",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "warn",
+   "detail": "same prompt except for the order of JSON keys; first difference at 226: reference has 'object\", \"properties\": {\"city\": {\"type\": \"string\",', server has 'object\", \"required\": [\"city\"], \"properties\": {\"cit'"
+  },
+  {
+   "fixture": "tool-call-last",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "generation prompt missing: the reference ends with '<|im_start|>assistant\\n<think>\\n', the server's prompt ends with 'is\\n</parameter>\\n</function>\\n</tool_call>'; <think> appears 2 times in the reference and 1 in the server's prompt; <|im_end|> appears 3 times in the reference and 2 in the server's prompt; <|im_start|> appears 4 times in the reference and 3 in the server's prompt; text is in a different place in 1 case(s) (for example a reordered JSON key); first: 'required\": [\"city\"]' from line 7 of the reference; line 45: reference has '<|im_end|>\\n<|im_start|>assistant\\n<think>\\n', server has ''"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "the server writes \"&\" as \\u0026, \"<\" as \\u003c, \">\" as \\u003e; text is in a different place in 1 case(s) (for example a reordered JSON key); first: 'required\": [\"query\"]' from line 7 of the reference"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "whitespace differs; first on line 45: reference has ' \"celsius\", \"wind\": ', server has '\"celsius\",\"wind\":'; text is in a different place in 1 case(s) (for example a reordered JSON key); first: 'required\": [\"city\"]' from line 7 of the reference"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "warn",
+   "detail": "same prompt except for the order of JSON keys; first difference at 228: reference has 'object\", \"properties\": {\"city\": {\"type\": \"string\"}', server has 'object\", \"required\": [\"city\"], \"properties\": {\"cit'"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "warn",
+   "detail": "same prompt except for the order of JSON keys; first difference at 226: reference has 'object\", \"properties\": {\"city\": {\"type\": \"string\",', server has 'object\", \"required\": [\"city\"], \"properties\": {\"cit'"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "warn",
+   "detail": "same prompt except for the order of JSON keys; first difference at 216: reference has 'object\", \"properties\": {\"title\": {\"type\": \"string\"', server has 'object\", \"required\": [\"title\", \"start\", \"attendees'"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "warn",
+   "detail": "same prompt except for the order of JSON keys; first difference at 226: reference has 'object\", \"properties\": {\"city\": {\"type\": \"string\",', server has 'object\", \"required\": [\"city\"], \"properties\": {\"cit'"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "warn",
+   "detail": "same prompt except for the order of JSON keys; first difference at 226: reference has 'object\", \"properties\": {\"city\": {\"type\": \"string\",', server has 'object\", \"required\": [\"city\"], \"properties\": {\"cit'"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "warn",
+   "detail": "same prompt except for the order of JSON keys; first difference at 226: reference has 'object\", \"properties\": {\"city\": {\"type\": \"string\",', server has 'object\", \"required\": [\"city\"], \"properties\": {\"cit'"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "warn",
+   "detail": "same prompt except for the order of JSON keys; first difference at 226: reference has 'object\", \"properties\": {\"city\": {\"type\": \"string\",', server has 'object\", \"required\": [\"city\"], \"properties\": {\"cit'"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "warn",
+   "detail": "same prompt except for the order of JSON keys; first difference at 226: reference has 'object\", \"properties\": {\"city\": {\"type\": \"string\",', server has 'object\", \"required\": [\"city\"], \"properties\": {\"cit'"
+  }
+ ]
+}
