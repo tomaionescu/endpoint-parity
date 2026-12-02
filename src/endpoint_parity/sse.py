@@ -71,7 +71,7 @@ def reassemble(raw: str) -> Reassembled:
             continue
         try:
             chunk = json.loads(payload)
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, RecursionError):
             bad("S001", n, payload[:80])
             continue
         if not isinstance(chunk, dict):

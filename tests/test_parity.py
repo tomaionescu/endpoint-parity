@@ -463,3 +463,312 @@ def test_differences_that_look_like_key_order_still_fail():
     assert compare('{"a": "\\u003c", "b": "<"}', '{"a": "<", "b": "\\u003c"}')[0] == "fail"
     # A lost final newline changes the tokens.
     assert compare("<|im_start|>assistant\n", "<|im_start|>assistant")[0] == "fail"
+
+
+
+# --- triage ---
+
+import dataclasses as dc
+
+from endpoint_parity import triage
+from endpoint_parity.reference import parse_tool_calls
+
+QWEN_CALL = "<tool_call>\n<function=get_weather>\n<parameter=city>\nParis\n</parameter>\n</function>\n</tool_call>"
+HERMES_CALL = '<tool_call>\n{"name": "get_weather", "arguments": {"city": "Rome"}}\n</tool_call>'
+THOUGHT = "the user wants the weather"
+GOOD = THOUGHT + "\n</think>\n\n" + QWEN_CALL
+WEATHER = BY_ID["tool-auto"].tools
+
+
+def tool(properties):
+    return [{"type": "function", "function": {"name": "f", "parameters": {"type": "object", "properties": properties}}}]
+
+
+def function_call(**values):
+    return ("<tool_call>\n<function=f>\n" + "".join(f"<parameter={k}>\n{v}\n</parameter>\n" for k, v in values.items())
+            + "</function>\n</tool_call>")
+
+
+def test_parse_tool_calls_reads_only_the_layout_the_template_teaches():
+    paris = [{"name": "get_weather", "arguments": {"city": "Paris"}}]
+    assert parse_tool_calls(GOOD, WEATHER, "function") == (paris, [])
+    assert parse_tool_calls(QWEN_CALL + "\n" + QWEN_CALL, WEATHER, "function") == (paris * 2, [])
+    assert parse_tool_calls(HERMES_CALL, WEATHER, "json")[0][0]["arguments"] == {"city": "Rome"}
+    # The other family's layout is the model's mistake, not a call.
+    assert parse_tool_calls(HERMES_CALL, WEATHER, "function")[0] == [] and parse_tool_calls(HERMES_CALL, WEATHER, "function")[1]
+    assert parse_tool_calls(QWEN_CALL, WEATHER, "json")[0] == [] and parse_tool_calls(QWEN_CALL, WEATHER, "json")[1]
+    # A call the model only wrote while thinking does not count.
+    assert parse_tool_calls(QWEN_CALL + "\n</think>\n\nIt is sunny.", WEATHER, "function") == ([], [])
+    assert parse_tool_calls("It is sunny.", WEATHER, "function") == ([], [])
+
+
+@pytest.mark.parametrize("text, layout", [
+    ("<tool_call>\n<function=get_weather>\n<parameter=city>\nParis", "function"),                    # never closed
+    ("<tool_call>\nget_weather(Paris)\n</tool_call>", "function"),
+    (QWEN_CALL.replace("</function>", "and more\n</function>"), "function"),                          # text between parameters
+    (QWEN_CALL.replace("\n", ""), "function"),                                                        # not the template's line breaks
+    (QWEN_CALL.replace("=get_weather", "= get_weather "), "function"),
+    ('<tool_call>\n{"name": "f", "arguments": "x"}\n</tool_call>', "json"),
+    ('<tool_call>\n{"name": "f", "parameters": {}}\n</tool_call>', "json"),                           # wrong key is not zero arguments
+    ('<tool_call>\n{"name": "f", "arguments": {"n": NaN}}\n</tool_call>', "json"),
+    (QWEN_CALL + "\n</tool_call>", "function"),                                                       # stray closing tag
+    (QWEN_CALL.replace("</function>\n", "</function>"), "function"),                                  # a line break the template writes is missing
+    (QWEN_CALL.replace("<tool_call>\n", "<tool_call>\n\n"), "function"),
+    (QWEN_CALL.replace("=get_weather>\n", "=get_weather>\n\n"), "function"),                         # a blank line inside the call
+    (QWEN_CALL.replace("</parameter>\n", "</parameter>\n\n"), "function"),
+    (QWEN_CALL + " " * 20_000, "function"),                                                            # too long to read safely
+])
+def test_parse_tool_calls_reports_malformed_blocks(text, layout):
+    assert parse_tool_calls(text, WEATHER, layout)[1]
+
+
+def test_parse_tool_calls_types_values_by_the_schema():
+    tools = tool({"zip": {"type": "string"}, "n": {"type": "integer"}, "on": {"type": "boolean"}, "o": {"type": "object"},
+                  "e": {"enum": ["1", "2"]}, "maybe": {"type": ["string", "null"]}, "x": {"type": "number"}, "odd": 7})
+    text = function_call(zip="75001", n="3", on="True", o='{"a": [1]}', e="1", maybe="123", x="NaN", odd="9" * 5000, free="4")
+    assert parse_tool_calls(text, tools, "function") == ([{"name": "f", "arguments": {
+        "zip": "75001", "n": 3, "on": True, "o": {"a": [1]}, "e": "1", "maybe": "123",
+        "x": "NaN",          # not JSON, so it stays text and fails the schema later
+        "odd": "9" * 5000,   # Python refuses to read an integer this long; it must not crash
+        "free": 4}}], [])
+
+
+@pytest.mark.parametrize("value", ["x</parameter>y", "a\n</tool_call>\nb", "two\n\nlines", " padded ", ""])
+def test_parse_tool_calls_keeps_string_values_exactly(value):
+    assert parse_tool_calls(function_call(s=value), tool({"s": {"type": "string"}}), "function") == ([{"name": "f", "arguments": {"s": value}}], [])
+
+
+def test_schema_errors_accepts_a_list_of_types():
+    nullable = {"type": "object", "properties": {"limit": {"type": ["integer", "null"]}}}
+    assert schema_errors({"limit": None}, nullable) == [] and schema_errors({"limit": 3}, nullable) == []
+    assert schema_errors({"limit": "3"}, nullable) == ["arguments.limit: expected integer or null, got str"]
+    assert schema_errors({"limit": True}, nullable) != []
+    assert schema_errors({"a": 1}, {"properties": {"a": 7}}) == []  # a malformed sub-schema is not checked, not a crash
+    for odd in ({"required": True}, {"properties": ["a"]}, {"enum": None}, {"enum": 5}):
+        assert schema_errors({"a": 1}, odd) == []
+    assert schema_errors(3, {"enum": "abc"}) == []
+
+
+@pytest.mark.parametrize("fixture, text, yes, word", [
+    ("tool-auto", GOOD, True, "get_weather"),
+    ("tool-auto", "Let me check.\n" + QWEN_CALL, True, "get_weather"),           # text before a call is allowed
+    ("tool-auto", THOUGHT + "\n</think>\n\nIt is sunny.", False, "did not write"),
+    ("tool-auto", GOOD + "\nDone.", False, "after a call"),
+    ("tool-auto", GOOD + "\nAnd now Rome.\n" + QWEN_CALL, False, "after a call"),            # prose between two calls
+    ("tool-auto", GOOD.replace("</tool_call>", ""), False, "malformed"),
+    ("tool-auto", GOOD + "\n<tool_call>\nget_weather(Rome)\n</tool_call>", False, "malformed"),   # one good call does not excuse a broken one
+    ("tool-auto", GOOD.replace("get_weather", "get_time"), False, "unknown tool"),
+    ("tool-auto", GOOD.replace("=city", "=town"), False, "own call is wrong"),
+    ("tool-auto", THOUGHT + "\n</think>\n\n" + HERMES_CALL, False, "malformed"),
+    ("tool-named", GOOD, False, "not 'get_time'"),                              # the fixture wants the other tool
+])
+def test_only_a_well_formed_valid_call_counts(fixture, text, yes, word):
+    got = triage.well_formed_call(BY_ID[fixture], text, "function")
+    assert got[0] is yes and word in got[1]
+
+
+@pytest.mark.parametrize("text, complete, chat_failed, outcome, word", [
+    (GOOD, True, True, "fail", "serving"),
+    (GOOD, True, False, "warn", "serving"),
+    (GOOD, False, True, "inconclusive", "token limit"),
+    (THOUGHT + " and more\n</think>\n\n" + QWEN_CALL, True, True, "skipped", "different generations"),
+    (THOUGHT + " " + QWEN_CALL, True, True, "inconclusive", "never finished thinking"),
+    (THOUGHT + "\n</think>\n\nIt is sunny.", True, True, "inconclusive", "did not write"),
+])
+def test_replay_counts_only_for_the_same_generation(text, complete, chat_failed, outcome, word):
+    got = triage.judge_replay(BY_ID["tool-auto"], "function", " " + THOUGHT + "\n", text, complete, chat_failed)
+    assert got[0] == outcome and word in got[1]
+
+
+@pytest.mark.parametrize("kind, path, reply, text, complete", [
+    ("llamacpp", "/completion", {"content": "abc", "stop_type": "eos"}, "abc", True),
+    ("llamacpp", "/completion", {"content": "abc", "stop_type": "limit"}, "abc", False),
+    ("llamacpp", "/completion", {"content": "abc"}, "abc", False),                    # no stop reason: not known to be finished
+    ("ollama", "/api/generate", {"response": "abc", "done_reason": "stop"}, "abc", True),
+    ("ollama", "/api/generate", {"response": "abc", "done_reason": "length"}, "abc", False),
+    ("ollama", "/api/generate", {"response": "abc"}, "abc", False),
+])
+def test_raw_completion_request_and_finish_flag(kind, path, reply, text, complete):
+    seen = []
+
+    def handler(request):
+        seen.append((request.url.path, json.loads(request.content)))
+        return httpx.Response(200, json=reply)
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await triage.raw_completion(client, "http://x", kind, "m", "PROMPT", 77)
+
+    assert asyncio.run(go()) == (text, complete)
+    (sent_path, body), = seen
+    assert sent_path == path and body["prompt"] == "PROMPT"
+    if kind == "llamacpp":
+        assert body == {"prompt": "PROMPT", "temperature": 0, "seed": 0, "n_predict": 77, "cache_prompt": False}
+    else:
+        assert body == {"model": "m", "prompt": "PROMPT", "raw": True, "stream": False,
+                        "options": {"temperature": 0, "seed": 0, "num_predict": 77}}
+
+
+def test_raw_completion_rejects_text_that_is_not_a_string():
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"content": None}))) as client:
+            return await triage.raw_completion(client, "http://x", "llamacpp", "m", "P", 1)
+
+    with pytest.raises(TypeError):
+        asyncio.run(go())
+
+
+class TriageReference(FakeReference):
+    call_layout = "function"
+
+    def prompt(self, fx):
+        return "REFERENCE " + fx.id + "\n<think>\n"
+
+
+def answer(content="", calls=None, reasoning=None, finish="stop"):
+    message = {"role": "assistant", "content": content}
+    if calls:
+        message["tool_calls"] = calls
+    if reasoning is not None:
+        message["reasoning_content"] = reasoning
+    return {"id": "c", "object": "chat.completion", "model": "m", "choices": [{"index": 0, "message": message, "finish_reason": finish}]}
+
+
+NO_CALL = answer("It is sunny.", reasoning=THOUGHT)
+BROKEN_ARGS = answer(calls=[{"id": "call_1", "type": "function", "function": {"name": "get_weather", "arguments": '{"city": '}}],
+                     reasoning=THOUGHT, finish="tool_calls")
+OK_CALL = zoo.load_transcript(CLEAN, "tool-auto")["nonstream"]
+
+
+def triage_run(monkeypatch, chat, raw=GOOD, stream_chat=None, props=200, reference=None, fx=None, stop_type="eos"):
+    """Run one fixture: `chat` is the non-streamed answer, `stream_chat` the streamed one (default: the same)."""
+    raw_calls = []
+
+    def handler(request):
+        path = request.url.path
+        if path == "/props":
+            return httpx.Response(props, json={"chat_template": "x"})
+        if path == "/api/version":
+            return httpx.Response(404)
+        if path == "/apply-template":
+            return httpx.Response(200, json={"prompt": "SERVER PROMPT"})
+        if path == "/tokenize":
+            return httpx.Response(200, json={"tokens": [1]})
+        if path == "/completion":
+            raw_calls.append(json.loads(request.content))
+            return raw if isinstance(raw, httpx.Response) else httpx.Response(200, json={"content": raw, "stop_type": stop_type})
+        if json.loads(request.content)["stream"]:
+            return httpx.Response(200, text=zoo.to_stream(stream_chat or chat))
+        return httpx.Response(200, json=chat)
+
+    monkeypatch.setattr("endpoint_parity.runner.httpx.AsyncClient",
+                        lambda **kw: REAL_CLIENT(transport=httpx.MockTransport(handler), **kw))
+    verdicts = asyncio.run(run([fx or BY_ID["tool-auto"]], "http://x/v1", "m", reference=reference or TriageReference()))
+    return [(v.check, v.mode, v.outcome, v.detail) for v in verdicts if v.check.startswith("triage.")], raw_calls
+
+
+def test_a_call_left_as_text_is_the_servers_fault_without_any_replay(monkeypatch):
+    found, raw_calls = triage_run(monkeypatch, answer(GOOD))
+    assert [(check, mode, outcome) for check, mode, outcome, _ in found] == [
+        ("triage.content", "nonstream", "fail"), ("triage.content", "stream", "fail")]
+    assert all(detail.startswith("serving") for *_, detail in found) and raw_calls == []
+
+
+def test_broken_markup_in_content_is_the_models(monkeypatch):
+    found, raw_calls = triage_run(monkeypatch, answer(GOOD.replace("</function>\n", "")))
+    assert [(outcome, detail[:5]) for _, _, outcome, detail in found] == [("inconclusive", "model")] * 2 and raw_calls == []
+
+
+def test_markup_is_not_triaged_when_the_server_was_right_to_leave_it(monkeypatch):
+    none = dc.replace(BY_ID["tool-auto"], tool_choice="none", expect={"tool_call": "none"})
+    assert triage_run(monkeypatch, answer(GOOD), fx=none) == ([], [])
+    # Cut off by max_tokens: the chat finding is only inconclusive.
+    assert triage_run(monkeypatch, answer(GOOD, finish="length")) == ([], [])
+    # A text answer was expected (the user may have asked to see the syntax): call-shaped text is a correct answer.
+    text_wanted = dc.replace(BY_ID["tool-auto"], expect={"tool_call": "none"})
+    assert triage_run(monkeypatch, answer(GOOD), fx=text_wanted) == ([], [])
+
+
+def test_triage_is_skipped_without_a_parser_for_the_template(monkeypatch):
+    unparsed = TriageReference()
+    unparsed.call_layout = None
+    (found,), raw_calls = triage_run(monkeypatch, answer(GOOD), reference=unparsed)
+    assert found[2] == "skipped" and "no reference parser" in found[3] and raw_calls == []
+
+
+def test_replay_blames_the_server_only_for_the_same_generation(monkeypatch):
+    (found,), raw_calls = triage_run(monkeypatch, NO_CALL)
+    assert found[:3] == ("triage.replay", "replay", "warn") and found[3].startswith("serving")  # the chat finding was inconclusive
+    assert len(raw_calls) == 1 and raw_calls[0]["prompt"] == "REFERENCE tool-auto\n<think>\n"   # the reference's prompt, not the server's
+    (found,), _ = triage_run(monkeypatch, BROKEN_ARGS)
+    assert found[2] == "fail" and found[3].startswith("serving")                                # the chat finding was a failure
+    (found,), _ = triage_run(monkeypatch, NO_CALL, raw="something else\n</think>\n\n" + QWEN_CALL)
+    assert found[2] == "skipped" and "different generations" in found[3]
+    (found,), _ = triage_run(monkeypatch, NO_CALL, raw=THOUGHT + "\n</think>\n\nIt is sunny.")
+    assert found[2] == "inconclusive" and found[3].startswith("model")
+    (found,), _ = triage_run(monkeypatch, NO_CALL, stop_type="limit")
+    assert found[2] == "inconclusive" and "token limit" in found[3]
+
+
+def test_replay_is_skipped_when_it_cannot_be_trusted(monkeypatch):
+    (found,), raw_calls = triage_run(monkeypatch, answer("It is sunny."))                        # no reasoning to compare
+    assert found[2] == "skipped" and "no reasoning text" in found[3] and raw_calls == []
+    (found,), raw_calls = triage_run(monkeypatch, NO_CALL, props=404)
+    assert found[2] == "skipped" and "raw completion route" in found[3] and raw_calls == []
+    options = TriageReference()
+    options.template_options = {"enable_thinking": False}
+    (found,), raw_calls = triage_run(monkeypatch, NO_CALL, reference=options)
+    assert found[2] == "skipped" and "reference options" in found[3] and raw_calls == []
+    for broken in (httpx.Response(500), httpx.Response(200, text="[" * 100000), httpx.Response(200, json=[1])):
+        (found,), _ = triage_run(monkeypatch, NO_CALL, raw=broken)
+        assert found[:3] == ("triage.replay", "replay", "skipped")
+
+
+def test_no_replay_when_the_chat_route_did_return_a_call(monkeypatch):
+    assert triage_run(monkeypatch, OK_CALL) == ([], [])
+    # One mode got a usable call, so the chat route can return it: the other mode's finding is not replayed.
+    assert triage_run(monkeypatch, NO_CALL, stream_chat=OK_CALL) == ([], [])
+    # An answer cut off by max_tokens is unfinished, not lost; a raw run that finishes is another generation.
+    assert triage_run(monkeypatch, answer("It is", reasoning=THOUGHT, finish="length")) == ([], [])
+    assert triage_run(monkeypatch, {**BROKEN_ARGS, "choices": [{**BROKEN_ARGS["choices"][0], "finish_reason": "length"}]}) == ([], [])
+    # A call to another offered tool is the model's choice; no parser renames a call.
+    wrong = answer(calls=[{"id": "c1", "type": "function", "function": {"name": "get_weather", "arguments": '{"city": "Paris"}'}}],
+                   reasoning=THOUGHT, finish="tool_calls")
+    auto = dc.replace(BY_ID["tool-named"], tool_choice=None)
+    assert triage_run(monkeypatch, wrong, fx=auto) == ([], [])
+
+
+@pytest.mark.skipif(not os.environ.get("PARITY_REFERENCE_DIR"), reason="needs the model's tokenizer files")
+@pytest.mark.parametrize("schema, value", [
+    ({"type": "string"}, "Paris"), ({"type": "string"}, " padded "), ({"type": "string"}, ""), ({"type": "string"}, "two\nlines"),
+    ({"type": "string"}, "22"), ({"type": "string"}, '{"looks": "like json"}'), ({"type": "string"}, "été ☀"),
+    ({"type": "string"}, "x</parameter>y"), ({"type": "integer"}, 22), ({"type": "number"}, 1.5), ({"type": "boolean"}, True),
+    ({"type": "boolean"}, False), ({"type": "array"}, [1, "a", {"b": None}]), ({"type": "object"}, {"unit": "celsius", "wind": True}),
+    ({"type": ["integer", "null"]}, None),
+])
+def test_parser_reads_back_what_the_real_template_writes(schema, value):
+    from endpoint_parity.reference import Reference
+
+    reference = Reference(Path(os.environ["PARITY_REFERENCE_DIR"]))
+    assert reference.call_layout == "function"
+    fx = dc.replace(BY_ID["tool-history-nested-args"], tools=tool({"v": schema, "w": {"type": "string"}}), messages=[
+        {"role": "user", "content": "go"},
+        {"role": "assistant", "content": None, "tool_calls": [{"id": "c1", "type": "function", "function": {
+            "name": "f", "arguments": json.dumps({"v": value, "w": "end"})}}]},
+        {"role": "tool", "tool_call_id": "c1", "content": "ok"}])
+    written = reference.prompt(fx).split("<|im_start|>assistant", 1)[1].split("<|im_end|>", 1)[0]
+    assert parse_tool_calls(written, fx.tools, "function") == ([{"name": "f", "arguments": {"v": value, "w": "end"}}], [])
+
+
+def test_deeply_nested_json_is_a_finding_not_a_crash(monkeypatch):
+    deep = "[" * 100000
+
+    def handler(request):
+        if json.loads(request.content)["stream"]:
+            return httpx.Response(200, text="data: " + deep + "\n\ndata: [DONE]\n\n")
+        return httpx.Response(200, text=deep)
+
+    monkeypatch.setattr("endpoint_parity.runner.httpx.AsyncClient",
+                        lambda **kw: REAL_CLIENT(transport=httpx.MockTransport(handler), **kw))
+    verdicts = asyncio.run(run([BY_ID["plain-chat"]], "http://x/v1", "m"))
+    assert {v.mode for v in verdicts if v.outcome == "fail"} == {"nonstream", "stream"}

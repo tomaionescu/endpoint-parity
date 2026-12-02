@@ -10,7 +10,7 @@ from pathlib import Path
 
 import httpx
 
-from . import parity
+from . import parity, triage
 from .checks import Attempt, Verdict, evaluate
 from .fixture import Fixture
 
@@ -66,7 +66,7 @@ async def run(
     gate = asyncio.Semaphore(concurrency)
     auth = {"Authorization": f"Bearer {api_key}"} if api_key else {}
 
-    async def one(client: httpx.AsyncClient, fx: Fixture) -> list[Verdict]:
+    async def one(client: httpx.AsyncClient, fx: Fixture) -> tuple[list[Verdict], dict[str, Attempt]]:
         # The header lets the bug zoo pick its transcript; real servers ignore it.
         headers = {**auth, "X-Parity-Fixture": fx.id}
         attempts = {}
@@ -75,13 +75,15 @@ async def run(
                 attempts[mode] = await _send(client, url, headers, fx, model, mode, timeout)
         if record_dir is not None:
             _record(record_dir, fx, attempts)
-        return evaluate(fx, attempts)
+        return evaluate(fx, attempts), attempts
 
     async with httpx.AsyncClient(timeout=timeout, headers=auth) as client:  # the key also goes to the render routes
         results = await asyncio.gather(*(one(client, fx) for fx in fixtures))
-        verdicts = [verdict for verdicts in results for verdict in verdicts]
+        verdicts = [verdict for verdicts, _ in results for verdict in verdicts]
         if reference is not None:
             verdicts += await parity.check(client, base_url, model, fixtures, reference)
+            answers = {fx.id: attempts for fx, (_, attempts) in zip(fixtures, results)}
+            verdicts += await triage.check(client, base_url, model, fixtures, reference, verdicts, answers)
     return verdicts
 
 
@@ -91,7 +93,7 @@ def _record(directory: Path, fx: Fixture, attempts: dict[str, Attempt]) -> None:
         return
     try:
         nonstream = json.loads(attempts["nonstream"].raw)
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, RecursionError):
         return
     directory.mkdir(parents=True, exist_ok=True)
     transcript = {

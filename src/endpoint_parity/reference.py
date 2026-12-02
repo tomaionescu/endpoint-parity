@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -53,6 +54,76 @@ def normalise(messages: list) -> list:
     return messages
 
 
+# A function-style block ends at </function></tool_call>, so a value may itself contain "</tool_call>".
+_BLOCK = re.compile(r"<tool_call>\n(<function=.*?</function>|.*?)\n</tool_call>", re.S)
+# Exactly the line breaks the template writes; a parameter ends where the next one starts or the body ends.
+_FUNCTION = re.compile(r"<function=([^>\s]+)>\n(.*)</function>", re.S)
+_PARAMETER = re.compile(r"<parameter=([^>\s]+)>\n(.*?)\n</parameter>\n(?=<parameter=|\Z)", re.S)
+# Templates write these values with Python's str().
+_PYTHON = {"True": True, "False": False, "None": None}
+
+
+def _not_json(name: str):
+    raise ValueError(f"{name} is not JSON")  # Python's json accepts NaN and Infinity
+
+
+def _wants_string(schema) -> bool:
+    if not isinstance(schema, dict):
+        return False
+    kind = schema.get("type")
+    return kind == "string" or (isinstance(kind, list) and "string" in kind) or (
+        kind is None and bool(schema.get("enum")) and all(isinstance(x, str) for x in schema["enum"]))
+
+
+def parse_tool_calls(text: str, tools: list, layout: str) -> tuple[list[dict], list[str]]:
+    """Read the tool calls a model wrote as text. Returns (calls, problems).
+
+    Each call is {"name": str, "arguments": dict}. `layout` is what the model's template
+    teaches inside <tool_call> blocks: "function" (<function=name> with <parameter=key>
+    blocks) or "json" (an object with "name" and "arguments"). Nothing else is accepted:
+    a call in a layout the template did not teach is the model's mistake.
+    shortcut: other families (Mistral, Llama, DeepSeek, GLM) are not parsed, add them when a fixture model needs one.
+    """
+    if "</think>" in text:
+        text = text.split("</think>", 1)[1]  # a call the model only thought about is not a call
+    if len(text) > 20_000:
+        # shortcut: the patterns below are quadratic on unclosed blocks, replace them with a str.find scan if a real call can be longer.
+        return [], ["the text is too long to read for tool calls"]
+    schemas = {t["function"]["name"]: t["function"].get("parameters") or {} for t in tools or []}
+    calls, problems = [], []
+    if "tool_call>" in _BLOCK.sub("", text):
+        problems.append("a <tool_call> block is not closed")
+    for body in _BLOCK.findall(text):
+        try:
+            if layout == "function":
+                function = _FUNCTION.fullmatch(body)
+                if not function:
+                    raise ValueError
+                name = function[1]
+                properties = (schemas.get(name) or {}).get("properties") or {}
+                arguments = {}
+                for key, value in _PARAMETER.findall(function[2]):
+                    # The text does not say whether 22 is a number or a string; the tool's schema does.
+                    if not _wants_string(properties.get(key)):
+                        try:
+                            value = _PYTHON[value] if value in _PYTHON else json.loads(value, parse_constant=_not_json)
+                        except (ValueError, RecursionError):
+                            pass
+                    arguments[key] = value
+                if _PARAMETER.sub("", function[2]):
+                    problems.append(f"text outside the parameters of the call to {name!r}")
+            else:
+                call = json.loads(body, parse_constant=_not_json)
+                name, arguments = call["name"], call["arguments"]
+                if not isinstance(name, str) or not isinstance(arguments, dict):
+                    raise TypeError
+        except (ValueError, KeyError, TypeError, RecursionError):
+            problems.append(f"a <tool_call> block that is not a call in the template's layout: {body.strip()[:60]!r}")
+            continue
+        calls.append({"name": name, "arguments": arguments})
+    return calls, problems
+
+
 class Reference:
     def __init__(self, directory: Path, **template_options):
         try:
@@ -66,6 +137,11 @@ class Reference:
         self.tokenizer = AutoTokenizer.from_pretrained(str(directory), local_files_only=True)
         # For example enable_thinking=False; also sent to the server's render route.
         self.template_options = template_options
+        # The call layout this template teaches, if parse_tool_calls can read it.
+        template = str(self.tokenizer.chat_template or "")
+        self.call_layout = None
+        if "<tool_call>" in template:
+            self.call_layout = "function" if "<function=" in template else "json" if '"arguments"' in template else None
 
     def prompt(self, fx: Fixture) -> str:
         # A final assistant message is a prefill: servers continue it instead of opening a new turn.

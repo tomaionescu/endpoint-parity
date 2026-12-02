@@ -57,23 +57,27 @@ def schema_errors(value, schema: dict, path: str = "arguments") -> list[str]:
     """
     types = {
         "object": dict, "array": list, "string": str, "boolean": bool,
-        "integer": int, "number": (int, float),
+        "integer": int, "number": (int, float), "null": type(None),
     }
+    if not isinstance(schema, dict):
+        return []
     expected = schema.get("type")
-    if expected in types:
-        ok = isinstance(value, types[expected])
-        if expected in ("integer", "number") and isinstance(value, bool):
-            ok = False
-        if not ok:
-            return [f"{path}: expected {expected}, got {type(value).__name__}"]
-    if "enum" in schema and value not in schema["enum"]:
+    # A list of types, as in ["string", "null"], accepts any of them.
+    names = [n for n in (expected if isinstance(expected, list) else [expected]) if isinstance(n, str) and n in types]
+    if names and not any(
+        isinstance(value, types[n]) and not (n in ("integer", "number") and isinstance(value, bool)) for n in names
+    ):
+        return [f"{path}: expected {' or '.join(names)}, got {type(value).__name__}"]
+    # A keyword of the wrong shape is skipped, like a malformed sub-schema: never a crash.
+    if isinstance(schema.get("enum"), list) and value not in schema["enum"]:
         return [f"{path}: {value!r} is not one of {schema['enum']}"]
     errors = []
     if isinstance(value, dict):
-        for key in schema.get("required", []):
+        required, properties = schema.get("required"), schema.get("properties")
+        for key in required if isinstance(required, list) else []:
             if key not in value:
                 errors.append(f"{path}: missing required '{key}'")
-        for key, sub in (schema.get("properties") or {}).items():
+        for key, sub in (properties if isinstance(properties, dict) else {}).items():
             if key in value:
                 errors += schema_errors(value[key], sub, f"{path}.{key}")
     if isinstance(value, list) and isinstance(schema.get("items"), dict):
@@ -182,7 +186,7 @@ def _parse_nonstream(fx: Fixture, attempt: Attempt) -> tuple[dict | None, str | 
         if not isinstance(message, dict):
             raise TypeError("message is not an object")
         return message, choice.get("finish_reason"), []
-    except (json.JSONDecodeError, KeyError, IndexError, TypeError) as err:
+    except (json.JSONDecodeError, RecursionError, KeyError, IndexError, TypeError) as err:
         detail = f"no choices[0].message in the body ({type(err).__name__}): {attempt.raw[:120]!r}"
         return None, None, [Verdict(fx.id, "nonstream", "response.shape", "fail", detail)]
 

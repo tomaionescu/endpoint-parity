@@ -8,7 +8,7 @@ model. They build the prompt and parse the model's output back into structured
 `tool_calls`. When that goes wrong the request still returns HTTP 200. The only
 symptom is an agent that loops, or a tool call printed as text.
 
-**Status: week 2 of 12. Early and incomplete.** See [What works today](#what-works-today).
+**Status: week 3 of 12. Early and incomplete.** See [What works today](#what-works-today).
 
 ## Try it in one minute, without a model
 
@@ -57,9 +57,24 @@ builds. No text is generated, so the model cannot be the cause of a difference.
 - llama.cpp: uses `/apply-template` and `/tokenize`; text and token ids are compared.
 - Ollama: uses an undocumented debug field, `_debug_render_only`; text only. It can disappear in any release.
 - Other servers: reported as `skipped`.
-- `--reference-options '{"enable_thinking": false}'` passes template options to both sides.
+- `--reference-options '{"enable_thinking": false}'` passes template options to the reference and to the server's render route. The chat requests are not changed.
 
 A prompt that differs only in the order of JSON keys is a `warn`. Any other difference is a `fail`.
+
+## Serving fault or model fault
+
+With `--reference`, a fixture whose answer has no usable tool call gets one more line.
+
+- `triage.content`: the server left the model's call as text in `content`. The
+  tool parses that text the way the model's template writes calls. A well-formed
+  call means the server returned a call as text (`serving`). A broken one is
+  the model's (`model`). This needs no extra request and works on any server.
+- `triage.replay`: the answer has nothing to read. The reference prompt is sent
+  once to the server's raw completion route (llama.cpp, Ollama). The result
+  counts only if the raw run's reasoning text is identical to the chat answer's;
+  otherwise it is `skipped`.
+
+Only the `<tool_call>` formats of Qwen and Hermes-style templates are parsed so far.
 
 ## What the outcomes mean
 
@@ -70,8 +85,9 @@ A prompt that differs only in the order of JSON keys is a `warn`. Any other diff
 | `inconclusive` | The model may simply have chosen this (for example, it did not call the tool). Not evidence of a server bug. |
 | `skipped` | The request got no answer (network error, 429, 5xx). |
 
-A `fail` today says the response is broken. It does not yet say whether the
-server or the model caused it. That is planned (replay triage).
+A `fail` says the response is broken. With `--reference`, a `triage` line
+adds who caused a missing tool call, when that can be shown: it starts with
+`serving:` or `model:`. See [Serving fault or model fault](#serving-fault-or-model-fault).
 
 ## What works today
 
@@ -80,8 +96,9 @@ server or the model caused it. That is planned (replay triage).
 - Stream rules `S001` to `S010`, listed in [`sse.py`](src/endpoint_parity/sse.py).
 - The bug zoo with six injectable faults, used as the test suite.
 - Prompt parity against the reference template, for llama.cpp and Ollama.
+- Triage of a missing tool call into serving fault or model fault.
 
-Not built yet: prompt parity for vLLM, telling a server fault from a model fault, rate statistics, bisecting
+Not built yet: prompt parity for vLLM, rate statistics, bisecting
 across runtime releases.
 
 ## First real run
@@ -109,6 +126,16 @@ Qwen 3.5 4B on 2026-12-02, details in [docs/week2-findings.md](docs/week2-findin
   tool-call arguments are written without spaces (`fail`).
 
 Whether these differences change what the model answers is not measured.
+
+## First triage result
+
+Same model and date, details in [docs/week3-findings.md](docs/week3-findings.md):
+
+- llama.cpp started with `--skip-chat-parsing` (its output parser off): 6 fixtures
+  come back with the call as text, and triage reports `serving` on all 6.
+- llama.cpp with default settings: 12 of 12 pass, no triage line.
+- Ollama gave three different answers to one identical request at
+  `temperature: 0`, depending on what ran before it. One run on Ollama is one sample.
 
 ## How this differs from Model Serving Minefield
 
