@@ -2,7 +2,7 @@
 
 Outcomes, worst first:
   fail          the response is broken for a client, whatever the cause
-  warn          legal, but known to break strict clients
+  warn          legal, but risky for a client; stream.C* warnings name the client
   inconclusive  the model may simply have chosen this; not evidence of a server bug
   skipped       the request never got an answer (network, rate limit)
   pass
@@ -150,7 +150,7 @@ def _message_checks(fx: Fixture, mode: str, message: dict, finish: str | None) -
     named_stop = isinstance(fx.tool_choice, dict) and finish == "stop"
     if calls and finish not in ("tool_calls", "length", None) and not named_stop:
         add("finish_reason.mismatch", "warn",
-            f"tool_calls present but finish_reason is {finish!r}; strict clients ignore the calls")
+            f"tool_calls present but finish_reason is {finish!r}")
 
     want = fx.expect["tool_call"]
     if want == "none" and calls:
@@ -209,9 +209,9 @@ def evaluate(fx: Fixture, attempts: dict[str, Attempt]) -> list[Verdict]:
                 verdicts.append(Verdict(fx.id, mode, "stream.error_event", "fail",
                                         f"the server sent an error inside the stream: {json.dumps(result.error)[:200]}"))
             for v in result.violations:
-                severity, text = sse.RULES[v.rule]
+                severity = sse.RULES[v.rule][0]
                 verdicts.append(Verdict(fx.id, mode, f"stream.{v.rule}", "fail" if severity == "spec" else "warn",
-                                        f"{text} (event {v.event}{': ' + v.detail if v.detail else ''})"))
+                                        f"{sse.describe(v.rule)} (event {v.event}{': ' + v.detail if v.detail else ''})"))
             message, finish = result.message, result.finish_reason
         else:
             message, finish, shape = _parse_nonstream(fx, attempt)

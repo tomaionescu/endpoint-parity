@@ -108,7 +108,102 @@ def _wrong_finish_reason(t: dict) -> dict:
     return t
 
 
+# --- legal streams that a named client mishandles (the compat rules of sse.py) ---
+
+def _streamed(edit):
+    """A fault that edits the chunks of the stream; `edit` may return a new chunk list."""
+    def fault(t: dict) -> dict:
+        chunks = _chunks(t["stream"])
+        t["stream"] = _dump(edit(chunks) or chunks)
+        return t
+    return fault
+
+
+def _first_deltas(chunks: list) -> list[tuple[int, dict]]:
+    """(position of the chunk, delta entry) for the first delta of every tool call."""
+    seen, out = set(), []
+    for at, chunk in enumerate(chunks):
+        for tc in _call_deltas(chunk):
+            if tc["index"] not in seen:
+                seen.add(tc["index"])
+                out.append((at, tc))
+    return out
+
+
+def _after(chunks: list, at: int, entry: dict) -> None:
+    """Insert a chunk carrying one tool-call delta after position `at`."""
+    chunk = copy.deepcopy(chunks[at])
+    chunk["choices"][0]["delta"] = {"tool_calls": [entry]}
+    if chunks[at]["choices"][0].get("finish_reason"):
+        chunks[at]["choices"][0]["finish_reason"] = None  # the copy keeps it: nothing may follow a finish_reason
+    chunks.insert(at + 1, chunk)
+
+
+def _repeat(key: str):
+    def edit(chunks: list) -> None:
+        first = {tc["index"]: tc for _, tc in _first_deltas(chunks)}
+        for chunk in chunks:
+            for tc in _call_deltas(chunk):
+                if key == "id":
+                    tc["id"] = first[tc["index"]]["id"]
+                else:
+                    tc["function"]["name"] = first[tc["index"]]["function"]["name"]
+    return edit
+
+
+def _each_delta(change):
+    def edit(chunks: list) -> None:
+        for chunk in chunks:
+            for tc in _call_deltas(chunk):
+                change(tc)
+    return edit
+
+
+def _move_out_of_first(key: str):
+    """The first delta of each call loses `key`; a delta right after it carries it."""
+    def edit(chunks: list) -> None:
+        for at, tc in reversed(_first_deltas(chunks)):  # last first, so earlier positions stay valid
+            if key == "function":
+                _after(chunks, at, {"index": tc["index"], "function": tc.pop("function")})
+            elif key == "name":
+                _after(chunks, at, {"index": tc["index"], "function": {"name": tc["function"].pop("name")}})
+            else:
+                _after(chunks, at, {"index": tc["index"], "id": tc.pop("id"), "function": {"arguments": ""}})
+    return edit
+
+
+def _interleave(chunks: list) -> None:
+    """The chunks of call 0 and call 1 alternate; each call's own chunks keep their order."""
+    places = [at for at, chunk in enumerate(chunks) if _call_deltas(chunk)]
+    by_index = [[chunks[at] for at in places if _call_deltas(chunks[at])[0]["index"] == index] for index in (0, 1)]
+    mixed = [chunk for pair in zip(*by_index) for chunk in pair]
+    mixed += by_index[0][len(by_index[1]):] + by_index[1][len(by_index[0]):]
+    for at, chunk in zip(places, mixed):
+        chunks[at] = chunk
+
+
+def _no_role(chunks: list) -> None:
+    for chunk in chunks:
+        for choice in chunk.get("choices") or [] if isinstance(chunk, dict) else []:
+            choice["delta"].pop("role", None)
+
+
+# Each of these keeps the stream legal: it reassembles to the same message (no-id: without ids).
+COMPAT_FAULTS = {
+    "name-repeated": ("C001", _streamed(_repeat("name"))),
+    "id-repeated": ("C002", _streamed(_repeat("id"))),
+    "index-from-one": ("C003", _streamed(_each_delta(lambda tc: tc.update(index=tc["index"] + 1)))),
+    "no-function-key": ("C004", _streamed(_move_out_of_first("function"))),
+    "no-type": ("C005", _streamed(_each_delta(lambda tc: tc.pop("type", None)))),
+    "name-late": ("C006", _streamed(_move_out_of_first("name"))),
+    "no-id": ("C007", _streamed(_each_delta(lambda tc: tc.pop("id", None)))),
+    "id-late": ("C008", _streamed(_move_out_of_first("id"))),
+    "interleaved": ("C009", _streamed(_interleave)),
+    "no-role": ("C010", _streamed(_no_role)),
+}
+
 FAULTS = {
+    **{name: fault for name, (_, fault) in COMPAT_FAULTS.items()},
     "markup-in-content": _markup_in_content,
     "args-truncated": _args_truncated,
     "no-done": _no_done,

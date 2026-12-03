@@ -8,7 +8,7 @@ model. They build the prompt and parse the model's output back into structured
 `tool_calls`. When that goes wrong the request still returns HTTP 200. The only
 symptom is an agent that loops, or a tool call printed as text.
 
-**Status: week 5 of 12. Early and incomplete.** See [What works today](#what-works-today).
+**Status: week 6 of 12. Early and incomplete.** See [What works today](#what-works-today).
 
 ## Try it in one minute, without a model
 
@@ -97,7 +97,7 @@ Only the `<tool_call>` formats of Qwen and Hermes-style templates are parsed so 
 | Outcome | Meaning |
 |---|---|
 | `fail` | The response is broken for a client: unparsed tool-call markup in `content`, arguments that are not JSON, a malformed stream. |
-| `warn` | Legal, but known to break strict clients. |
+| `warn` | Legal, but risky for a client. A `stream.C…` warning names the client library that mishandles it. A warning never changes the exit code. |
 | `inconclusive` | The model may simply have chosen this (for example, it did not call the tool). Not evidence of a server bug. |
 | `skipped` | The request got no answer (network error, 429, 5xx). |
 
@@ -109,8 +109,8 @@ adds who caused a missing tool call, when that can be shown: it starts with
 
 - 13 fixtures: plain chat, a system prompt, tool calls (auto, required, named, nested arguments, non-ASCII arguments, parallel), tool results sent back as a string and as content parts, a tool description with `<`, `>` and `&`, a past tool call with nested arguments, and a past tool call with reasoning before it.
 - Each fixture runs non-streamed and streamed. The raw stream is read chunk by chunk, not through an SDK.
-- Stream rules `S001` to `S010`, listed in [`sse.py`](src/endpoint_parity/sse.py).
-- The bug zoo with six injectable faults, used as the test suite.
+- 9 stream rules that fail a run (`S001` to `S011`) and 10 client-compat warnings (`C001` to `C010`), each with its source: [docs/stream-rules.md](docs/stream-rules.md).
+- The bug zoo with 16 injectable faults, used as the test suite.
 - Prompt parity against the reference template, for llama.cpp and Ollama.
 - Triage of a missing tool call into serving fault or model fault.
 - A prompt difference explained in words.
@@ -167,6 +167,16 @@ Ollama issue [14493](https://github.com/ollama/ollama/issues/14493), details in 
   every release tested opens the new turn.
 - Penalties are applied by both runners of 0.40.19. The runner the issue blames
   is no longer in that release, so this does not test the original claim.
+
+## Stream rules with two severities
+
+Details in [docs/week6-findings.md](docs/week6-findings.md).
+
+- A spec rule fails the run: the stream breaks the OpenAI API description or cannot be put back together.
+- A compat rule only warns: the stream is allowed, but a named client mishandles it. The warning names the client and its version and links the source lines, for example `stream.C001` for a function name sent twice, which openai-python 3.62.2 joins into `get_weatherget_weather`.
+- Clients examined: openai-python, openai-node, the Vercel AI SDK, LangChain, LiteLLM. `tools/client_check.py` reruns 18 of the 19 claims against the real library, on its plain streaming helper; the findings say what that leaves out.
+- Validating 10,000 recorded chunks takes 20 to 23 ms.
+- The recorded Ollama 0.40.19 and llama.cpp 1.1.0 streams trigger no compat warning.
 
 ## Watching upstream releases
 

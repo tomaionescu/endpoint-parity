@@ -1,0 +1,56 @@
+clean stream | openai-python: {"calls": [["call_zoo_0", "get_weather", "{\"city\": \"Paris\"}"], ["call_zoo_1", "get_weather", "{\"city\": \"Rome\"}"]], "types": ["function", "function"], "done": ["{\"city\": \"Paris\"}", "{\"city\": \"Rome\"}"]}
+clean stream | langchain: {"calls": [["call_zoo_0", "get_weather", "{\"city\": \"Paris\"}"], ["call_zoo_1", "get_weather", "{\"city\": \"Rome\"}"]]}
+clean stream | litellm: {"calls": [["call_zoo_0", "get_weather", "{\"city\": \"Paris\"}"], ["call_zoo_1", "get_weather", "{\"city\": \"Rome\"}"]]}
+clean stream | openai-node: {"calls": [["call_zoo_0", "get_weather", "{\"city\": \"Paris\"}"], ["call_zoo_1", "get_weather", "{\"city\": \"Rome\"}"]], "done": ["{\"city\": \"Paris\"}", "{\"city\": \"Rome\"}"]}
+clean stream | @ai-sdk/openai: {"calls": [["call_zoo_0", "get_weather", "{\"city\": \"Paris\"}"], ["call_zoo_1", "get_weather", "{\"city\": \"Rome\"}"]], "errors": []}
+C001 name-repeated | openai-python: does what the rule says: {"calls": [["call_zoo_0", "get_weatherget_weatherget_weather", "{\"city\": \"Paris\"}"], ["call_zoo_1", "get_weatherget_weatherget_weather", "{\"city\": \"Rome\"}"]], "types": ["function", "function"], "done": ["{\"city\": \"Paris\"}", "{\"city\": \"Rome\"}"]}
+C001 name-repeated | langchain: does what the rule says: {"calls": [["call_zoo_0", "get_weatherget_weatherget_weather", "{\"city\": \"Paris\"}"], ["call_zoo_1", "get_weatherget_weatherget_weather", "{\"city\": \"Rome\"}"]]}
+C001 name-repeated | litellm: not named by the rule; same as clean
+C001 name-repeated | openai-node: not named by the rule; same as clean
+C001 name-repeated | @ai-sdk/openai: not named by the rule; same as clean
+C002 id-repeated | openai-python: does what the rule says: {"calls": [["call_zoo_0call_zoo_0call_zoo_0", "get_weather", "{\"city\": \"Paris\"}"], ["call_zoo_1call_zoo_1call_zoo_1", "get_weather", "{\"city\": \"Rome\"}"]], "types": ["function", "function"], "done": ["{\"city\": \"Paris\"}", "{\"city\": \"Rome\"}"]}
+C002 id-repeated | langchain: not named by the rule; same as clean
+C002 id-repeated | litellm: not named by the rule; same as clean
+C002 id-repeated | openai-node: not named by the rule; same as clean
+C002 id-repeated | @ai-sdk/openai: not named by the rule; same as clean
+C003 index-from-one | openai-python: does what the rule says: {"error": "IndexError: list index out of range", "done": []}
+C003 index-from-one | langchain: not named by the rule; same as clean
+C003 index-from-one | litellm: not named by the rule; same as clean
+C003 index-from-one | openai-node: does what the rule says: {"error": "OpenAIError: Cannot read properties of undefined (reading 'id')", "done": ["{\"city\": \"Paris\"}", "{\"city\": \"Rome\"}"]}
+C003 index-from-one | @ai-sdk/openai: not named by the rule; same as clean
+C004 no-function-key | openai-python: does what the rule says: {"error": "AttributeError: 'NoneType' object has no attribute 'name'", "done": []}
+C004 no-function-key | langchain: does what the rule says: {"error": "AttributeError: 'NoneType' object has no attribute 'get'"}
+C004 no-function-key | litellm: does what the rule says: {"calls": []}
+C004 no-function-key | openai-node: does what the rule says: {"error": "OpenAIError: Cannot read properties of undefined (reading 'arguments')", "done": []}
+C004 no-function-key | @ai-sdk/openai: does what the rule says: {"calls": [["TjOEDkupbogZTNdL", "get_weather", "{\"city\": \"Paris\"}"], ["RYkDeCLpfqc4e6qe", "get_weather", "{\"city\": \"Rome\"}"]], "errors": ["TypeValidationError: Type validation failed: Value: {\"id\":\"chatcmpl-zoo\",\"object\":\"chat.completion.chunk\"
+C005 no-type | openai-python: does what the rule says: {"calls": [["call_zoo_0", "get_weather", "{\"city\": \"Paris\"}"], ["call_zoo_1", "get_weather", "{\"city\": \"Rome\"}"]], "types": [null, null], "done": []}
+C005 no-type | langchain: not named by the rule; same as clean
+C005 no-type | litellm: not named by the rule; same as clean
+C005 no-type | openai-node: does what the rule says: {"error": "OpenAIError: tool call snapshot missing `type`", "done": []}
+C005 no-type | @ai-sdk/openai: not named by the rule; same as clean
+C006 name-late | openai-python: not named by the rule; same as clean
+C006 name-late | langchain: not named by the rule; same as clean
+C006 name-late | litellm: not named by the rule; same as clean
+C006 name-late | openai-node: not named by the rule; same as clean
+C006 name-late | @ai-sdk/openai: does what the rule says: {"error": "InvalidResponseDataError: Expected 'function.name' to be a string.", "calls": [], "errors": []}
+C007 no-id | openai-python: not named by the rule; DIFFERS from clean: {"calls": [[null, "get_weather", "{\"city\": \"Paris\"}"], [null, "get_weather", "{\"city\": \"Rome\"}"]], "types": ["function", "function"], "done": ["{\"city\": \"Paris\"}", "{\"city\": \"Rome\"}"]}
+C007 no-id | langchain: not named by the rule; DIFFERS from clean: {"calls": [[null, "get_weather", "{\"city\": \"Paris\"}"], [null, "get_weather", "{\"city\": \"Rome\"}"]]}
+C007 no-id | litellm: does what the rule says: {"calls": []}
+C007 no-id | openai-node: not named by the rule; DIFFERS from clean: {"calls": [["call_59621615-c47b-45f0-8351-e938e9b50ccd", "get_weather", "{\"city\": \"Paris\"}"], ["call_36e03054-2087-441d-92d7-95b7d7693758", "get_weather", "{\"city\": \"Rome\"}"]], "done": ["{\"ci
+C007 no-id | @ai-sdk/openai: not named by the rule; DIFFERS from clean: {"calls": [["BuVstdstlbBUVu8y", "get_weather", "{\"city\": \"Paris\"}"], ["BBnIiellZE9CKKi5", "get_weather", "{\"city\": \"Rome\"}"]], "errors": []}
+C008 id-late | openai-python: not named by the rule; same as clean
+C008 id-late | langchain: not named by the rule; same as clean
+C008 id-late | litellm: not named by the rule; same as clean
+C008 id-late | openai-node: not named by the rule; same as clean
+C008 id-late | @ai-sdk/openai: does what the rule says: {"calls": [["hgMcfptNbBW6mXZS", "get_weather", "{\"city\": \"Paris\"}"], ["8iAK8DarG53uxBlU", "get_weather", "{\"city\": \"Rome\"}"]], "errors": []}
+C009 interleaved | openai-python: does what the rule says: {"calls": [["call_zoo_0", "get_weather", "{\"city\": \"Paris\"}"], ["call_zoo_1", "get_weather", "{\"city\": \"Rome\"}"]], "types": ["function", "function"], "done": ["", ""]}
+C009 interleaved | langchain: not named by the rule; same as clean
+C009 interleaved | litellm: not named by the rule; same as clean
+C009 interleaved | openai-node: does what the rule says: {"calls": [["call_zoo_0", "get_weather", "{\"city\": \"Paris\"}"], ["call_zoo_1", "get_weather", "{\"city\": \"Rome\"}"]], "done": ["", "", "{\"city\": ", "{\"city\": ", "{\"city\": \"Paris\"}", "{\"city\": \"Rome\"}"]}
+C009 interleaved | @ai-sdk/openai: not named by the rule; same as clean
+C010 no-role | openai-python: not named by the rule; same as clean
+C010 no-role | langchain: not named by the rule; same as clean
+C010 no-role | litellm: not named by the rule; same as clean
+C010 no-role | openai-node: does what the rule says: {"error": "OpenAIError: missing role for choice 0", "done": ["{\"city\": \"Paris\"}", "{\"city\": \"Rome\"}"]}
+C010 no-role | @ai-sdk/openai: not named by the rule; same as clean
+0 claims not confirmed; claims without a check here: none

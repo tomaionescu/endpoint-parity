@@ -86,10 +86,10 @@ def test_sse_parser_handles_crlf_comments_and_multiline_data():
 
 def test_reassemble_rules():
     def rules(raw):
-        return [v.rule for v in sse.reassemble(raw).violations]
+        return [v.rule for v in sse.reassemble(raw).violations if v.rule.startswith("S")]  # compat rules have their own test
 
-    stop = 'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n'
-    hi = 'data: {"choices":[{"index":0,"delta":{"content":"hi"}}]}\n\n'
+    stop = 'data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n'
+    hi = 'data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"hi"}}]}\n\n'
     done = "data: [DONE]\n\n"
     assert rules(hi + stop + done) == []
     assert sse.reassemble(hi + stop + done).message["content"] == "hi"
@@ -97,7 +97,7 @@ def test_reassemble_rules():
     assert rules(hi + stop + done + hi) == ["S003"]
     assert rules(stop + hi + done) == ["S007"]
     assert rules(hi + done) == ["S008"]
-    no_index = 'data: {"choices":[{"index":0,"delta":{"tool_calls":[{"function":{"name":"f"}}]}}]}\n\n'
+    no_index = 'data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"tool_calls":[{"function":{"name":"f"}}]}}]}\n\n'
     assert rules(no_index + stop + done) == ["S004"]
     error = 'data: {"error":{"message":"boom"}}\n\n'
     assert sse.reassemble(error + done).error == {"message": "boom"}
@@ -160,7 +160,7 @@ MARKUP = {"role": "assistant", "content": '<tool_call>\n{"name": "get_weather", 
     ("tool-required", "keep", TEXT, "length", {("tool.not_called", "inconclusive")}),
     ("tool-auto", "keep", calling("get_wether"), "tool_calls", {("tool.unknown_name", "inconclusive")}),
     ("tool-required", "keep", calling("get_wether"), "tool_calls", {("tool.unknown_name", "fail")}),
-    ("tool-auto", "keep", calling(""), "tool_calls", {("tool.unknown_name", "fail")}),
+    ("tool-auto", "keep", calling(""), "tool_calls", {("tool.unknown_name", "fail"), ("stream.C006", "warn")}),  # no name is also a compat shape
     ("tool-auto", "keep", calling("get_weather", "[1]"), "tool_calls", {("tool.arguments_not_object", "inconclusive")}),
     ("tool-required", "keep", calling("get_weather", "[1]"), "tool_calls", {("tool.arguments_not_object", "fail")}),
     ("tool-auto", "keep", calling("get_weather", '{"city": "Par'), "tool_calls", {("tool.arguments_invalid_json", "fail")}),
@@ -203,22 +203,22 @@ def test_wrongly_typed_answers_give_verdicts_not_crashes(message):
 
 def test_wrongly_typed_stream_chunks_are_S010_not_crashes():
     def chunk(delta):
-        return "data: " + json.dumps({"choices": [{"index": 0, "delta": delta}]}) + "\n\n"
+        return "data: " + json.dumps({"object": "chat.completion.chunk", "choices": [{"index": 0, "delta": delta}]}) + "\n\n"
 
-    raw = ("data: " + json.dumps({"choices": "x"}) + "\n\n" + "data: " + json.dumps({"choices": [3]}) + "\n\n"
+    raw = ("data: " + json.dumps({"object": "chat.completion.chunk", "choices": "x"}) + "\n\n" + "data: " + json.dumps({"object": "chat.completion.chunk", "choices": [3]}) + "\n\n"
            + chunk("x") + chunk({"content": 5}) + chunk({"tool_calls": "x"}) + chunk({"tool_calls": [None]})
            + chunk({"tool_calls": [{"index": 0, "function": "x"}]})
            + chunk({"tool_calls": [{"index": 0, "id": 9, "function": {"name": "f", "arguments": {"a": 1}}}]})
-           + 'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n')
+           + 'data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n')
     result = sse.reassemble(raw)
-    assert [v.rule for v in result.violations] == ["S010"] * 9
+    assert [v.rule for v in result.violations if v.rule.startswith("S")] == ["S010"] * 9
 
 
 def test_null_error_field_is_not_an_error_event():
-    raw = 'data: {"choices":[{"index":0,"delta":{"content":"hi"},"finish_reason":"stop"}],"error":null}\n\n' \
-          'data: {"choices":[],"error":null,"usage":{"total_tokens":3}}\n\ndata: [DONE]\n\n'
+    raw = 'data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"hi"},"finish_reason":"stop"}],"error":null}\n\n' \
+          'data: {"object":"chat.completion.chunk","choices":[],"error":null,"usage":{"total_tokens":3}}\n\ndata: [DONE]\n\n'
     result = sse.reassemble(raw)
-    assert result.error is None and result.violations == [] and result.message["content"] == "hi"
+    assert result.error is None and [v.rule for v in result.violations] == ["C010"] and result.message["content"] == "hi"
 
 
 # ---- runner behaviour through a fake transport ---------------------------------------------
@@ -1213,3 +1213,235 @@ def test_fixture_id_may_not_break_a_report_table(tmp_path):
     path.write_text("id: 'a|b'\ndescription: d\nmessages: [{role: user, content: hi}]\n", encoding="utf-8")
     with pytest.raises(FixtureError, match="may only have"):
         load(path)
+
+
+# --- client-compat warnings: legal streams that a named client mishandles ---
+
+import re
+import time
+
+
+def stream(*deltas, finish="tool_calls"):
+    """An event stream with one chunk per delta, then the finish chunk and [DONE]."""
+    out = ["data: " + json.dumps({"object": "chat.completion.chunk", "choices": [{"index": 0, "delta": d, "finish_reason": None}]}) + "\n\n" for d in deltas]
+    return "".join(out) + 'data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{},"finish_reason":"%s"}]}\n\ndata: [DONE]\n\n' % finish
+
+
+def call(index=0, **fields):
+    """One tool-call delta entry; name= and arguments= go into its function object."""
+    fn = {k: fields.pop(k) for k in ("name", "arguments") if k in fields}
+    return {"tool_calls": [{"index": index, **fields, **({"function": fn} if fn else {})}]}
+
+
+def warnings(raw):
+    return [v.rule for v in sse.reassemble(raw).violations]
+
+
+ROLE = {"role": "assistant", "content": ""}
+START = call(id="c1", type="function", name="f", arguments="")
+
+
+@pytest.mark.parametrize("fault", sorted(zoo.COMPAT_FAULTS))
+def test_each_compat_fault_gives_its_warning_and_the_same_message(fault):
+    rule = zoo.COMPAT_FAULTS[fault][0]
+    clean = sse.reassemble(zoo.load_transcript(CLEAN, "tool-parallel")["stream"])
+    broken = sse.reassemble(zoo.load_transcript(CLEAN, "tool-parallel", fault)["stream"])
+    assert clean.violations == []
+    assert {v.rule for v in broken.violations} == {rule}
+    assert len(broken.violations) == (1 if rule in ("C003", "C009", "C010") else 2)  # once per call or per stream, never once per chunk
+    want = json.loads(json.dumps(clean.message))
+    for tool_call in want["tool_calls"]:
+        if fault == "no-id":
+            tool_call["id"] = None
+        if fault == "index-from-one":
+            tool_call["index"] += 1
+    assert broken.message == want and broken.finish_reason == clean.finish_reason
+
+
+def test_compat_warning_names_the_client_links_the_source_and_never_fails(capsys):
+    verdicts = check("name-repeated", only={"tool-parallel"})
+    assert found(verdicts) == {("tool-parallel", "stream", "stream.C001", "warn")}
+    detail = next(v.detail for v in verdicts if v.check == "stream.C001")
+    assert "openai-python 3.62.2" in detail and "langchain-core 1.8.5" in detail
+    assert "https://github.com/openai/openai-python/blob/d1cf8971c47a24dc5f9165f080cefa3326b479df/" in detail
+    with zoo.running(CLEAN, "name-repeated") as url:
+        assert main(["check", "--base-url", url, "--model", "zoo"]) == 0  # a warning is not a failure
+    assert "stream.C001" in capsys.readouterr().out
+
+
+def test_every_rule_has_a_source():
+    assert set(sse.RULES) == set(sse.BASIS) | set(sse.COMPAT) and not set(sse.BASIS) & set(sse.COMPAT)
+    assert {r for r, (severity, _) in sse.RULES.items() if severity == "spec"} == set(sse.BASIS)
+    pinned = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/blob/[0-9a-f]{40}/\S+#L\d+(-L\d+)?$")
+    for kind, _, url in sse.BASIS.values():
+        assert kind in ("stated", "inferred") and pinned.match(url), url
+    for rule, sources in sse.COMPAT.items():
+        assert sources, rule
+        for client, effect, url in sources:
+            assert re.search(r"\d+\.\d+", client) and effect and pinned.match(url), (rule, url)
+        assert all(client in sse.describe(rule) and url in sse.describe(rule) for client, _, url in sources)
+
+
+def test_shapes_no_client_was_shown_to_mishandle_give_no_warning():
+    whole = call(id="c1", type="function", name="f", arguments='{"a": 1}')
+    assert warnings(stream(ROLE, whole)) == []  # a whole call in one delta
+    assert warnings(stream({**ROLE, **whole})) == []  # role, content and the call together
+    usage = 'data: {"object":"chat.completion.chunk","choices":[],"usage":{"total_tokens":3}}\n\n'
+    assert warnings(stream(ROLE, START).replace("data: [DONE]", usage.strip() + "\n\ndata: [DONE]")) == []
+    assert warnings(stream(ROLE, {"content": "hi"}, finish="stop")) == []
+    assert warnings(stream(ROLE, START, call(arguments="{}"), call(arguments=""))) == []
+    two = (ROLE, START, call(arguments="{}"), call(1, id="c2", type="function", name="g", arguments=""), call(1, arguments="{}"))
+    assert warnings(stream(*two)) == []
+    assert warnings(stream(ROLE, {"reasoning_content": "hm"}, START)) == []
+    assert warnings('data: {"error": {"message": "boom"}}\n\ndata: [DONE]\n\n') == []  # no delta at all: nothing to say about role
+
+
+def test_compat_rules_at_their_edges():
+    late = call(1, id="c2", type="function", name="g", arguments="")
+    assert warnings(stream(ROLE, late)) == ["C003"]  # only index 1
+    assert warnings(stream(ROLE, late, START)) == ["C003"]  # 1 then 0: reported once
+    assert warnings(stream(ROLE, START, call(2, id="c3", type="function", name="h", arguments=""))) == ["C003"]  # a gap
+    # C006: no name key, a null name, a blank name; each on the first delta only.
+    for first in (call(id="c1", type="function", arguments=""), call(id="c1", type="function", name=None, arguments=""),
+                  call(id="c1", type="function", name="", arguments="")):
+        assert warnings(stream(ROLE, first, call(name="f", arguments="{}"))) == ["C006"]
+    assert warnings(stream(ROLE, call(id="c1", type="function", name=" ", arguments="{}"))) == ["C006"]  # whitespace only
+    assert warnings(stream(ROLE, START, call(arguments="{}"))) == []  # no name on a LATER delta is normal
+    # An id that never comes is C007; one that comes late is C008; never both.
+    assert warnings(stream(ROLE, call(type="function", name="f", arguments="{}"))) == ["C007"]
+    assert warnings(stream(ROLE, call(type="function", name="f", arguments=""), call(id="c1", arguments="{}"))) == ["C008"]
+    assert warnings(stream(ROLE, call(id="", type="function", name="f", arguments="{}"))) == ["C007"]  # "" is no id
+    # A type on any delta of the call is enough.
+    assert warnings(stream(ROLE, call(id="c1", name="f", arguments=""), call(type="function", arguments="{}"))) == []
+    # A repeated id or name with a DIFFERENT value is the spec rule, not the compat one.
+    assert warnings(stream(ROLE, START, call(id="c9", arguments="{}"))) == ["S009"]
+    assert warnings(stream(ROLE, START, call(id="c1", name="f", arguments="{}"))) == ["C002", "C001"]
+    assert warnings(stream(ROLE, call(-1, id="c1", type="function", name="f", arguments="{}"))) == ["C003"]  # a negative index
+    assert warnings(stream(ROLE, START, {"tool_calls": [{"index": 0, "function": {}}]}, call(arguments="{}"))) == []  # an empty function object is one
+    # A bare continuation without a function object.
+    assert warnings(stream(ROLE, START, {"tool_calls": [{"index": 0}]}, call(arguments="{}"))) == ["C004"]
+    # Interleaving: 0, 1, 0 warns; 0, 0, 1, 1 does not.
+    second = call(1, id="c2", type="function", name="g", arguments="")
+    assert warnings(stream(ROLE, START, second, call(arguments="{}"), call(1, arguments="{}"))) == ["C009"]
+    # The role may come on any delta; a role of "" is no role.
+    assert warnings(stream({"content": "hi"}, {"role": "assistant"}, finish="stop")) == []
+    assert warnings(stream({"role": "", "content": "hi"}, finish="stop")) == ["C010"]
+
+
+RECORDED_WARNINGS = {
+    "clean": [],
+    "llamacpp-1.1.0-qwen3.5-4b-q4_k_m": [],
+    "llamacpp-1.1.0-skip-chat-parsing-qwen3.5-4b-q4_k_m": [],
+    "ollama-0.40.19-qwen3.5-4b": [],
+}
+
+
+def test_recorded_servers_and_their_compat_warnings():
+    """What the recorded real streams trigger. A change here is a finding, not a formality."""
+    seen = {}
+    for directory in sorted(CLEAN.parent.iterdir()):
+        rules = set()
+        for path in sorted(directory.glob("*.json")):
+            raw = zoo.load_transcript(directory, path.stem)["stream"]
+            rules |= {v.rule for v in sse.reassemble(raw).violations}
+        seen[directory.name] = sorted(rules)
+    assert seen == RECORDED_WARNINGS
+
+
+def test_ten_thousand_chunks_validate_fast():
+    raw = zoo.load_transcript(CLEAN, "tool-parallel")["stream"].replace("data: [DONE]\n\n", "")
+    per_stream = len(sse.data_events(raw))
+    body = raw * (10_000 // per_stream + 1)
+    assert len(sse.data_events(body)) >= 10_000
+    started = time.perf_counter()
+    result = sse.reassemble(body)
+    assert time.perf_counter() - started < 2.0  # measured: about 0.02 s; the bound only catches a quadratic slip
+    assert result.message["tool_calls"]
+
+
+def test_rules_document_is_up_to_date():
+    spec = importlib.util.spec_from_file_location("rules_table", Path(__file__).parent.parent / "tools" / "rules_table.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.OUT.read_text(encoding="utf-8") == module.table(), "run: uv run python tools/rules_table.py"
+
+
+def test_interleaved_fault_keeps_every_chunk_when_the_calls_differ_in_length():
+    body = {"choices": [{"finish_reason": "tool_calls", "message": {"role": "assistant", "content": None, "tool_calls": [
+        {"id": "a", "type": "function", "function": {"name": "f", "arguments": json.dumps({"text": "x" * 80})}},  # the longer call first
+        {"id": "b", "type": "function", "function": {"name": "g", "arguments": '{"city": "Paris"}'}}]}}]}
+    clean = zoo.to_stream(body)
+    mixed = zoo.FAULTS["interleaved"]({"stream": clean})["stream"]
+    assert sse.reassemble(mixed).message == sse.reassemble(clean).message
+    assert warnings(mixed) == ["C009"] and sorted(sse.data_events(mixed)) == sorted(sse.data_events(clean))
+
+
+# --- found by the week-6 review ---
+
+def test_object_field_must_name_a_chunk():
+    plain = 'data: {"choices":[{"index":0,"delta":{"role":"assistant","content":"hi"},"finish_reason":"stop"}]}\n\n'
+    wrong = plain.replace('{"choices"', '{"object":"chat.completion","choices"')
+    assert warnings(plain.replace('"stop"', "null") + plain + "data: [DONE]\n\n") == ["S011"]  # missing; once per stream
+    assert warnings(wrong + "data: [DONE]\n\n") == ["S011"]
+    assert sse.RULES["S011"][0] == "spec" and "S011" in sse.BASIS
+
+
+def test_wrong_types_are_S010_also_when_the_value_is_falsy():
+    def chunk(**choice):
+        return "data: " + json.dumps({"object": "chat.completion.chunk", "choices": [{"index": 0, **choice}]}) + "\n\n"
+
+    def top(choices):
+        return "data: " + json.dumps({"object": "chat.completion.chunk", "choices": choices}) + "\n\n"
+
+    end = chunk(delta={}, finish_reason="stop") + "data: [DONE]\n\n"
+    role = chunk(delta={"role": "assistant"})
+    for bad in (top({}), top(0), top(False), chunk(delta=[]), chunk(delta=0), chunk(delta={"content": []}),
+                chunk(delta={"content": 0}), chunk(delta={"content": False}), chunk(delta={"tool_calls": {}}),
+                chunk(delta={"tool_calls": 0}), chunk(delta={}, finish_reason=0), chunk(delta={}, finish_reason=False),
+                chunk(delta={"role": 0}), chunk(delta={"role": []})):
+        assert warnings(role + bad + end) == ["S010"], bad
+    whole = {"index": 0, "id": "c1", "type": "function", "function": {"name": "f", "arguments": "{}"}}
+    for key, value in (("id", 0), ("id", []), ("type", 0), ("type", []), ("function", []), ("function", "x"), ("function", 0)):
+        # The call still has its other fields, so no warning about a missing id or type is added.
+        assert warnings(role + chunk(delta={"tool_calls": [{**whole, key: value}]}) + end) == ["S010"] + (["C007"] if key == "id" else ["C005"] if key == "type" else []), (key, value)
+    for key, value in (("name", []), ("name", 0), ("arguments", {}), ("arguments", 0), ("arguments", [])):
+        entry = {**whole, "function": {**whole["function"], key: value}}
+        assert warnings(role + chunk(delta={"tool_calls": [entry]}) + end) == ["S010"], (key, value)
+    # null is read as "not sent": no S010.
+    assert warnings(role + chunk(delta={"content": None, "tool_calls": None}, finish_reason=None) + end) == []
+
+
+def test_a_number_too_long_to_read_is_S001_not_a_crash():
+    raw = 'data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"tool_calls":[{"index":' + "9" * 5000 + '}]}}]}\n\n'
+    assert [v.rule for v in sse.reassemble(raw + "data: [DONE]\n\n").violations] == ["S001", "S008"]
+
+
+def test_compat_rules_on_null_and_empty_fields():
+    # A null function is no function object: C004, on a first delta and on a later one; never C006.
+    assert warnings(stream(ROLE, {"tool_calls": [{"index": 0, "id": "c1", "type": "function", "function": None}]},
+                           call(name="f", arguments="{}"))) == ["C004"]
+    assert warnings(stream(ROLE, START, {"tool_calls": [{"index": 0, "function": None}]}, call(arguments="{}"))) == ["C004"]
+    # Two deltas of one call without a function object: one warning.
+    assert warnings(stream(ROLE, START, {"tool_calls": [{"index": 0}]}, {"tool_calls": [{"index": 0}]}, call(arguments="{}"))) == ["C004"]
+    # A type of null or "" on every delta is no type.
+    for nothing in (None, ""):
+        assert warnings(stream(ROLE, call(id="c1", type=nothing, name="f", arguments="{}"))) == ["C005"]
+    # content: null next to a tool call is fine.
+    assert warnings(stream({"role": "assistant", "content": None, **call(id="c1", type="function", name="f", arguments="{}")})) == []
+    assert len(sse.COMPAT["C006"]) == 2 and "blank name" in sse.describe("C006")
+
+
+def test_compat_faults_stay_legal_when_a_call_starts_in_the_finish_chunk():
+    whole = {"index": 0, "id": "c1", "type": "function", "function": {"name": "f", "arguments": "{}"}}
+    def line(chunk):
+        return "data: " + json.dumps({"object": "chat.completion.chunk", **chunk}) + "\n\n"
+    raw = (line({"choices": [{"index": 0, "delta": {"role": "assistant"}, "finish_reason": None}]})
+           + line({"choices": [{"index": 0, "delta": {"tool_calls": [whole]}, "finish_reason": "tool_calls"}]})
+           + line({"choices": [], "usage": {"total_tokens": 3}}) + "data: [DONE]\n\n")
+    assert warnings(raw) == []
+    for fault, (rule, apply) in zoo.COMPAT_FAULTS.items():
+        if fault not in ("no-function-key", "name-late", "id-late", "no-type", "no-id", "no-role"):
+            continue  # the others need a call spread over several deltas, or two calls
+        got = sse.reassemble(apply({"stream": raw})["stream"])
+        assert [v.rule for v in got.violations] == [rule], fault
+        assert got.finish_reason == "tool_calls" and got.message["tool_calls"][0]["function"] == whole["function"], fault

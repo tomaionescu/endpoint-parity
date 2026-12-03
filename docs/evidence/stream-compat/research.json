@@ -1,0 +1,1065 @@
+[
+ {
+  "findings": [
+   {
+    "shape": "Tool-call id repeated. Within one choice, a tool_calls delta entry carries a non-empty string 'id' for a tool-call index whose entries in earlier chunks already carried an 'id', even the identical value. Detect: per (choice index, tool-call index), count entries with a non-empty 'id'; more than one triggers.",
+    "example_stream": "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"get_time\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"function\":{\"arguments\":\"{\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"function\":{\"arguments\":\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45195-L45221 (openai-openapi main @ d3b6c987, 2026-12-02; that repo has no spec release tags). ChatCompletionMessageToolCallChunk: \"id:\\n          type: string\\n          description: The ID of the tool call.\" ... \"required:\\n        - index\". Only index is required. Nothing says which delta may carry id or how often. Generated SDK type https://github.com/openai/openai-python/blob/d1cf8971c47a24dc5f9165f080cefa3326b479df/src/openai/types/chat/chat_completion_chunk.py#L89-L97: \"index: int\" / \"id: Optional[str] = None\".",
+    "client": "openai-python: client.chat.completions.stream() helper (ChatCompletionStream / ChatCompletionStreamState, accumulate_delta)",
+    "version": "openai 3.62.2 (tag v3.62.2)",
+    "commit": "d1cf8971c47a24dc5f9165f080cefa3326b479df",
+    "permalink": "https://github.com/openai/openai-python/blob/d1cf8971c47a24dc5f9165f080cefa3326b479df/src/openai/lib/streaming/_deltas.py#L29-L34",
+    "quoted_code": "        if key == \"index\" or key == \"type\":\n            acc[key] = delta_value\n            continue\n\n        if isinstance(acc_value, str) and isinstance(delta_value, str):\n            acc_value += delta_value",
+    "effect": "Wrong message, no exception. Every string field is concatenated, so get_final_completion().choices[0].message.tool_calls[0].id == 'call_1call_1call_1' (one copy per delta that carried it). A tool result sent back with this id no longer matches the id the server issued. Plain create(stream=True) parses every chunk correctly. LangChain de-duplicates equal ids and LiteLLM keeps the last one.",
+    "reproduced": true,
+    "reproduction": "<scratch>/streamcompat/repro.py (venv/bin/python -I repro.py 18765, against server.py replaying streams/ex_id_repeated.sse). Output in run_all.txt: \"BAD  ex_id_repeated | openai.stream\\n       id 'call_1call_1call_1' != 'call_1'\". focus_openai.py output in focus_openai_examples.txt: \"final tool_call {'id': 'call_1call_1call_1', 'type': 'function', 'name': 'get_time', 'arguments': '{}', 'parsed_arguments': None}\". Same result with 4 repeats in streams/c04b_id_repeated.sse ('call_1call_1call_1call_1')."
+   },
+   {
+    "shape": "Function name repeated. Within one choice, a tool_calls delta entry carries a non-empty 'function.name' for a tool-call index whose entries in earlier chunks already carried 'function.name'. Detect: per (choice index, tool-call index), count entries with a non-empty function.name; more than one triggers.",
+    "example_stream": "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"get_time\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"get_time\",\"arguments\":\"{\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"get_time\",\"arguments\":\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45207-L45221: \"function:\\n          type: object\\n          properties:\\n            name:\\n              type: string\\n              description: The name of the function to call.\" ... \"required:\\n        - index\". name is optional on every delta, with no rule against repeating it. SDK type https://github.com/openai/openai-python/blob/d1cf8971c47a24dc5f9165f080cefa3326b479df/src/openai/types/chat/chat_completion_chunk.py#L76-L86: \"name: Optional[str] = None\".",
+    "client": "openai-python: client.chat.completions.stream() helper (accumulate_delta)",
+    "version": "openai 3.62.2 (tag v3.62.2)",
+    "commit": "d1cf8971c47a24dc5f9165f080cefa3326b479df",
+    "permalink": "https://github.com/openai/openai-python/blob/d1cf8971c47a24dc5f9165f080cefa3326b479df/src/openai/lib/streaming/_deltas.py#L29-L34",
+    "quoted_code": "        if key == \"index\" or key == \"type\":\n            acc[key] = delta_value\n            continue\n\n        if isinstance(acc_value, str) and isinstance(delta_value, str):\n            acc_value += delta_value",
+    "effect": "Wrong message, no exception. Final tool_calls[0].function.name == 'get_timeget_timeget_time'. Every tool_calls.function.arguments.delta and .done event carries the growing wrong name. With strict tools, get_input_tool_by_name no longer finds the tool, so function.parsed_arguments stays None (expected {}). LiteLLM handles this shape (last value wins).",
+    "reproduced": true,
+    "reproduction": "<scratch>/streamcompat/repro.py on streams/ex_name_repeated.sse. Output in run_all.txt: \"BAD  ex_name_repeated | openai.stream\\n       name 'get_timeget_timeget_time' != 'get_time'\". focus_openai.py output in focus_openai_examples.txt (strict=True): \"event tool_calls.function.arguments.done {'name': 'get_timeget_timeget_time', 'index': 0, 'arguments': '{}', 'parsed_arguments': None}\"."
+   },
+   {
+    "shape": "Function name repeated. Within one choice, a tool_calls delta entry carries a non-empty 'function.name' for a tool-call index whose entries in earlier chunks already carried 'function.name'. Repeating only 'id' with the identical value is NOT a problem for this client.",
+    "example_stream": "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"get_time\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"get_time\",\"arguments\":\"{\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"get_time\",\"arguments\":\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45207-L45221: \"name:\\n              type: string\\n              description: The name of the function to call.\" with \"required:\\n        - index\" only. Nothing forbids repeating the name on later deltas.",
+    "client": "LangChain: langchain-openai ChatOpenAI streaming (.stream() chunks summed with +, and .invoke() with streaming=True); merging is done in langchain-core",
+    "version": "langchain-core 1.8.5 (tag langchain-core==1.8.5), used through langchain-openai 1.8.5 (tag langchain-openai==1.8.5, commit 71c30f2212abbf140b4b97d9c41184682db3696b)",
+    "commit": "a2d98c255a705e577019bd7b747c5073747e25b5",
+    "permalink": "https://github.com/langchain-ai/langchain/blob/a2d98c255a705e577019bd7b747c5073747e25b5/libs/core/langchain_core/utils/_merge.py#L59-L64",
+    "quoted_code": "                if (right_k == \"index\" and merged[right_k].startswith(\"lc_\")) or (\n                    right_k in {\"id\", \"output_version\", \"model_provider\"}\n                    and merged[right_k] == right_v\n                ):\n                    continue\n                merged[right_k] += right_v",
+    "effect": "Wrong message, no exception. AIMessage.tool_calls == [{'name': 'get_timeget_timeget_time', 'args': {}, 'id': 'call_1'}], and tool_call_chunks[0]['name'] is concatenated the same way. Tool lookup by name, for example in agents, then fails. Identical repeated ids are de-duplicated by the same code, so the name is the only field affected.",
+    "reproduced": true,
+    "reproduction": "<scratch>/streamcompat/repro.py on streams/ex_name_repeated.sse. Output in run_all.txt: \"BAD  ex_name_repeated | langchain.stream\\n       name 'get_timeget_timeget_time' != 'get_time'\" and \"BAD  ex_name_repeated | langchain.invoke(streaming)\\n       name 'get_timeget_timeget_time' != 'get_time'\". c04b_id_repeated (id repeated only) is OK for both LangChain modes."
+   },
+   {
+    "shape": "Tool-call indexes do not start at 0 or have gaps. Within one choice, the first tool_calls entry for some index i arrives when fewer than i distinct tool-call indexes have been seen in that choice. In other words, indexes in order of first appearance are not 0,1,2,... Examples: the only tool call uses index 1, or indexes 0 then 2.",
+    "example_stream": "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"get_time\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\"{}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45195-L45221: \"index:\\n          type: integer\" ... \"required:\\n        - index\". There is no minimum, no requirement to start at 0, and no contiguity rule. SDK type chat_completion_chunk.py#L89-L90 at d1cf8971: \"class ChoiceDeltaToolCall(BaseModel):\\n    index: int\".",
+    "client": "openai-python: client.chat.completions.stream() helper (ChatCompletionStreamState)",
+    "version": "openai 3.62.2 (tag v3.62.2)",
+    "commit": "d1cf8971c47a24dc5f9165f080cefa3326b479df",
+    "permalink": "https://github.com/openai/openai-python/blob/d1cf8971c47a24dc5f9165f080cefa3326b479df/src/openai/lib/streaming/_deltas.py#L62-L70",
+    "quoted_code": "                try:\n                    acc_entry = acc_value[index]\n                except IndexError:\n                    acc_value.insert(index, delta_entry)\n                else:\n                    if not is_dict(acc_entry):\n                        raise TypeError(\"not handled yet\")\n\n                    acc_value[index] = accumulate_delta(acc_entry, delta_entry)",
+    "effect": "Throws IndexError: list index out of range. list.insert(index, ...) appends at position len(list) when index is larger than the list, but the helper then looks the call up by its wire index. The lookup fails at openai/lib/streaming/chat/_completions.py:537 \"tool_call = tool_calls[tool_call_delta.index]\" (https://github.com/openai/openai-python/blob/d1cf8971c47a24dc5f9165f080cefa3326b479df/src/openai/lib/streaming/chat/_completions.py#L537) when the gap is in the first chunk, or at :447 \"tool_call_snapshot = (choice_snapshot.message.tool_calls or [])[tool_call_chunk.index]\" when it comes later. Plain create(stream=True) is unaffected. LangChain and LiteLLM key calls by index and build them correctly.",
+    "reproduced": true,
+    "reproduction": "<scratch>/streamcompat/repro.py. Output in run_all.txt: \"BAD  ex_index_starts_at_1 | openai.stream\\n       EXC builtins.IndexError: list index out of range @ openai/lib/streaming/chat/_completions.py:537\" and \"BAD  c07b_index_gap_0_2 | openai.stream\\n       EXC builtins.IndexError: list index out of range @ openai/lib/streaming/chat/_completions.py:447\"."
+   },
+   {
+    "shape": "Tool-call entry without a 'function' key. A tool_calls delta entry has no 'function' key, for example {\"index\":0,\"id\":\"call_1\",\"type\":\"function\"}, and the tool call's 'type' is \"function\" (set in this entry or an earlier one for the same index). Detect: any tool_calls entry with no 'function' key.",
+    "example_stream": "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\"}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"get_time\",\"arguments\":\"{}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45195-L45221: 'function' is listed under properties (\"function:\\n          type: object\") but \"required:\\n        - index\" lists only index. SDK type https://github.com/openai/openai-python/blob/d1cf8971c47a24dc5f9165f080cefa3326b479df/src/openai/types/chat/chat_completion_chunk.py#L95: \"function: Optional[ChoiceDeltaToolCallFunction] = None\".",
+    "client": "openai-python: client.chat.completions.stream() helper",
+    "version": "openai 3.62.2 (tag v3.62.2)",
+    "commit": "d1cf8971c47a24dc5f9165f080cefa3326b479df",
+    "permalink": "https://github.com/openai/openai-python/blob/d1cf8971c47a24dc5f9165f080cefa3326b479df/src/openai/lib/streaming/chat/_completions.py#L536-L540",
+    "quoted_code": "                for tool_call_delta in choice.delta.tool_calls:\n                    tool_call = tool_calls[tool_call_delta.index]\n\n                    if tool_call.type == \"function\":\n                        assert tool_call_delta.function is not None",
+    "effect": "Throws AssertionError with an empty message at openai/lib/streaming/chat/_completions.py:540 while building events for that chunk. The whole .stream() call fails. Plain create(stream=True) parses the chunk with function=None. If the call's type is not yet \"function\", the assert is skipped.",
+    "reproduced": true,
+    "reproduction": "<scratch>/streamcompat/repro.py. Output in run_all.txt: \"BAD  ex_function_key_absent | openai.stream\\n       EXC builtins.AssertionError:  @ openai/lib/streaming/chat/_completions.py:540\". The same line appears for c06e_function_key_absent_first and for the strict variant."
+   },
+   {
+    "shape": "Tool-call entry without a 'function' key, in any position. A tool_calls delta entry has no 'function' key, for example {\"index\":0,\"id\":\"call_1\",\"type\":\"function\"}.",
+    "example_stream": "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\"}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"get_time\",\"arguments\":\"{}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45195-L45221: \"required:\\n        - index\". 'function' is optional. openai-python type chat_completion_chunk.py#L95 at d1cf8971: \"function: Optional[ChoiceDeltaToolCallFunction] = None\".",
+    "client": "LangChain: langchain-openai ChatOpenAI streaming (.stream(), and .invoke() with streaming=True)",
+    "version": "langchain-openai 1.8.5 (tag langchain-openai==1.8.5), with langchain-core 1.8.5",
+    "commit": "71c30f2212abbf140b4b97d9c41184682db3696b",
+    "permalink": "https://github.com/langchain-ai/langchain/blob/71c30f2212abbf140b4b97d9c41184682db3696b/libs/partners/openai/langchain_openai/chat_models/base.py#L577-L588",
+    "quoted_code": "        try:\n            tool_call_chunks = [\n                tool_call_chunk(\n                    name=rtc[\"function\"].get(\"name\"),\n                    args=rtc[\"function\"].get(\"arguments\"),\n                    id=rtc.get(\"id\"),\n                    index=rtc[\"index\"],\n                )\n                for rtc in raw_tool_calls\n            ]\n        except KeyError:\n            pass",
+    "effect": "Throws AttributeError: 'NoneType' object has no attribute 'get' at langchain_openai/chat_models/base.py:580. The whole stream or invoke fails. _stream() first converts each SDK chunk with chunk.model_dump() (base.py L1963-1964, https://github.com/langchain-ai/langchain/blob/71c30f2212abbf140b4b97d9c41184682db3696b/libs/partners/openai/langchain_openai/chat_models/base.py#L1963-L1964), so the absent key arrives as function=None. The except clause only catches KeyError.",
+    "reproduced": true,
+    "reproduction": "<scratch>/streamcompat/repro.py. Output in run_all.txt: \"BAD  ex_function_key_absent | langchain.stream\\n       EXC builtins.AttributeError: 'NoneType' object has no attribute 'get' @ langchain_openai/chat_models/base.py:580\" and the same for \"langchain.invoke(streaming)\"."
+   },
+   {
+    "shape": "Tool-call entry without a 'function' key. A tool_calls delta entry has no 'function' key, for example {\"index\":0,\"id\":\"call_1\",\"type\":\"function\"}. The worst case is when that entry is the only one for its index that carries the 'id'.",
+    "example_stream": "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\"}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"get_time\",\"arguments\":\"{}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45195-L45221: \"required:\\n        - index\". 'function' is optional. openai-python type chat_completion_chunk.py#L95 at d1cf8971: \"function: Optional[ChoiceDeltaToolCallFunction] = None\".",
+    "client": "LiteLLM: litellm.completion(model='openai/<name>', api_base=..., stream=True) through CustomStreamWrapper, plus litellm.stream_chunk_builder",
+    "version": "litellm 1.112.1 (tag v1.112.1)",
+    "commit": "acce1a113d2a36fa191446b468dbaa8de5187bc7",
+    "permalink": "https://github.com/BerriAI/litellm/blob/acce1a113d2a36fa191446b468dbaa8de5187bc7/litellm/litellm_core_utils/streaming_handler.py#L2057-L2064",
+    "quoted_code": "                            model_response.choices[0].delta = Delta(**_json_delta)\n                            if model_response.choices[0].delta.tool_calls:\n                                self.tool_call = True\n                        except Exception as e:\n                            verbose_logger.exception(\n                                \"litellm.CustomStreamWrapper.chunk_creator(): Exception occured - %s\", e\n                            )\n                            model_response.choices[0].delta = Delta()",
+    "effect": "The call is silently dropped. ChatCompletionDeltaToolCall declares \"function: Function\" as required (https://github.com/BerriAI/litellm/blob/acce1a113d2a36fa191446b468dbaa8de5187bc7/litellm/types/utils.py#L1384-L1388), so Delta(**...) raises pydantic ValidationError \"1 validation error for ChatCompletionDeltaToolCall function Input should be a valid dictionary or instance of Function\". LiteLLM logs it at ERROR, swallows it, and replaces the whole delta with an empty Delta(). The entry's id is lost, along with anything else in that delta. litellm.stream_chunk_builder(chunks) then returns message.tool_calls == [] while finish_reason == 'tool_calls', because no fragment for that index has an id. No exception reaches the caller.",
+    "reproduced": true,
+    "reproduction": "<scratch>/streamcompat/focus_litellm.py (output in focus_litellm.txt): \"[litellm log] litellm.CustomStreamWrapper.chunk_creator(): Exception occured - 1 validation error for ChatCompletionDeltaToolCall\" / \"streamed delta tool_calls: [(0, None, 'get_weather', '')] finish: None\" (the id chunk is gone) / \"stream_chunk_builder message.tool_calls: [] finish_reason: tool_calls\". repro.py output in run_all.txt: \"BAD  ex_function_key_absent | litellm\\n       0 tool calls != 1: []\"."
+   },
+   {
+    "shape": "Tool call without a non-empty id. For some tool-call index within one choice, no tool_calls delta entry carries a non-empty string 'id': the 'id' key is absent on every entry for that index, or its only value is \"\".",
+    "example_stream": "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"\",\"type\":\"function\",\"function\":{\"name\":\"get_time\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45200-L45202 and #L45220-L45221: \"id:\\n          type: string\\n          description: The ID of the tool call.\" plus \"required:\\n        - index\". An empty string is a valid string, and id is optional on every delta. Caveat: when id is absent on every delta, the assembled non-streaming tool call would have no id, although the non-streaming ChatCompletionMessageToolCall requires one. A checker may want its own warning for that sub-case whatever the client. The \"\" sub-case is unambiguously legal.",
+    "client": "LiteLLM: litellm.stream_chunk_builder (ChunkProcessor.get_combined_tool_content), as used after litellm.completion(model='openai/<name>', stream=True)",
+    "version": "litellm 1.112.1 (tag v1.112.1)",
+    "commit": "acce1a113d2a36fa191446b468dbaa8de5187bc7",
+    "permalink": "https://github.com/BerriAI/litellm/blob/acce1a113d2a36fa191446b468dbaa8de5187bc7/litellm/litellm_core_utils/streaming_chunk_builder_utils.py#L737-L738",
+    "quoted_code": "# L676-L677\n                        if hasattr(tool_call, \"id\") and tool_call.id:\n                            tool_call_map[index] = replace(tool_call_map[index], id=tool_call.id)\n# L737-L738\n            elif tool_call_data.id and tool_call_data.name:\n                combined_arguments = joined_fragments.get((index, \"arguments\"), \"\") or \"{}\"",
+    "effect": "Wrong message. stream_chunk_builder(chunks, messages) silently drops the whole tool call, including its name and arguments: message.tool_calls == [] while finish_reason == 'tool_calls'. Only truthy ids are recorded (https://github.com/BerriAI/litellm/blob/acce1a113d2a36fa191446b468dbaa8de5187bc7/litellm/litellm_core_utils/streaming_chunk_builder_utils.py#L676-L677), and only calls with a truthy id and name are emitted. The streamed chunks themselves still carry the tool-call deltas. The openai .stream() helper and LangChain keep the call, with id '' or None.",
+    "reproduced": true,
+    "reproduction": "<scratch>/streamcompat/repro.py. Output in run_all.txt: \"BAD  ex_id_empty_only | litellm\\n       0 tool calls != 1: []\", \"BAD  c01d_id_empty_only | litellm\\n       0 tool calls != 1: []\" and \"BAD  c01b_id_never | litellm\\n       0 tool calls != 1: []\". focus_litellm.py output in focus_litellm.txt (c01d): \"streamed delta tool_calls: [(0, '', 'get_weather', '')] ...\" then \"stream_chunk_builder message.tool_calls: [] finish_reason: tool_calls\"."
+   },
+   {
+    "shape": "Interleaved tool-call deltas. Within one choice, a tool_calls entry for index i arrives after an entry for a different index j, although i already had entries before j's. So the entries for some index do not form one contiguous run, for example indexes 0,1,0,1.",
+    "example_stream": "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"get_time\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"call_2\",\"type\":\"function\",\"function\":{\"name\":\"get_time\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\"{\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L46010-L46013 and #L45195-L45221: \"tool_calls:\\n          type: array\\n          items:\\n            $ref: \\\"#/components/schemas/ChatCompletionMessageToolCallChunk\\\"\" with \"index:\\n          type: integer\". Each entry is attributed by its index, and the description sets no ordering rule across chunks.",
+    "client": "openai-python: client.chat.completions.stream() helper (ChoiceEventState.get_done_events)",
+    "version": "openai 3.62.2 (tag v3.62.2)",
+    "commit": "d1cf8971c47a24dc5f9165f080cefa3326b479df",
+    "permalink": "https://github.com/openai/openai-python/blob/d1cf8971c47a24dc5f9165f080cefa3326b479df/src/openai/lib/streaming/chat/_completions.py#L625-L636",
+    "quoted_code": "        for tool_call in choice_chunk.delta.tool_calls or []:\n            if self.__current_tool_call_index != tool_call.index:\n                events_to_fire.extend(\n                    self._content_done_events(choice_snapshot=choice_snapshot, response_format=response_format)\n                )\n\n                if self.__current_tool_call_index is not None:\n                    self._add_tool_done_event(\n                        events_to_fire=events_to_fire,\n                        choice_snapshot=choice_snapshot,\n                        tool_index=self.__current_tool_call_index,\n                    )",
+    "effect": "Non-strict tools: wrong events, no exception. The 'tool_calls.function.arguments.done' event for index 0 fires as soon as index 1 appears, with arguments ''. Index 1's fires when index 0 reappears, also with ''. Neither fires again, because _add_tool_done_event returns early for indexes already done (L707-L708 \"if tool_index in self._done_tool_calls:\\n            return\"). get_final_completion() is still correct. Strict function tools (strict: true, or openai.pydantic_function_tool): throws json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0). The premature done event runs parse_function_tool_arguments on '' at openai/lib/_parsing/_completions.py:197. LangChain and LiteLLM assemble both calls correctly.",
+    "reproduced": true,
+    "reproduction": "<scratch>/streamcompat/repro.py. Output in run_all.txt: \"BAD  ex_interleaved | openai.stream\\n       arguments.done events [(0, ''), (1, '')] != [(0, '{}'), (1, '{}')]\" and \"BAD  ex_interleaved | openai.stream[strict]\\n       EXC json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0) @ openai/lib/_parsing/_completions.py:197\". The full event order is in focus_openai_examples.txt, from focus_openai.py."
+   },
+   {
+    "shape": "Tool call with no 'type' key. For one tool-call index within a choice, none of its tool_calls delta entries has a 'type' key.",
+    "example_stream": "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"function\":{\"name\":\"get_time\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45203-L45206 and #L45220-L45221: \"type:\\n          type: string\\n          const: function\\n          description: The type of the tool. Currently, only `function` is supported.\" with \"required:\\n        - index\". type is optional. SDK type chat_completion_chunk.py#L97 at d1cf8971: \"type: Optional[Literal[\\\"function\\\"]] = None\".",
+    "client": "openai-python: client.chat.completions.stream() helper",
+    "version": "openai 3.62.2 (tag v3.62.2)",
+    "commit": "d1cf8971c47a24dc5f9165f080cefa3326b479df",
+    "permalink": "https://github.com/openai/openai-python/blob/d1cf8971c47a24dc5f9165f080cefa3326b479df/src/openai/lib/streaming/chat/_completions.py#L532-L541",
+    "quoted_code": "            if choice.delta.tool_calls:\n                tool_calls = choice_snapshot.message.tool_calls\n                assert tool_calls is not None\n\n                for tool_call_delta in choice.delta.tool_calls:\n                    tool_call = tool_calls[tool_call_delta.index]\n\n                    if tool_call.type == \"function\":\n                        assert tool_call_delta.function is not None\n                        events_to_fire.append(",
+    "effect": "Wrong events and message, no exception. No tool_calls.function.arguments.delta or .done events are emitted for that call, because both are gated on the accumulated type == 'function'; partial parsing at L449 and parse_chat_completion at lib/_parsing/_completions.py L120 are gated the same way. get_final_completion() keeps the call, but tool_call.type is None and function.parsed_arguments is None even for strict tools (the example should give {}). LangChain ignores type. LiteLLM fills in 'function'.",
+    "reproduced": true,
+    "reproduction": "<scratch>/streamcompat/repro.py. Output in run_all.txt: \"BAD  ex_type_absent | openai.stream\\n       final tool_call.type [None]\\n       arguments.done events [] != [(0, '{}')]\". focus_openai.py output in focus_openai_examples.txt (strict=True): \"final tool_call {'id': 'call_1', 'type': None, 'name': 'get_time', 'arguments': '{}', 'parsed_arguments': None}\". The strict baseline gives parsed_arguments {'city': 'Paris'}, in focus_openai.txt."
+   },
+   {
+    "shape": "Empty or missing tool-call arguments. A tool call's concatenated 'function.arguments' is the empty string (every fragment is \"\"), or no entry for that index carries an 'arguments' key. Typical case: a zero-parameter function streamed as \"arguments\":\"\" instead of \"{}\".",
+    "example_stream": "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"get_time\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45213-L45219: \"arguments:\\n              type: string\\n              description: The arguments to call the function with, as generated by the model in JSON format. Note that the model does not always generate valid JSON ...\". \"\" is a valid string, and the key is optional (\"required:\\n        - index\").",
+    "client": "openai-python: client.chat.completions.stream() helper with strict function tools (\"strict\": true, or openai.pydantic_function_tool)",
+    "version": "openai 3.62.2 (tag v3.62.2)",
+    "commit": "d1cf8971c47a24dc5f9165f080cefa3326b479df",
+    "permalink": "https://github.com/openai/openai-python/blob/d1cf8971c47a24dc5f9165f080cefa3326b479df/src/openai/lib/_parsing/_completions.py#L192-L197",
+    "quoted_code": "    input_fn = cast(FunctionDefinition, input_fn)\n\n    if not input_fn.get(\"strict\"):\n        return None\n\n    return json.loads(function.arguments)",
+    "effect": "Only when the request's tool is strict. Throws json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0) at openai/lib/_parsing/_completions.py:197, from the arguments.done event or from get_final_completion(). If 'arguments' never arrives: TypeError: the JSON object must be str, bytes or bytearray, not NoneType at the same line. Non-strict tools raise nothing and the final arguments are ''. LangChain returns args {}. LiteLLM's builder rewrites '' to '{}'. The checker cannot see 'strict' in the response, so this warning depends on the request.",
+    "reproduced": true,
+    "reproduction": "<scratch>/streamcompat/repro.py. Output in run_all.txt: \"BAD  ex_args_empty_string | openai.stream[strict]\\n       EXC json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0) @ openai/lib/_parsing/_completions.py:197\" and \"BAD  c06d_args_absent_never | openai.stream[strict]\\n       EXC builtins.TypeError: the JSON object must be str, bytes or bytearray, not NoneType @ openai/lib/_parsing/_completions.py:197\"."
+   },
+   {
+    "shape": "New tool call in the finishing chunk. A chunk's choice has a non-null finish_reason, and its delta.tool_calls contains an index that did not appear in any earlier chunk of that choice. Example: a whole tool call plus finish_reason in one chunk.",
+    "example_stream": "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"get_time\",\"arguments\":\"{}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L47798-L47805 and #L47829-L47832: each choice item has \"required:\\n              - delta\\n              - index\" and \"finish_reason:\\n                type:\\n                  - string\\n                  - \\\"null\\\"\". Nothing forbids a delta carrying tool_calls in the chunk that carries finish_reason. Existing rule S007 only covers data AFTER finish_reason.",
+    "client": "openai-python: client.chat.completions.stream() helper (ChoiceEventState.get_done_events)",
+    "version": "openai 3.62.2 (tag v3.62.2)",
+    "commit": "d1cf8971c47a24dc5f9165f080cefa3326b479df",
+    "permalink": "https://github.com/openai/openai-python/blob/d1cf8971c47a24dc5f9165f080cefa3326b479df/src/openai/lib/streaming/chat/_completions.py#L615-L626",
+    "quoted_code": "            if (\n                self.__current_tool_call_index is not None\n                and self.__current_tool_call_index not in self._done_tool_calls\n            ):\n                self._add_tool_done_event(\n                    events_to_fire=events_to_fire,\n                    choice_snapshot=choice_snapshot,\n                    tool_index=self.__current_tool_call_index,\n                )\n\n        for tool_call in choice_chunk.delta.tool_calls or []:\n            if self.__current_tool_call_index != tool_call.index:",
+    "effect": "Missing event, no exception. 'tool_calls.function.arguments.done' is never emitted for that tool call; only an arguments.delta event is. At finish the code closes only the previously current index, then the loop makes the new index current and nothing closes it. get_final_completion() is still correct, including parsed_arguments. This only matters to code that consumes the helper's events.",
+    "reproduced": true,
+    "reproduction": "<scratch>/streamcompat/repro.py. Output in run_all.txt: \"BAD  ex_new_index_in_finish_chunk | openai.stream\\n       arguments.done events [] != [(0, '{}')]\". The same happens for c05c_whole_call_with_finish_same_chunk. focus_openai.py output in focus_openai_examples.txt shows only \"event tool_calls.function.arguments.delta {'name': 'get_time', 'index': 0, 'arguments': '{}', ...}\". When the call and finish_reason come in separate chunks (ex/c05a), the done event fires."
+   }
+  ],
+  "rejected": [
+   {
+    "shape": "1. Tool-call id absent on the first delta and sent on a later delta of the same index (c01a). Also id \"\" on the first delta with the real id later (c01c).",
+    "client": "openai-python 3.62.2 (.stream() and create), langchain-openai/core 1.8.5, litellm 1.112.1",
+    "why": "All three handle it correctly: the final id is 'call_1'.",
+    "evidence": "matrix.txt / run_all.txt show OK in every column for c01a_id_absent_first_later and c01c_id_empty_first_later. openai _deltas.py L12 at d1cf8971: \"if key not in acc or acc[key] is None:\" takes the late value, and '' + 'call_1' == 'call_1'. LangChain _merge.py L133-L137 at a2d98c25 merges when either id is None or \"\". LiteLLM streaming_chunk_builder_utils.py L676-L677 at acce1a11 keeps the last truthy id."
+   },
+   {
+    "shape": "1. Tool-call id null on the first delta, real id later (c01e).",
+    "client": "all three",
+    "why": "Not a compat case: null is illegal for id in openapi.yaml (\"id:\\n          type: string\", L45200-L45201 at d3b6c987, no null alternative), so S010 already covers it. All three clients still produce id 'call_1'.",
+    "evidence": "run_all.txt: c01e_id_null_first_later is OK in all six client modes."
+   },
+   {
+    "shape": "1. Tool-call id never present, or only \"\" (c01b, c01d).",
+    "client": "openai-python 3.62.2 and LangChain 1.8.5",
+    "why": "Not mishandled: both keep the call (name and arguments intact) with id None or ''. The stream gives nothing better. LiteLLM drops the call and is reported as a finding.",
+    "evidence": "results.json 'c01b_id_never | openai.stream': tool_calls [[null, 'get_weather', '{\"city\": \"Paris\"}']]. 'c01b_id_never | langchain.stream': [[null, 'get_weather', {'city': 'Paris'}]]. OK in run_all.txt."
+   },
+   {
+    "shape": "2. function.name absent on the first delta and sent later (c02a), or sent only after some argument fragments (c02c).",
+    "client": "all three",
+    "why": "Handled correctly: the final name is 'get_weather'.",
+    "evidence": "run_all.txt: c02a_name_absent_first_later and c02c_name_after_args are OK in all modes. openai accumulate_delta sets a missing key (_deltas.py L12). LangChain merge_dicts sets missing or None keys (_merge.py L33-L36). LiteLLM records the last non-empty name (L680-L681)."
+   },
+   {
+    "shape": "2. function.name null on the first delta (c02b).",
+    "client": "all three",
+    "why": "Spec-illegal (\"name:\\n              type: string\", openapi.yaml L45210-L45211, no null), so S010 covers it. All clients still assemble 'get_weather'.",
+    "evidence": "run_all.txt: c02b_name_null_first_later is OK in all modes."
+   },
+   {
+    "shape": "3. \"type\":\"function\" absent on every delta of a tool call (c03).",
+    "client": "LangChain 1.8.5, LiteLLM 1.112.1",
+    "why": "Handled. LangChain never reads 'type' (base.py L578-L586 build tool_call_chunk from name, args, id and index only). LiteLLM fills it in: types/utils.py L1730-L1731 \"if tool_call.get(\\\"type\\\", None) is None:\\n    tool_call[\\\"type\\\"] = \\\"function\\\"\". The openai helper mishandles it (finding).",
+    "evidence": "run_all.txt: c03_type_absent and ex_type_absent are OK for langchain.stream, langchain.invoke(streaming) and litellm."
+   },
+   {
+    "shape": "4. Identical id repeated on every delta of the same tool call (c04b).",
+    "client": "LangChain 1.8.5, LiteLLM 1.112.1",
+    "why": "Handled. LangChain de-duplicates equal ids (_merge.py L60-L63 \"right_k in {\\\"id\\\", ...} and merged[right_k] == right_v\"). LiteLLM keeps the last id. The openai helper concatenates (finding).",
+    "evidence": "run_all.txt: c04b_id_repeated and ex_id_repeated are OK for both LangChain modes and litellm."
+   },
+   {
+    "shape": "4. function.name repeated on every delta (c04c, c04a).",
+    "client": "LiteLLM 1.112.1",
+    "why": "Handled: the last non-empty name wins (streaming_chunk_builder_utils.py L680-L681). The openai helper and LangChain concatenate (findings).",
+    "evidence": "run_all.txt: c04a_id_and_name_repeated, c04c_name_repeated and ex_name_repeated are OK for litellm."
+   },
+   {
+    "shape": "5. A whole tool call (id, name, complete arguments) in one delta (c05a), and two whole calls in one delta (c05b).",
+    "client": "all three",
+    "why": "Handled correctly, including the openai helper's done events.",
+    "evidence": "run_all.txt: c05a_whole_call_one_delta and c05b_two_whole_calls_one_delta are OK in all modes. focus_openai_examples.txt shows ex/c05a emitting arguments.done with '{}'. The whole-call-plus-finish_reason variant (c05c) is a finding for the openai helper only; LangChain and LiteLLM are OK."
+   },
+   {
+    "shape": "6. function.arguments absent on the first delta (c06a).",
+    "client": "all three",
+    "why": "Handled correctly.",
+    "evidence": "run_all.txt: c06a_args_absent_first is OK in all modes."
+   },
+   {
+    "shape": "6. function.arguments null on the first delta (c06b).",
+    "client": "all three",
+    "why": "Spec-illegal (\"arguments:\\n              type: string\", openapi.yaml L45213-L45214), so S010 covers it. All clients handle it anyway: openai replaces a None accumulator (_deltas.py L12), LangChain replaces None (_merge.py L33-L36), and LiteLLM's Function maps None to \"\".",
+    "evidence": "run_all.txt: c06b_args_null_first is OK in all modes."
+   },
+   {
+    "shape": "6. arguments \"\" for a zero-argument call, or arguments never sent (c06c, c06d, ex_args_empty_string).",
+    "client": "LangChain 1.8.5, LiteLLM 1.112.1, openai-python .stream() with non-strict tools",
+    "why": "Not mishandled. LangChain gives args {} (ai.py L557 \"args_ = parse_partial_json(chunk[\\\"args\\\"]) if chunk[\\\"args\\\"] else {}\"). LiteLLM deliberately normalizes to '{}' (streaming_chunk_builder_utils.py L738: '... or \"{}\"'). My harness flags this as a difference, but it is the correct JSON for a call with no arguments. The openai helper with non-strict tools returns '' (or None) as sent. Only strict mode throws (finding).",
+    "evidence": "results.json 'c06c_args_empty_no_args_call | langchain.stream': tool_calls [['call_1','get_time',{}]]. 'c06c_args_empty_no_args_call | litellm': [['call_1','get_time','{}']]. 'ex_args_empty_string | openai.stream' is OK."
+   },
+   {
+    "shape": "7. Tool-call index not starting at 0, or with gaps (c07a, c07b).",
+    "client": "LangChain 1.8.5, LiteLLM 1.112.1",
+    "why": "Handled: both key calls by index and emit them in index order. The openai helper throws (finding).",
+    "evidence": "run_all.txt: c07a_index_starts_at_1, c07b_index_gap_0_2 and ex_index_starts_at_1 are OK for langchain.stream, langchain.invoke(streaming) and litellm."
+   },
+   {
+    "shape": "7. Two different calls sent with the same index, with different ids (c07c).",
+    "client": "all three",
+    "why": "Already covered by spec rule S009, so not a compat rule. What each client does: the openai helper merges both into one call with id 'call_1call_2', name 'get_weatherget_weather' and arguments '{\"city\": \"Paris\"}{\"city\": \"Rome\"}'. LiteLLM merges them into one call with id 'call_2' and the same concatenated arguments. LangChain keeps two separate, correct calls, because merge_lists merges only when ids are consistent (_merge.py L126-L139).",
+    "evidence": "run_all.txt: \"BAD  c07c_same_index_two_calls | openai.stream ... id 'call_1call_2'\", \"BAD  c07c_same_index_two_calls | litellm\\n       1 tool calls != 2: [['call_2', 'get_weather', '{\\\"city\\\": \\\"Paris\\\"}{\\\"city\\\": \\\"Rome\\\"}']]\", and OK for both LangChain modes."
+   },
+   {
+    "shape": "8. finish_reason \"stop\" on a stream that carried tool calls (c08).",
+    "client": "all three",
+    "why": "Legal: the finish_reason enum includes stop (openapi.yaml L47849-L47855), and OpenAI itself does this for a forced tool_choice. No client loses the tool calls. openai passes \"stop\" through unchanged. LangChain keeps finish_reason 'stop' and sets normalized_finish_reason 'tool_call' (base.py L5497-L5499: \"# A forced `tool_choice` ends with `stop` even though the model called a tool.\"). LiteLLM deliberately rewrites it to 'tool_calls' (streaming_handler.py L2319-L2322 _normalize_tool_call_finish_reason). The harness flags LiteLLM only because the value differs from what was sent.",
+    "evidence": "results.json 'c08_finish_stop_with_tool_calls | langchain.stream': finish_reason 'stop', normalized_finish_reason 'tool_call', tool_calls intact. litellm: finish_reason 'tool_calls', tool_calls intact."
+   },
+   {
+    "shape": "9. A final chunk with \"choices\": [] carrying usage (c09a, c09d), with and without stream_options.include_usage in the request.",
+    "client": "all three",
+    "why": "Handled: usage is kept and the message is correct. Legal per openapi.yaml L45907-L45916 (\"the `choices` field will always be an empty array\").",
+    "evidence": "run_all.txt: c09a_usage_chunk_empty_choices and c09d_tool_then_usage_chunk (+include_usage) are OK in all modes. results.json 'c09a ... | openai.stream' usage {'completion_tokens': 7, 'prompt_tokens': 5, 'total_tokens': 12}."
+   },
+   {
+    "shape": "9. A chunk with no \"choices\" key at all, or \"choices\": null (c09b, c09c).",
+    "client": "openai-python 3.62.2 (affected); LangChain and LiteLLM (tolerant)",
+    "why": "Not a compat case: illegal by the spec. CreateChatCompletionStreamResponse has \"required:\\n        - choices ...\" (openapi.yaml L47925-L47930) and choices is \"type: array\" (L47791-L47792). S010 catches null, but no current rule catches a missing required key; consider a spec rule. Effects: openai create(stream=True) yields chunk.choices == None, so len() in user code raises TypeError. openai .stream() raises TypeError: 'NoneType' object is not iterable at lib/streaming/chat/_completions.py:368. LangChain (base.py L1674-L1685, 'chunk.get(\"choices\", []) or ...') and LiteLLM tolerate it.",
+    "evidence": "run_all.txt: \"BAD  c09b_usage_chunk_no_choices_key | openai.stream\\n       EXC builtins.TypeError: 'NoneType' object is not iterable @ openai/lib/streaming/chat/_completions.py:368\". LangChain and litellm are OK."
+   },
+   {
+    "shape": "10. First delta without role (c10a text, c10b tool). content null or \"\" on every delta alongside tool_calls (c10c, c10d). One delta carrying both content and tool_calls (c10e).",
+    "client": "all three",
+    "why": "Handled correctly: content, tool calls and finish_reason all match. Legal: the delta schema has no required list, and content is anyOf string|null (openapi.yaml L45989-L45993).",
+    "evidence": "run_all.txt: c10a, c10b, c10c, c10d and c10e are OK in all six modes. c10e content 'Checking. One moment.' is kept together with the tool call."
+   },
+   {
+    "shape": "11. Chunks lacking top-level id, created or model (c11_no_top_id, c11_no_top_created, c11_no_top_model).",
+    "client": "all three",
+    "why": "Spec-illegal (required: choices, created, id, model, object; openapi.yaml L47925-L47930), so this needs a spec rule, not a compat rule. All three clients tolerate it.",
+    "evidence": "run_all.txt: these streams are OK in all modes."
+   },
+   {
+    "shape": "11. Chunks lacking top-level \"object\", or with object other than \"chat.completion.chunk\" (c11_no_top_object, c11e_object_wrong_value).",
+    "client": "openai-python 3.62.2 .stream() (affected); LangChain and LiteLLM (tolerant)",
+    "why": "Spec-illegal (object is required and \"const: chat.completion.chunk\", openapi.yaml L47896-L47899 and L47930), so it needs a spec rule. Effect: the openai helper silently skips every chunk whose object != 'chat.completion.chunk' (_completions.py L114-L116 and L763-L769, _is_valid_chat_completion_chunk_weak). When no chunk is left, get_final_completion() raises AssertionError at L342. If only some chunks have a wrong object, they are dropped silently.",
+    "evidence": "run_all.txt: \"BAD  c11_no_top_object | openai.stream\\n       EXC builtins.AssertionError:  @ openai/lib/streaming/chat/_completions.py:342\" and the same for c11e. OK for LangChain and litellm."
+   },
+   {
+    "shape": "12. Tool-call deltas interleaved between two indexes (0,1,0,1) (c12, ex_interleaved).",
+    "client": "LangChain 1.8.5, LiteLLM 1.112.1",
+    "why": "Handled: both assemble the two calls correctly. The openai helper's events are wrong (finding); its final completion is correct.",
+    "evidence": "run_all.txt: c12_interleaved_0_1_0_1 and ex_interleaved are OK for both LangChain modes and litellm."
+   },
+   {
+    "shape": "13. Non-standard delta.reasoning_content or delta.reasoning (c13).",
+    "client": "all three",
+    "why": "No client fails and content is correct. The keys are legal extras (ChatCompletionStreamResponseDelta, openapi.yaml L45950-L46027, has no additionalProperties:false and no required list) but have no defined meaning. openai keeps them as extra fields. LiteLLM maps both to message.reasoning_content (types/utils.py L1704). LangChain ChatOpenAI drops them on purpose and documents it in base.py L1-L12, which says such fields \"are **not** extracted or preserved\".",
+    "evidence": "focus_reasoning.txt: \"openai.stream final message extras: {'reasoning_content': 'Thinking...'}\" and \"langchain additional_kwargs: {}\". results.json 'c13_reasoning | litellm' reasoning_content 'Thinking...'."
+   },
+   {
+    "shape": "Extra shapes found while reading the sources: content and finish_reason in the same chunk (c14); \"tool_calls\": [] on every text delta (c15); a leading chunk with \"choices\": [] before the role chunk (c16).",
+    "client": "all three",
+    "why": "Handled correctly.",
+    "evidence": "run_all.txt: c14_content_and_finish_same_chunk, c15_empty_tool_calls_array_text and c16_leading_empty_choices_chunk are OK in all modes."
+   },
+   {
+    "shape": "Extra SSE framing shapes: ': comment' / keep-alive lines, 'data:' without a space, CRLF line endings, and one JSON chunk split over several 'data:' lines (c17-c20).",
+    "client": "all three (LangChain and LiteLLM's openai/ provider parse SSE through the openai SDK)",
+    "why": "Handled correctly. These are legal SSE, so the checker's S001 parser must accept them too.",
+    "evidence": "run_all.txt: c17_sse_comment_keepalive, c18_sse_data_no_space, c19_sse_crlf and c20_sse_multiline_data are OK in all modes."
+   },
+   {
+    "shape": "A chunk with a truthy top-level \"error\" key, e.g. {\"error\":{\"message\":\"...\"}} next to choices (ex_error_key_in_chunk).",
+    "client": "all three",
+    "why": "Intended in-band error signalling, not mishandling. openai _streaming.py L95-L108 at d1cf8971 (\"if legacy and is_mapping(data) and data.get(\\\"error\\\"):\" ... \"raise APIError(\") turns it into openai.APIError. LangChain inherits this, and LiteLLM re-raises it as MidStreamFallbackError. A checker could report such a chunk as an error event.",
+    "evidence": "run_error_key.txt: \"EXC openai.APIError: upstream hiccup @ openai/_streaming.py:104\" for openai and LangChain. litellm: \"EXC litellm.exceptions.MidStreamFallbackError: ... OpenAIException - upstream hiccup\"."
+   },
+   {
+    "shape": "Plain create(stream=True) pydantic parsing of chunks: every shape above.",
+    "client": "openai-python 3.62.2",
+    "why": "Never raised for any legal shape. Chunks are built without validation and absent fields become None. The only visible effect is chunk.choices == None for the spec-illegal c09b and c09c.",
+    "evidence": "matrix.txt: the openai.create column is ok for every stream except c09b and c09c (spec-illegal) and ex_error_key_in_chunk (intended APIError)."
+   }
+  ],
+  "scratch_dir": "<scratch>/streamcompat"
+ },
+ {
+  "scratch_dir": "<scratch>/js-stream-compat",
+  "findings": [
+   {
+    "shape": "Within one choice, the FIRST tool_calls entry that carries a given index value has no usable function.name: its 'function' object has no 'name' key, or 'name' is a blank string ('' or whitespace-only). The name may arrive on a later entry for the same index. (A null name behaves the same but is already S010.) What happens depends on the entry: (a) it has a non-blank 'id', or no other tool call is open, so the client throws; (b) it has no 'id' and exactly one earlier call is open, so its arguments are appended to that call; (c) it has no 'id' and two or more earlier calls are open, so the entry is dropped; (d) the name is blank and the entry has an 'id', so the entry is dropped.",
+    "example_stream": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"get_weather\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"location\\\":\\\"Paris\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n(case b, merge: after a complete call_1 at index 0, send {\"index\":1,\"function\":{\"arguments\":\"{\\\"location\\\":\"}} and then {\"index\":1,\"id\":\"call_2\",\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"\\\"Rome\\\"}\"}}; this is streams/s02d_second_call_name_late.sse)",
+    "legal_basis": "openai/openai-openapi @ d3b6c987db260fc710b0266d97b82ec409d4dd67, https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45195-L45221 : \"    ChatCompletionMessageToolCallChunk:\" ... \"        function:\" / \"          type: object\" / \"            name:\" / \"              type: string\" ... \"      required:\" / \"        - index\". Only index is required, so function.name is optional on every chunk, and a string has no minLength. The generated types agree, in openai/openai-node @ 7381984531fa48d323e318b04360ead904f1d1d0, https://github.com/openai/openai-node/blob/7381984531fa48d323e318b04360ead904f1d1d0/src/resources/chat/completions/completions.ts#L1258-L1271 : \"name?: string;\"",
+    "client": "Vercel AI SDK, package @ai-sdk/openai: the chat model from createOpenAI({baseURL}).chat(id), using the shared StreamingToolCallTracker from @ai-sdk/provider-utils",
+    "version": "@ai-sdk/openai 4.0.128 (npm latest, git tag @ai-sdk/openai@4.0.128). It runs on @ai-sdk/provider-utils 5.0.87 (tag @ai-sdk/provider-utils@5.0.87 = 2052b77ab22e6a6f86389752557e260db939d152). cmp showed streaming-tool-call-tracker.ts is byte-identical at both commits. streamText from ai 7.0.187.",
+    "commit": "6a156f5d148ce0069e7867a2faafba513bca5f27",
+    "permalink": "https://github.com/vercel/ai/blob/6a156f5d148ce0069e7867a2faafba513bca5f27/packages/provider-utils/src/streaming-tool-call-tracker.ts#L384-L389",
+    "quoted_code": "// packages/openai/src/chat/openai-chat-language-model.ts L763-L765 (no buffering) https://github.com/vercel/ai/blob/6a156f5d148ce0069e7867a2faafba513bca5f27/packages/openai/src/chat/openai-chat-language-model.ts#L763-L765\n              for (const toolCallDelta of delta.tool_calls) {\n                toolCallTracker.processDelta(toolCallDelta);\n              }\n// packages/provider-utils/src/streaming-tool-call-tracker.ts L305-L308 (an id-less entry with no name goes to the open calls)\n    const unfinishedToolCalls = this.toolCalls.filter(\n      toolCall => !toolCall.hasFinished,\n    );\n    return this.resolveMatchingToolCall(unfinishedToolCalls, false);\n// same file L384-L388 (a new call with no name)\n    if (name == null) {\n      throw new InvalidResponseDataError({\n        data: toolCallDelta,\n        message: `Expected 'function.name' to be a string.`,\n      });",
+    "effect": "(a) s02_name_late, s02b, s02e: the model.doStream() stream and streamText().fullStream reject with InvalidResponseDataError: Expected 'function.name' to be a string. No tool runs. (b) s02d: the client emits one tool call {toolCallId:'call_1', toolName:'get_weather', input:'{\"location\":\"Paris\"}{\"location\":\"Rome\"}'} and call_2 disappears. streamText marks the call invalid (AI_InvalidToolInputError ... JSON parsing failed), runs no tool, and the turn-2 request carries arguments \"{}\" plus an error tool result. (c) s02g: index 2's first fragment '{\"location\":' is dropped as ambiguous, so call_3 gets input '\"Oslo\"}' and fails with InvalidToolInputError. (d) s02f: the entry with the blank name is dropped, so the input is '\"Paris\"}'. On the same streams, openai-node builds every call correctly, and @ai-sdk/openai-compatible handles every case except a blank name (separate finding).",
+    "reproduced": true,
+    "reproduction": "python3 <scratch>/js-stream-compat/run_all.py s02 . The stub is stub_server.py replaying streams/<scenario>.sse; the client harness is env/clients.mjs (modes vercel-openai-doStream and vercel-openai-streamText); raw results are in results/<scenario>.json and the table is in summary.txt. Output: 's02_name_late vercel-openai-doStream THROWN {\"name\": \"InvalidResponseDataError\", \"message\": \"Expected 'function.name' to be a string.\"}'; 's02d_second_call_name_late vercel-openai-doStream call(call_1,get_weather,{\"location\":\"Paris\"}{\"location\":\"Rome\"}) | finish=tool-calls'; 's02g_third_call_name_late vercel-openai-doStream call(call_1,...) | call(call_2,...) | call(call_3,get_weather,\"Oslo\"}) | finish=tool-calls'; 's02f_name_blank_first vercel-openai-doStream call(2m5kbFKwxqLIaoOH,get_weather,\"Paris\"}) | finish=tool-calls'"
+   },
+   {
+    "shape": "A tool_calls entry whose 'function' object has a 'name' key holding a blank string ('' or whitespace-only), for an index that has not yet received a non-blank name, while that entry carries arguments or more entries for the index follow. A missing 'name' key is handled; only a present-but-blank value breaks.",
+    "example_stream": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"\",\"arguments\":\"{\\\"location\\\":\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"get_weather\",\"arguments\":\"\\\"Paris\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45207-L45221 : \"        function:\" / \"          type: object\" / \"          properties:\" / \"            name:\" / \"              type: string\" ... \"      required:\" / \"        - index\". name is an optional string with no minLength, so '' is a valid value.",
+    "client": "Vercel AI SDK, package @ai-sdk/openai-compatible: the chat model from createOpenAICompatible({...}).chatModel(id)",
+    "version": "@ai-sdk/openai-compatible 3.0.98 (npm latest, tag @ai-sdk/openai-compatible@3.0.98), with @ai-sdk/provider-utils 5.0.87 and ai 7.0.187 at the same commit",
+    "commit": "2052b77ab22e6a6f86389752557e260db939d152",
+    "permalink": "https://github.com/vercel/ai/blob/2052b77ab22e6a6f86389752557e260db939d152/packages/openai-compatible/src/chat/openai-compatible-chat-language-model.ts#L657-L671",
+    "quoted_code": "// openai-compatible-chat-language-model.ts L657-L658: '' is != null, so the buffered entry is forwarded as if it were named\n      const name = toolCallDelta.function?.name;\n      if (name != null) {\n// packages/provider-utils/src/streaming-tool-call-tracker.ts L127-L128 and L153-L155: the tracker then discards it\n    const hasBlankName =\n      typeof wireName === 'string' && wireName.trim().length === 0;\n      if (hasBlankName) {\n        return;\n      }\n// same file L305-L308: an id-less blank-name entry for a new index is appended to the only open call instead\n    const unfinishedToolCalls = this.toolCalls.filter(\n      toolCall => !toolCall.hasFinished,\n    );\n    return this.resolveMatchingToolCall(unfinishedToolCalls, false);",
+    "effect": "s02f: the arguments sent with the blank name ('{\"location\":') are thrown away. The tool call is emitted with a generated id (server id call_1 lost) and input '\"Paris\"}'. streamText reports AI_InvalidToolInputError (JSON parsing failed), does not run the tool, and sends turn 2 with arguments \"{}\" and an error tool result. s02h (second call, blank name, no id): its arguments are appended to call_1, giving one call with input '{\"location\":\"Paris\"}{\"location\":\"Rome\"}'; call_2 is lost. openai-node builds both streams correctly.",
+    "reproduced": true,
+    "reproduction": "python3 <scratch>/js-stream-compat/run_all.py s02f s02h . Output: 's02f_name_blank_first vercel-compat-doStream call(5GXxIvsulxDEcuLZ,get_weather,\"Paris\"}) | finish=tool-calls'; 'vercel-compat-streamText call(...,get_weather,\"\\\"Paris\\\"}\",INVALID) | tool-error ... AI_InvalidToolInputError: Invalid input for tool get_weather: AI_JSONParseError: JSON parsing failed'; 's02h_second_call_blank_name_no_id vercel-compat-doStream call(call_1,get_weather,{\"location\":\"Paris\"}{\"location\":\"Rome\"}) | finish=tool-calls'"
+   },
+   {
+    "shape": "A tool_calls entry with no 'function' key, for example a first entry {\"index\":0,\"id\":\"call_1\",\"type\":\"function\"} whose name and arguments arrive in later entries, or a bare continuation entry {\"index\":0}.",
+    "example_stream": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\"}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"location\\\":\\\"Paris\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45195-L45221 : \"    ChatCompletionMessageToolCallChunk:\" ... \"        function:\" ... \"      required:\" / \"        - index\" (function is optional). The openai-node types agree: https://github.com/openai/openai-node/blob/7381984531fa48d323e318b04360ead904f1d1d0/src/resources/chat/completions/completions.ts#L1227-L1243 : \"index: number;\" ... \"function?: ToolCall.Function;\"",
+    "client": "Vercel AI SDK, package @ai-sdk/openai: the chat model from createOpenAI({baseURL}).chat(id)",
+    "version": "@ai-sdk/openai 4.0.128 (npm latest, tag @ai-sdk/openai@4.0.128); ai 7.0.187",
+    "commit": "6a156f5d148ce0069e7867a2faafba513bca5f27",
+    "permalink": "https://github.com/vercel/ai/blob/6a156f5d148ce0069e7867a2faafba513bca5f27/packages/openai/src/chat/openai-chat-api.ts#L151-L161",
+    "quoted_code": "// packages/openai/src/chat/openai-chat-api.ts L153-L160 (the chunk schema requires 'function')\n                    z.object({\n                      index: z.number(),\n                      id: z.string().nullish(),\n                      type: z.literal('function').nullish(),\n                      function: z.object({\n                        name: z.string().nullish(),\n                        arguments: z.string().nullish(),\n                      }),\n// packages/openai/src/chat/openai-chat-language-model.ts L645-L648\n            if (!chunk.success) {\n              finishReason = { unified: 'error', raw: undefined };\n              rawFinishReason = undefined;\n              controller.enqueue({ type: 'error', error: chunk.error });",
+    "effect": "The whole chunk fails validation. The stream emits {type:'error', error: TypeValidationError 'Type validation failed: Value: {...\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\"}]...}'} and discards everything else in that chunk (role, content, the id). streamText's fullStream yields an 'error' part and onError fires. In s14 the call is then built from the next entry with a generated id (server id call_1 lost) and still runs. In s14b (bare {\"index\":0} after a complete call) the error part is still emitted.",
+    "reproduced": true,
+    "reproduction": "python3 <scratch>/js-stream-compat/run_all.py s14 . Output: 's14_no_function_key_first vercel-openai-doStream ERRPART {\"name\": \"TypeValidationError\", \"message\": \"Type validation failed: Value: {\\\"id\\\":\\\"chatcmpl-stub\\\",...' then 'call(6LDtoxk13aFZOoFm,get_weather,{\"location\":\"Paris\"}) | finish=tool-calls'; 's14b_bare_index_entry vercel-openai-doStream tool-input-start ... ERRPART {\"name\": \"TypeValidationError\", ... \"tool_calls\":[{\"index\":0}] ...}'"
+   },
+   {
+    "shape": "A tool_calls entry with no 'function' key, for example a first entry {\"index\":0,\"id\":\"call_1\",\"type\":\"function\"} whose name and arguments arrive in later entries, or a bare continuation entry {\"index\":0}.",
+    "example_stream": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\"}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"location\\\":\\\"Paris\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45195-L45221 : \"    ChatCompletionMessageToolCallChunk:\" ... \"        function:\" ... \"      required:\" / \"        - index\" (function is optional). The openai-node types agree: https://github.com/openai/openai-node/blob/7381984531fa48d323e318b04360ead904f1d1d0/src/resources/chat/completions/completions.ts#L1227-L1243 : \"function?: ToolCall.Function;\"",
+    "client": "Vercel AI SDK, package @ai-sdk/openai-compatible: the chat model from createOpenAICompatible({...}).chatModel(id)",
+    "version": "@ai-sdk/openai-compatible 3.0.98 (npm latest, tag @ai-sdk/openai-compatible@3.0.98); ai 7.0.187",
+    "commit": "2052b77ab22e6a6f86389752557e260db939d152",
+    "permalink": "https://github.com/vercel/ai/blob/2052b77ab22e6a6f86389752557e260db939d152/packages/openai-compatible/src/chat/openai-compatible-chat-language-model.ts#L1104-L1125",
+    "quoted_code": "// L1106-L1112 (the chunk schema requires 'function')\n                z.object({\n                  index: z.number().nullish(), //google does not send index\n                  id: z.string().nullish(),\n                  function: z.object({\n                    name: z.string().nullish(),\n                    arguments: z.string().nullish(),\n                  }),\n// L720-L724\n            if (!chunk.success) {\n              finishReason = { unified: 'error', raw: undefined };\n              rawFinishReason = undefined;\n              controller.enqueue({ type: 'error', error: chunk.error });\n              return;",
+    "effect": "The whole chunk fails validation. The stream emits {type:'error', error: TypeValidationError 'Type validation failed: ...'} and discards everything else in that chunk (role, content, id). streamText yields an 'error' part and onError fires. In s14 the call is built from the next entry with a generated id (server id call_1 lost). In s14b (bare {\"index\":0}) the error part is emitted and the call survives.",
+    "reproduced": true,
+    "reproduction": "python3 <scratch>/js-stream-compat/run_all.py s14 . Output: 's14_no_function_key_first vercel-compat-doStream ERRPART {\"name\": \"TypeValidationError\", \"message\": \"Type validation failed: Value: {...\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\"}]}...' then 'call(9G6AP9CS4VixHhmR,get_weather,{\"location\":\"Paris\"}) | finish=tool-calls'; 'vercel-compat-streamText error {\"name\": \"TypeValidationError\", ...}'"
+   },
+   {
+    "shape": "For a tool-call index, the first entry has no non-blank 'id' and a later entry for the same index carries a non-blank 'id'.",
+    "example_stream": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_late\",\"function\":{\"arguments\":\"{\\\"location\\\":\\\"Paris\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45195-L45221 : \"        id:\" / \"          type: string\" / \"          description: The ID of the tool call.\" ... \"      required:\" / \"        - index\" (id is optional on every chunk, including the first)",
+    "client": "Vercel AI SDK, package @ai-sdk/openai: the chat model from createOpenAI({baseURL}).chat(id), using StreamingToolCallTracker",
+    "version": "@ai-sdk/openai 4.0.128 (tag @ai-sdk/openai@4.0.128); the tracker comes from @ai-sdk/provider-utils 5.0.87 and is byte-identical at both commits",
+    "commit": "6a156f5d148ce0069e7867a2faafba513bca5f27",
+    "permalink": "https://github.com/vercel/ai/blob/6a156f5d148ce0069e7867a2faafba513bca5f27/packages/provider-utils/src/streaming-tool-call-tracker.ts#L162-L167",
+    "quoted_code": "// streaming-tool-call-tracker.ts L162-L167 (a later id only becomes an alias)\n    } else {\n      toolCall = resolution.toolCall;\n      if (wireId != null) {\n        this.associateWireId(toolCall, wireId);\n      }\n      this.processExistingToolCall(toolCall, toolCallDelta);\n// L391 (the id is fixed when the call is created)\n    const id = this.createToolCallId(wireId);\n// L454-L457\n  private createToolCallId(wireId: string | undefined): string {\n    if (wireId != null && !this.usedToolCallIds.has(wireId)) {\n      this.usedToolCallIds.add(wireId);\n      return wireId;",
+    "effect": "The client creates the call on the first entry with a random generated id and never replaces it with the server's id. In s01d the tool-call toolCallId is '0nbZdb72MA70QaCs' instead of 'call_late'. streamText runs the tool and sends turn 2 with tool_calls[0].id and tool_call_id set to the random id. Nothing crashes; the id is wrong, which matters only to servers that validate or look up their own tool-call ids. openai-node keeps 'call_late'.",
+    "reproduced": true,
+    "reproduction": "python3 <scratch>/js-stream-compat/run_all.py s01d . Output: 's01d_id_late vercel-openai-doStream call(0nbZdb72MA70QaCs,get_weather,{\"location\":\"Paris\"}) | finish=tool-calls'; 'oai-stream tool_calls=[{\"id\":\"call_late\",...}]'"
+   },
+   {
+    "shape": "For a tool-call index, the first non-blank 'id' arrives on an entry after the entry that first carried a non-blank function.name for that index. If the id arrives before the name or with it, the client handles it by buffering.",
+    "example_stream": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_late\",\"function\":{\"arguments\":\"{\\\"location\\\":\\\"Paris\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45195-L45221 : \"        id:\" / \"          type: string\" ... \"      required:\" / \"        - index\" (id is optional on every chunk)",
+    "client": "Vercel AI SDK, package @ai-sdk/openai-compatible: the chat model from createOpenAICompatible({...}).chatModel(id)",
+    "version": "@ai-sdk/openai-compatible 3.0.98 (tag @ai-sdk/openai-compatible@3.0.98); @ai-sdk/provider-utils 5.0.87 at the same commit",
+    "commit": "2052b77ab22e6a6f86389752557e260db939d152",
+    "permalink": "https://github.com/vercel/ai/blob/2052b77ab22e6a6f86389752557e260db939d152/packages/provider-utils/src/streaming-tool-call-tracker.ts#L162-L167",
+    "quoted_code": "// packages/openai-compatible/src/chat/openai-compatible-chat-language-model.ts L641-L643 (a late id is adopted only while the entry is still buffered without a name)\n        if (pending.id == null && toolCallDelta.id != null) {\n          pending.id = toolCallDelta.id;\n        }\n// packages/provider-utils/src/streaming-tool-call-tracker.ts L162-L167 (after forwarding, a later id is only an alias)\n    } else {\n      toolCall = resolution.toolCall;\n      if (wireId != null) {\n        this.associateWireId(toolCall, wireId);\n      }\n      this.processExistingToolCall(toolCall, toolCallDelta);",
+    "effect": "The client emits the tool call with a random generated toolCallId ('B5iR6cyuEZwmZIIy' in s01d) instead of 'call_late'. streamText runs it and sends turn 2 with that random id in tool_calls[0].id and tool_call_id. Nothing crashes; only the id is wrong. openai-node keeps 'call_late'.",
+    "reproduced": true,
+    "reproduction": "python3 <scratch>/js-stream-compat/run_all.py s01d . Output: 's01d_id_late vercel-compat-doStream call(B5iR6cyuEZwmZIIy,get_weather,{\"location\":\"Paris\"}) | finish=tool-calls'"
+   },
+   {
+    "shape": "delta.role is present with a value other than 'assistant', i.e. one of 'developer', 'system', 'user' or 'tool'. A response delta should never do this, so the practical relevance is low.",
+    "example_stream": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"tool\",\"content\":\"Hello\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L46014-L46022 (ChatCompletionStreamResponseDelta): \"        role:\" / \"          type: string\" / \"          enum:\" / \"            - developer\" / \"            - system\" / \"            - user\" / \"            - assistant\" / \"            - tool\". openai-node types L1174: \"role?: 'developer' | 'system' | 'user' | 'assistant' | 'tool';\"",
+    "client": "Vercel AI SDK, package @ai-sdk/openai: the chat model from createOpenAI({baseURL}).chat(id)",
+    "version": "@ai-sdk/openai 4.0.128 (tag @ai-sdk/openai@4.0.128)",
+    "commit": "6a156f5d148ce0069e7867a2faafba513bca5f27",
+    "permalink": "https://github.com/vercel/ai/blob/6a156f5d148ce0069e7867a2faafba513bca5f27/packages/openai/src/chat/openai-chat-api.ts#L145-L148",
+    "quoted_code": "// packages/openai/src/chat/openai-chat-api.ts L145-L148\n            delta: z\n              .object({\n                role: z.enum(['assistant']).nullish(),\n                content: z.string().nullish(),\n// packages/openai/src/chat/openai-chat-language-model.ts L645-L648\n            if (!chunk.success) {\n              finishReason = { unified: 'error', raw: undefined };\n              rawFinishReason = undefined;\n              controller.enqueue({ type: 'error', error: chunk.error });",
+    "effect": "The chunk fails validation. The stream emits {type:'error', error: TypeValidationError ... code invalid_union} and drops that chunk's content ('Hello'). doStream yields only the error part and finish(stop); streamText's text is ''.",
+    "reproduced": true,
+    "reproduction": "python3 <scratch>/js-stream-compat/run_all.py s10e . Output: 's10e_role_tool_ODD vercel-openai-doStream ERRPART {\"name\": \"TypeValidationError\", \"message\": \"Type validation failed: Value: {...\\\"delta\\\":{\\\"role\\\":\\\"tool\\\",\\\"content\\\":\\\"Hello\\\"}...' then 'finish=stop'; 'vercel-openai-streamText step=stop | exec=[]' (text empty)"
+   },
+   {
+    "shape": "delta.role is present with a value other than 'assistant' or '', i.e. one of 'developer', 'system', 'user' or 'tool'. Practical relevance is low.",
+    "example_stream": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"tool\",\"content\":\"Hello\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L46014-L46022 : \"        role:\" / \"          type: string\" / \"          enum:\" / \"            - developer\" / \"            - system\" / \"            - user\" / \"            - assistant\" / \"            - tool\"",
+    "client": "Vercel AI SDK, package @ai-sdk/openai-compatible: the chat model from createOpenAICompatible({...}).chatModel(id)",
+    "version": "@ai-sdk/openai-compatible 3.0.98 (tag @ai-sdk/openai-compatible@3.0.98)",
+    "commit": "2052b77ab22e6a6f86389752557e260db939d152",
+    "permalink": "https://github.com/vercel/ai/blob/2052b77ab22e6a6f86389752557e260db939d152/packages/openai-compatible/src/chat/openai-compatible-chat-language-model.ts#L1087-L1090",
+    "quoted_code": "// L1087-L1090\n        delta: z\n          .object({\n            role: z.enum(['assistant', '']).nullish(),\n            content: openAICompatibleContentSchema(),\n// L720-L724\n            if (!chunk.success) {\n              finishReason = { unified: 'error', raw: undefined };\n              rawFinishReason = undefined;\n              controller.enqueue({ type: 'error', error: chunk.error });\n              return;",
+    "effect": "The client emits a TypeValidationError error part and drops that chunk's content. doStream yields only the error part and finish(stop); streamText's text is ''.",
+    "reproduced": true,
+    "reproduction": "python3 <scratch>/js-stream-compat/run_all.py s10e . Output: 's10e_role_tool_ODD vercel-compat-doStream ERRPART {\"name\": \"TypeValidationError\", ...} | finish=stop'"
+   },
+   {
+    "shape": "A tool-call index for which no tool_calls entry in the stream ever carries a 'type' key. A 'type' that is missing on the first entry but sent later is fine.",
+    "example_stream": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"location\\\":\\\"Paris\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45195-L45221 : \"        type:\" / \"          type: string\" / \"          const: function\" ... \"      required:\" / \"        - index\" (type is optional on every chunk). openai-node's own types: https://github.com/openai/openai-node/blob/7381984531fa48d323e318b04360ead904f1d1d0/src/resources/chat/completions/completions.ts#L1239-L1242 : \"type?: 'function' | 'custom';\"",
+    "client": "Official OpenAI Node SDK (openai): client.chat.completions.stream(...), ChatCompletionStream, and client.chat.completions.runTools({stream:true})",
+    "version": "openai 7.68.0 (npm latest, git tag v7.68.0)",
+    "commit": "7381984531fa48d323e318b04360ead904f1d1d0",
+    "permalink": "https://github.com/openai/openai-node/blob/7381984531fa48d323e318b04360ead904f1d1d0/src/lib/ChatCompletionStream.ts#L1520-L1531",
+    "quoted_code": "    const toolCallSnapshot = messageSnapshot.tool_calls?.[toolCallIndex];\n    if (!toolCallSnapshot) {\n      throw new Error('no tool call snapshot');\n    }\n    const boundIdentity = state.tool_call_identities.get(toolCallIndex);\n    if (boundIdentity) {\n      assertBoundToolCallIdentity(toolCallSnapshot, boundIdentity);\n    }\n\n    if (!toolCallSnapshot.type) {\n      throw new Error('tool call snapshot missing `type`');\n    }",
+    "effect": "OpenAIError 'tool call snapshot missing `type`' is raised from #emitToolCallDoneEvent while the client processes the chunk carrying finish_reason, or the first entry of the next index. The stream errors, finalChatCompletion()/finalMessage() reject, and runTools rejects without calling any tool. finalizeChatCompletion has a second check at L2355-L2357 ('missing choices[0].tool_calls[0].type'). Both Vercel providers accept the same stream.",
+    "reproduced": true,
+    "reproduction": "python3 <scratch>/js-stream-compat/run_all.py s03b . Output: 's03b_type_absent_all oai-stream THROWN {\"name\": \"OpenAIError\", \"message\": \"tool call snapshot missing `type`\"}' and 'oai-runTools THROWN {...same...} | exec=[]'. Stack from env/oai_stack.mjs: 'at ChatCompletionStream._ChatCompletionStream_emitToolCallDoneEvent (.../openai/lib/ChatCompletionStream.mjs:1084:19)'"
+   },
+   {
+    "shape": "A tool_calls entry with \"type\":\"function\", sent on that entry or on an earlier entry for the same index, for an index that has not yet received any entry with a 'function' object. Example: the first entry is {\"index\":0,\"id\":\"call_1\",\"type\":\"function\"} and name/arguments arrive in later entries.",
+    "example_stream": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\"}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"location\\\":\\\"Paris\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45195-L45221 : \"        function:\" ... \"      required:\" / \"        - index\". The SDK's own types: https://github.com/openai/openai-node/blob/7381984531fa48d323e318b04360ead904f1d1d0/src/resources/chat/completions/completions.ts#L1227-L1243 : \"function?: ToolCall.Function;\"",
+    "client": "Official OpenAI Node SDK (openai): ChatCompletionStream (chat.completions.stream) and runTools({stream:true})",
+    "version": "openai 7.68.0 (tag v7.68.0)",
+    "commit": "7381984531fa48d323e318b04360ead904f1d1d0",
+    "permalink": "https://github.com/openai/openai-node/blob/7381984531fa48d323e318b04360ead904f1d1d0/src/lib/ChatCompletionStream.ts#L1484-L1495",
+    "quoted_code": "        if (toolCallSnapshot.type === 'function') {\n          const boundIdentity = state.tool_call_identities.get(toolCallDelta.index);\n          let argumentsSnapshot: string;\n          if (boundIdentity?.parseable) {\n            const capturedArguments = captureStructuredJSONSnapshot(toolCallSnapshot.function, 'arguments');\n            if (typeof capturedArguments !== 'string') {\n              throw new OpenAIError('Chat completion stream contains an unsafe structured JSON snapshot');\n            }\n            argumentsSnapshot = capturedArguments;\n          } else {\n            argumentsSnapshot = toolCallSnapshot.function.arguments;\n          }",
+    "effect": "The SDK creates the function snapshot only when an entry has 'function' (L2110-L2111, \"if (fn) {\"). On the first chunk, #addChunk throws TypeError 'Cannot read properties of undefined (reading 'arguments')', wrapped as OpenAIError with the same message. The stream is aborted, finalChatCompletion() rejects, and runTools rejects with no tool run. A bare {\"index\":0} continuation after the function object exists is fine (s14b).",
+    "reproduced": true,
+    "reproduction": "python3 <scratch>/js-stream-compat/run_all.py s14 . Output: 's14_no_function_key_first oai-stream THROWN {\"name\": \"OpenAIError\", \"message\": \"Cannot read properties of undefined (reading 'arguments')\"}'; 'oai-runTools THROWN {...same...} | exec=[]'. Stack (env/oai_stack.mjs): 'at ChatCompletionStream._ChatCompletionStream_addChunk (.../openai/lib/ChatCompletionStream.mjs:1051:71)'"
+   },
+   {
+    "shape": "The set of tool_calls[].index values seen for a choice is not exactly {0, 1, ..., n-1}, for example a stream whose only tool call uses index 1, or calls at indexes 0 and 2.",
+    "example_stream": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":1,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\"{\\\"location\\\":\\\"Paris\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45197-L45199 : \"      properties:\" / \"        index:\" / \"          type: integer\". There is no minimum, no description and no contiguity rule; L45220-L45221 \"      required:\" / \"        - index\". openai-node types L1228: \"index: number;\"",
+    "client": "Official OpenAI Node SDK (openai): ChatCompletionStream / AbstractChatCompletionRunner (chat.completions.stream, runTools)",
+    "version": "openai 7.68.0 (tag v7.68.0)",
+    "commit": "7381984531fa48d323e318b04360ead904f1d1d0",
+    "permalink": "https://github.com/openai/openai-node/blob/7381984531fa48d323e318b04360ead904f1d1d0/src/lib/AbstractChatCompletionRunner.ts#L38-L48",
+    "quoted_code": "// src/lib/ChatCompletionStream.ts L2080 (calls are stored at their wire index, which leaves holes)\n          const tool_call = (toolCallSnapshots[index] ??= {});\n// src/lib/AbstractChatCompletionRunner.ts L38-L47 (for...of visits the hole as undefined)\nfunction normalizeToolCallIds(chatCompletion: ChatCompletion): void {\n  for (const choice of chatCompletion.choices) {\n    for (const toolCall of choice.message.tool_calls ?? []) {\n      // Some OpenAI-compatible providers omit tool call IDs or return an empty string.\n      // Generate a unique ID before the completion is stored or emitted so the assistant\n      // tool call and its result message always reference the same value.\n      if (!toolCall.id) {\n        toolCall.id = `call_${uuid4()}`;\n      }\n    }",
+    "effect": "The final message's tool_calls is a sparse array. _addChatCompletion then calls normalizeToolCallIds, which throws TypeError 'Cannot read properties of undefined (reading 'id')', surfaced as OpenAIError. finalChatCompletion()/finalMessage() reject and runTools rejects before running any tool. This happens in s07 (only index 1) and s07b (indexes 0 and 2). Both Vercel providers sort by index and return correct calls.",
+    "reproduced": true,
+    "reproduction": "python3 <scratch>/js-stream-compat/run_all.py s07 . Output: 's07_index_starts_at_1 oai-stream THROWN {\"name\": \"OpenAIError\", \"message\": \"Cannot read properties of undefined (reading 'id')\"}'; 's07b_index_gap oai-runTools THROWN {...same...} | exec=[]'. Stack (env/oai_stack.mjs): 'at normalizeToolCallIds (.../openai/lib/AbstractChatCompletionRunner.mjs:17:27) at ChatCompletionStream._addChatCompletion (...:84:9)'"
+   },
+   {
+    "shape": "No delta for choice index i ever carries a 'role' key, whether the stream is text-only or tool-call-only.",
+    "example_stream": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hello\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\" world\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45950-L46027 : ChatCompletionStreamResponseDelta (\"      type: object\" ... \"        role:\" / \"          type: string\" ...) declares no 'required' list, so role is optional on every delta. openai-node types: https://github.com/openai/openai-node/blob/7381984531fa48d323e318b04360ead904f1d1d0/src/resources/chat/completions/completions.ts#L1174 : \"role?: 'developer' | 'system' | 'user' | 'assistant' | 'tool';\"",
+    "client": "Official OpenAI Node SDK (openai): ChatCompletionStream (chat.completions.stream) and runTools({stream:true})",
+    "version": "openai 7.68.0 (tag v7.68.0)",
+    "commit": "7381984531fa48d323e318b04360ead904f1d1d0",
+    "permalink": "https://github.com/openai/openai-node/blob/7381984531fa48d323e318b04360ead904f1d1d0/src/lib/ChatCompletionStream.ts#L2261-L2264",
+    "quoted_code": "        const role = message.role as 'assistant'; // this is what we expect; in theory it could be different which would make our types a slight lie but would be fine.\n        if (!role) {\n          throw new OpenAIError(`missing role for choice ${index}`);\n        }",
+    "effect": "After the stream completes, finalizeChatCompletion throws OpenAIError 'missing role for choice 0'. The received content and tool calls are not returned: finalChatCompletion()/finalMessage()/finalContent() reject and runTools rejects without running tools. This was observed for text (s10) and for a tool call (s10b). Both Vercel providers accept the stream.",
+    "reproduced": true,
+    "reproduction": "python3 <scratch>/js-stream-compat/run_all.py s10_no_role s10b . Output: 's10_no_role_text oai-stream THROWN {\"name\": \"OpenAIError\", \"message\": \"missing role for choice 0\"}'; 's10b_no_role_tools oai-runTools THROWN {...same...} | exec=[]'; 'vercel-compat-streamText ... text='Hello world''"
+   },
+   {
+    "shape": "A chunk for choice i whose delta has non-null 'content' (or 'refusal') arrives before the first chunk whose delta for that choice carries \"role\":\"assistant\".",
+    "example_stream": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hello\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\" world\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45950-L46027 : the delta schema has no 'required' list, so role is optional on every delta and nothing says it must be on the first one. openai-node types L1174: \"role?: 'developer' | 'system' | 'user' | 'assistant' | 'tool';\"",
+    "client": "Official OpenAI Node SDK (openai): the ChatCompletionStream events 'content' and 'content.delta' (also refusal.delta and logprobs.*.delta)",
+    "version": "openai 7.68.0 (tag v7.68.0)",
+    "commit": "7381984531fa48d323e318b04360ead904f1d1d0",
+    "permalink": "https://github.com/openai/openai-node/blob/7381984531fa48d323e318b04360ead904f1d1d0/src/lib/ChatCompletionStream.ts#L1425-L1432",
+    "quoted_code": "      if (delta?.content != null && messageSnapshot.role === 'assistant' && messageContent) {\n        this._emit('content', delta.content, messageContent);\n        this._emit('content.delta', {\n          delta: delta.content,\n          snapshot: messageContent,\n          parsed: messageSnapshot.parsed,\n        });\n      }",
+    "effect": "No 'content'/'content.delta' event fires for chunks that arrive before the role. In s10a the content events were [' world'] only, while the final message content is 'Hello world'. UIs that render from .on('content') lose the leading text silently; the final message is correct.",
+    "reproduced": true,
+    "reproduction": "python3 <scratch>/js-stream-compat/run_all.py s10a . Output: 's10a_role_late_text oai-stream tool_calls=None | content='Hello world' | ev.content=[' world'] ev.argsDone=[]'"
+   },
+   {
+    "shape": "Within one choice, tool-call entries interleave: an entry for index j arrives after an entry for a different index k, and index j had already appeared earlier, so the index sequence returns to an index it left (e.g. 0,1,0,1).",
+    "example_stream": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"location\\\":\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"call_2\",\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"location\\\":\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\"Paris\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\"\\\"Rome\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L46010-L46013 : \"        tool_calls:\" / \"          type: array\" / \"          items:\" / \"            $ref: \\\"#/components/schemas/ChatCompletionMessageToolCallChunk\\\"\". Each entry carries its own required 'index' (L45220-L45221), and the description sets no ordering constraint.",
+    "client": "Official OpenAI Node SDK (openai): ChatCompletionStream's 'tool_calls.function.arguments.done' handling, including function tools with strict:true and auto-parseable (zod) tools",
+    "version": "openai 7.68.0 (tag v7.68.0)",
+    "commit": "7381984531fa48d323e318b04360ead904f1d1d0",
+    "permalink": "https://github.com/openai/openai-node/blob/7381984531fa48d323e318b04360ead904f1d1d0/src/lib/ChatCompletionStream.ts#L1465-L1476",
+    "quoted_code": "      for (const toolCall of capturedToolCalls) {\n        if (state.current_tool_call_index !== toolCall.index) {\n          this.#emitContentDoneEvents(choiceSnapshot);\n\n          // new tool call started, the previous one is done\n          if (state.current_tool_call_index != null) {\n            this.#emitToolCallDoneEvent(choiceSnapshot, state.current_tool_call_index);\n          }\n        }\n\n        state.current_tool_call_index = toolCall.index;\n      }",
+    "effect": "'tool_calls.function.arguments.done' fires on every index switch with partial arguments. In s12 the events were index 0 '{\"location\":', index 1 '{\"location\":', then the complete values. When the tool is defined with strict:true (or as an auto-parseable tool), the done handler JSON-parses those partial arguments (L1557-L1561), and the stream rejects with OpenAIError 'Error reading response: invalid structured output JSON.' (s12, and s04b where id and name are repeated). Non-strict final messages and non-strict runTools are correct. Both Vercel providers handle the stream.",
+    "reproduced": true,
+    "reproduction": "python3 <scratch>/js-stream-compat/run_all.py s12 s04b . Output: 's12_interleaved oai-stream ... ev.argsDone=[{\"index\": 0, \"name\": \"get_weather\", \"arguments\": \"{\\\"location\\\":\"}, {\"index\": 1, ... \"{\\\"location\\\":\"}, {\"index\": 0, ... \"{\\\"location\\\":\\\"Paris\\\"}\"}, ...]'; 's12_interleaved oai-stream-strict THROWN {\"name\": \"OpenAIError\", \"message\": \"Error reading response: invalid structured output JSON.\"}'. Stack: 'at parseResponseFormatContent (.../openai/lib/parser.mjs:91:19) at ..._emitToolCallDoneEvent (.../ChatCompletionStream.mjs:1110:35) at ..._addChunk (...:1030:137)'"
+   },
+   {
+    "shape": "The choice object with a non-null finish_reason also carries delta.tool_calls containing an index that appeared in no earlier chunk of that choice. Example: a whole tool call plus finish_reason in one chunk, or a second call that first appears in the finishing chunk.",
+    "example_stream": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"location\\\":\\\"Paris\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L47798-L47805 : \"          items:\" / \"            type: object\" / \"            required:\" / \"              - delta\" / \"              - index\" / \"            properties:\" / \"              delta:\" ... Here delta and finish_reason (L47849ff) are sibling properties of one choice object, and nothing requires the finishing chunk's delta to be empty. Existing rule S007 covers only data AFTER finish_reason.",
+    "client": "Official OpenAI Node SDK (openai): the ChatCompletionStream event 'tool_calls.function.arguments.done'",
+    "version": "openai 7.68.0 (tag v7.68.0)",
+    "commit": "7381984531fa48d323e318b04360ead904f1d1d0",
+    "permalink": "https://github.com/openai/openai-node/blob/7381984531fa48d323e318b04360ead904f1d1d0/src/lib/ChatCompletionStream.ts#L1457-L1476",
+    "quoted_code": "// L1457-L1463 (done is emitted for the CURRENT index before this chunk's entries are looked at)\n      if (choiceSnapshot.finish_reason) {\n        this.#emitContentDoneEvents(choiceSnapshot);\n\n        if (state.current_tool_call_index != null) {\n          this.#emitToolCallDoneEvent(choiceSnapshot, state.current_tool_call_index);\n        }\n      }\n// L1475 (the new index becomes current afterwards, and no later chunk closes it)\n        state.current_tool_call_index = toolCall.index;",
+    "effect": "No 'tool_calls.function.arguments.done' event is ever emitted for that index: s05b produced zero done events, and s05d produced a done event only for index 0, none for index 1. The final message is correct. Code that acts on the done event (for example, starting tool execution) never sees that call.",
+    "reproduced": true,
+    "reproduction": "python3 <scratch>/js-stream-compat/run_all.py s05 . Output: 's05b_single_delta_with_finish oai-stream tool_calls=[{\"id\":\"call_1\",...}] | content=None | ev.content=[] ev.argsDone=[]'; 's05d_new_call_in_finish_chunk oai-stream ... ev.argsDone=[{\"index\": 0, \"name\": \"get_weather\", \"arguments\": \"{\\\"location\\\":\\\"Paris\\\"}\"}]' (no index 1); control 's05c_last_fragment_with_finish' emits its done event normally"
+   },
+   {
+    "shape": "A function tool call whose concatenated function.arguments over all its entries is the empty string '': the first entry has \"arguments\":\"\" and no further fragments follow, typical for a function with no parameters.",
+    "example_stream": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"get_time\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45213-L45219 : \"            arguments:\" / \"              type: string\" / \"              description: The arguments to call the function with, as generated by the model\" / \"                in JSON format. Note that the model does not always generate\" / \"                valid JSON, ...\". The value is a plain string with no minLength, and the description says it need not be valid JSON. The basis is weaker than for the other findings, because OpenAI itself sends \"{}\".",
+    "client": "Official OpenAI Node SDK (openai): ChatCompletionStream with strict:true function tools, and runTools with a parse function (parse: JSON.parse or zodFunction)",
+    "version": "openai 7.68.0 (tag v7.68.0)",
+    "commit": "7381984531fa48d323e318b04360ead904f1d1d0",
+    "permalink": "https://github.com/openai/openai-node/blob/7381984531fa48d323e318b04360ead904f1d1d0/src/lib/ChatCompletionStream.ts#L1555-L1562",
+    "quoted_code": "      if (isAutoParsableTool(inputTool)) {\n        parsedArguments = inputTool.$parseRaw(validateStructuredJSONSnapshot(argumentsSnapshot));\n      } else if (inputTool?.function.strict) {\n        parsedArguments = parseResponseFormatContent(\n          { type: 'json_schema', $parseRaw: undefined },\n          validateStructuredJSONSnapshot(argumentsSnapshot),\n        );\n      }",
+    "effect": "With strict:true tools the stream rejects with OpenAIError 'Error reading response: invalid structured output JSON.'. With runTools and a parse function (AbstractChatCompletionRunner.ts L531-L541) the tool callback is never called, and the model receives a tool message with content 'Unexpected end of JSON input' (s06c turn-2 request). A non-strict .stream() passes '' through. By contrast, Vercel ai 7.0.187 treats '' as {} and runs the tool (packages/ai/src/generate-text/parse-tool-call.ts L251-L255 @ 2052b77).",
+    "reproduced": true,
+    "reproduction": "python3 <scratch>/js-stream-compat/run_all.py s06c . Output: 's06c_args_empty_total oai-stream-strict THROWN {\"name\": \"OpenAIError\", \"message\": \"Error reading response: invalid structured output JSON.\"}'; 'oai-runTools exec=[] | final='Done.' | turn2=[{\"role\": \"assistant\", ... \"arguments\": \"\", \"name\": \"get_time\"}]}, {\"role\": \"tool\", \"tool_call_id\": \"call_1\", \"content\": \"Unexpected end of JSON input\"}]'; 'vercel-compat-streamText call(call_1,get_time,{}) ... exec=[{\"tool\": \"get_time\", \"input\": {}}]'"
+   },
+   {
+    "shape": "A delta carries a key that ChatCompletionStreamResponseDelta does not define, such as 'reasoning_content' or 'reasoning', in more than one chunk of the same choice, as fragments meant to be concatenated.",
+    "example_stream": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"reasoning_content\":\"Think\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"ing hard\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Answer\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]",
+    "legal_basis": "This basis is weak. https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L45950-L45951 : \"    ChatCompletionStreamResponseDelta:\" / \"      type: object\". The schema (L45950-L46027) declares 'properties' but neither 'required' nor 'additionalProperties: false', so under JSON Schema extra keys are not forbidden. OpenAI does not describe reasoning_content or reasoning anywhere.",
+    "client": "Official OpenAI Node SDK (openai): ChatCompletionStream final message (finalMessage(), finalChatCompletion())",
+    "version": "openai 7.68.0 (tag v7.68.0)",
+    "commit": "7381984531fa48d323e318b04360ead904f1d1d0",
+    "permalink": "https://github.com/openai/openai-node/blob/7381984531fa48d323e318b04360ead904f1d1d0/src/lib/ChatCompletionStream.ts#L1988-L1991",
+    "quoted_code": "// L1988-L1991\n      const { tool_calls: capturedToolCallDelta, ...rest } = capturedDeltaFields;\n      const tool_calls = hasOwn(capturedDeltaFields, 'tool_calls') ? capturedToolCallDelta : delta.tool_calls;\n      assertIsEmpty(rest);\n      assignOwnProperties(choice.message, rest);\n// L648 (inside assignOwnProperties)\n  return Object.assign(target, source);",
+    "effect": "The unknown key is overwritten on each chunk instead of concatenated. The final message keeps only the last fragment: in s13 reasoning_content is 'ing hard' instead of 'Thinking hard', and in s13b reasoning is 'ing hard'. Raw chunk iteration is unaffected. @ai-sdk/openai-compatible accumulates both fields correctly as reasoning parts.",
+    "reproduced": true,
+    "reproduction": "python3 <scratch>/js-stream-compat/run_all.py s13 . Output: 's13_reasoning_content oai-stream tool_calls=None | content='Answer' | extra={\"reasoning_content\": \"ing hard\"}'; 's13b_reasoning oai-stream ... extra={\"reasoning\": \"ing hard\"}'; 'vercel-compat-doStream r:'Think' | r:'ing hard' | t:'Answer' | finish=stop'"
+   },
+   {
+    "shape": "delta.role is present with a value other than 'assistant', i.e. one of 'developer', 'system', 'user' or 'tool', and no delta of the choice carries 'assistant'. Practical relevance is low.",
+    "example_stream": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"tool\",\"content\":\"Hello\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]",
+    "legal_basis": "https://github.com/openai/openai-openapi/blob/d3b6c987db260fc710b0266d97b82ec409d4dd67/openapi.yaml#L46014-L46022 : \"        role:\" / \"          type: string\" / \"          enum:\" / ... \"            - assistant\" / \"            - tool\". openai-node types L1174: \"role?: 'developer' | 'system' | 'user' | 'assistant' | 'tool';\"",
+    "client": "Official OpenAI Node SDK (openai): ChatCompletionStream / AbstractChatCompletionRunner final-message helpers and runTools",
+    "version": "openai 7.68.0 (tag v7.68.0)",
+    "commit": "7381984531fa48d323e318b04360ead904f1d1d0",
+    "permalink": "https://github.com/openai/openai-node/blob/7381984531fa48d323e318b04360ead904f1d1d0/src/lib/AbstractChatCompletionRunner.ts#L206-L221",
+    "quoted_code": "// L207-L210\n    let i = this.messages.length;\n    while (i-- > 0) {\n      const message = this.messages[i];\n      if (isAssistantMessage(message)) {\n// L221\n    throw new OpenAIError('stream ended without producing a ChatCompletionMessage with role=assistant');",
+    "effect": "The message is stored with role 'tool'. _emitFinal calls #getFinalMessage, which throws OpenAIError 'stream ended without producing a ChatCompletionMessage with role=assistant'. finalChatCompletion()/finalContent() and runTools reject.",
+    "reproduced": true,
+    "reproduction": "python3 <scratch>/js-stream-compat/run_all.py s10e . Output: 's10e_role_tool_ODD oai-stream THROWN {\"name\": \"OpenAIError\", \"message\": \"stream ended without producing a ChatCompletionMessage with role=assistant\"}'"
+   }
+  ],
+  "rejected": [
+   {
+    "shape": "Candidate 1: tool-call 'id' absent, or '', on the first entry (with the id never sent, or sent later)",
+    "client": "all three: @ai-sdk/openai 4.0.128, @ai-sdk/openai-compatible 3.0.98, openai 7.68.0",
+    "why": "Handled. Every client builds a correct call with a generated id and uses that id consistently in the tool result and the turn-2 request. openai-node also adopts an id that arrives later. Vercel replaces a late id with a generated one (reported as a separate finding).",
+    "evidence": "Scenarios s01_id_absent, s01b_id_empty and s01d. openai-node ChatCompletionStream.ts L2384 \"id: id || `call_${uuid4()}`,\" and AbstractChatCompletionRunner.ts L44-L46 @7381984. Vercel streaming-tool-call-tracker.ts L454-L466 @2052b77. Output: 's01_id_absent vercel-compat-streamText call(IBDwtKlBStBHYDcm,...) | exec=[...Paris...]'; 'oai-runTools exec=[{\"tool\": \"get_weather\", ...}] | turn2=[... \"id\": \"call_a4650628-...\"]'."
+   },
+   {
+    "shape": "Candidate 1: tool-call \"id\": null",
+    "client": "all three",
+    "why": "Not legal: 'id' is 'type: string' and not nullable (openapi.yaml L45200-L45201), so existing rule S010 covers it. All three clients tolerate it anyway: Vercel uses z.string().nullish(), and openai-node checks \"if (id)\".",
+    "evidence": "s01c_id_null_ILLEGAL: every client produced the Paris call with a generated id."
+   },
+   {
+    "shape": "Candidate 2: function.name absent on the first entry and sent later",
+    "client": "@ai-sdk/openai-compatible 3.0.98 and openai 7.68.0",
+    "why": "Handled. openai-compatible buffers entries by index until a name arrives. openai-node initialises name '' and overwrites it later. (@ai-sdk/openai fails; see findings.)",
+    "evidence": "openai-compatible-chat-language-model.ts L616-L619 @2052b77: \"// Buffers tool-call deltas by `index` until `function.name` is known.\". ChatCompletionStream.ts L2111-L2113 @7381984. Scenarios s02, s02b, s02d, s02e and s02g: openai-compatible and openai-node returned correct calls (for example 's02d vercel-compat-doStream call(call_1,...Paris) | call(call_2,...Rome)')."
+   },
+   {
+    "shape": "Candidate 2: \"name\": null on the first entry",
+    "client": "all three",
+    "why": "Not legal: name is 'type: string' and not nullable, so S010 covers it. openai-compatible and openai-node tolerate it; @ai-sdk/openai throws exactly as in the absent-name finding.",
+    "evidence": "s02c_name_null_first_ILLEGAL: 'vercel-openai-doStream THROWN InvalidResponseDataError'; the others are correct."
+   },
+   {
+    "shape": "Candidate 3: \"type\":\"function\" absent on the first entry but present on a later one",
+    "client": "all three",
+    "why": "Handled.",
+    "evidence": "s03_type_absent_first: every client correct. openai-node only fails when no entry ever carries 'type' (finding)."
+   },
+   {
+    "shape": "Candidate 3: \"type\" never sent for a call",
+    "client": "@ai-sdk/openai 4.0.128 and @ai-sdk/openai-compatible 3.0.98",
+    "why": "Handled. @ai-sdk/openai uses typeValidation 'if-present', and openai-compatible does not validate type at all.",
+    "evidence": "openai-chat-language-model.ts L632-L635 @6a156f5 (\"typeValidation: 'if-present',\"); tracker L375-L381. s03b: both Vercel providers produced call_1 correctly."
+   },
+   {
+    "shape": "Candidate 4: 'id' and/or 'function.name' repeated in full on every entry of the same call, including two parallel calls with the same function name, interleaved",
+    "client": "all three",
+    "why": "Handled. Vercel's tracker resolves by index plus name/id. openai-node assigns the name rather than concatenating it. (openai-node's strict:true failure in s04b comes from the interleaving, covered by that finding.)",
+    "evidence": "s04_repeat_id_name and s04b_repeat_two_calls_interleaved: correct calls in all non-strict modes. ChatCompletionStream.ts L2112-L2114 \"if (functionName) { functionSnapshot.name = functionName; }\"."
+   },
+   {
+    "shape": "Candidate 5: a whole tool call (id, name, complete arguments) in a single entry, with finish_reason in a separate chunk",
+    "client": "all three",
+    "why": "Handled. When finish_reason shares that chunk, openai-node's final message is still correct and only the done event is lost (separate finding).",
+    "evidence": "s05_single_delta and s05b: final messages and runTools correct for all clients."
+   },
+   {
+    "shape": "Candidate 6: 'function.arguments' key absent on the first entry",
+    "client": "all three",
+    "why": "Handled.",
+    "evidence": "s06_args_absent_first: every client correct. Tracker L401 \"const initialArguments = toolCallDelta.function?.arguments ?? '';\""
+   },
+   {
+    "shape": "Candidate 6: \"arguments\": null on the first entry",
+    "client": "all three",
+    "why": "Not legal: arguments is a non-nullable string, so S010 covers it. All three clients tolerate it.",
+    "evidence": "s06b_args_null_first_ILLEGAL: every client correct."
+   },
+   {
+    "shape": "Candidate 6: final arguments '' for a no-argument call",
+    "client": "@ai-sdk/openai 4.0.128 and @ai-sdk/openai-compatible 3.0.98, through ai 7.0.187 streamText",
+    "why": "Handled. ai treats empty input as {} and runs the tool, and turn 2 sends arguments \"{}\". (openai-node strict/parse modes fail; see finding.)",
+    "evidence": "packages/ai/src/generate-text/parse-tool-call.ts L251-L255 @2052b77: \"// (many LLMs generate empty strings for tool calls with no arguments)\". s06c: 'vercel-compat-streamText call(call_1,get_time,{}) ... exec=[{\"tool\": \"get_time\", \"input\": {}}]'."
+   },
+   {
+    "shape": "Candidate 7: tool-call indexes not starting at 0 or not contiguous",
+    "client": "@ai-sdk/openai 4.0.128 and @ai-sdk/openai-compatible 3.0.98",
+    "why": "Handled. Vercel orders by index at flush and does not index into an array. (openai-node crashes; see finding.)",
+    "evidence": "streaming-tool-call-tracker.ts L183-L187 @2052b77 (sort by index). s07 and s07b: correct calls."
+   },
+   {
+    "shape": "Candidate 7: two calls sent with the same index (different id and name), already spec rule S009",
+    "client": "all three (behavior noted)",
+    "why": "Already covered by spec rule S009. @ai-sdk/openai and openai-compatible split the calls correctly into call_1 and call_2. openai-node merges them into one call, with id 'call_2' (last wins) and arguments '{\"location\":\"Paris\"}{\"location\":\"Rome\"}'. runTools then sends a JSON parse error to the model, and strict:true throws 'invalid structured output JSON.'.",
+    "evidence": "s07c_same_index_two_calls_ILLEGAL_S009: 'oai-stream tool_calls=[{\"id\":\"call_2\",...\"arguments\":\"{\\\"location\\\":\\\"Paris\\\"}{\\\"location\\\":\\\"Rome\\\"}\"}]'; 'vercel-openai-doStream call(call_1,...Paris) | call(call_2,...Rome)'."
+   },
+   {
+    "shape": "Candidate 8: finish_reason \"stop\" (or \"function_call\") on a stream that carried tool calls",
+    "client": "all three",
+    "why": "Handled. Vercel maps 'stop' to unified 'stop', but ai 7 still runs tools and continues the step. 'function_call' maps to 'tool-calls'. openai-node's runTools decides by message.tool_calls, not by finish_reason.",
+    "evidence": "packages/ai/src/generate-text/is-tool-execution-allowed-finish-reason.ts L3-L7 @2052b77: \"return finishReason === 'stop' || finishReason === 'tool-calls';\". AbstractChatCompletionRunner.ts L590 \"if (!message.tool_calls?.length) {\". s08 and s08b: tools executed and step 2 ran for every client."
+   },
+   {
+    "shape": "Candidate 9: a final chunk with \"choices\": [] carrying usage (stream_options.include_usage)",
+    "client": "all three",
+    "why": "Handled.",
+    "evidence": "openapi.yaml L47791-L47797 allows it (\"Can also be empty for the last chunk if you set `stream_options: {\\\"include_usage\\\": true}`\"). s09_usage_empty_choices: every client correct."
+   },
+   {
+    "shape": "Candidate 9: a chunk with no 'choices' key at all",
+    "client": "all three (behavior noted)",
+    "why": "Not legal: 'choices' is required (openapi.yaml L47925-L47930: \"      required:\" / \"        - choices\" ...), so this should become a spec rule. Vercel emits a TypeValidationError error part and sets finishReason 'error' (streamText runs no tool). openai-node throws OpenAIError 'chunk.choices is not iterable'.",
+    "evidence": "s09b_no_choices_key_ILLEGAL output lines in summary.txt."
+   },
+   {
+    "shape": "Candidate 10: first delta without \"role\":\"assistant\" (role sent later, or never)",
+    "client": "@ai-sdk/openai 4.0.128 and @ai-sdk/openai-compatible 3.0.98",
+    "why": "Handled. role is nullish in both schemas. (openai-node fails or loses events; see the two findings.)",
+    "evidence": "s10_no_role_text, s10a and s10b: Vercel text 'Hello world' and the tool call executed."
+   },
+   {
+    "shape": "Candidate 10: delta \"content\": null versus \"\" alongside tool_calls",
+    "client": "all three",
+    "why": "Handled. The only cosmetic difference: @ai-sdk/openai emits empty text-delta parts for content '' (streamText text stays '' and turn-2 content stays null), and openai-node keeps content '' and resends it with the tool_calls, which is a valid request.",
+    "evidence": "openai-chat-language-model.ts L744-L747 @6a156f5 (\"// empty `content: \\\"\\\"` deltas keep their previous behavior:\"). s10c_content_empty_with_tools: every client executed the tool."
+   },
+   {
+    "shape": "Candidate 10: a delta that carries both content and tool_calls",
+    "client": "all three",
+    "why": "Handled. The text and the tool call are both kept.",
+    "evidence": "s10d: 'turn2=[{\"role\": \"assistant\", \"content\": \"Let me check.\", \"tool_calls\": [...]}]' for Vercel and openai-node."
+   },
+   {
+    "shape": "Candidate 11: chunks lacking top-level id, object, created or model",
+    "client": "all three",
+    "why": "Not legal: all four are required (openapi.yaml L47925-L47930), so this should become a spec rule. All three clients tolerate it.",
+    "evidence": "s11_no_top_level_ILLEGAL: every client produced 'Hello'."
+   },
+   {
+    "shape": "Candidate 12: tool-call entries interleaved between two indexes (0,1,0,1)",
+    "client": "@ai-sdk/openai 4.0.128 and @ai-sdk/openai-compatible 3.0.98",
+    "why": "Handled. Entries are correlated by index. (openai-node mishandles; see finding.)",
+    "evidence": "s12_interleaved: 'vercel-openai-doStream call(call_1,...Paris) | call(call_2,...Rome)'."
+   },
+   {
+    "shape": "Candidate 13: non-standard 'reasoning_content' / 'reasoning' in the delta",
+    "client": "@ai-sdk/openai-compatible 3.0.98 and @ai-sdk/openai 4.0.128",
+    "why": "openai-compatible maps both fields to reasoning parts correctly. @ai-sdk/openai drops them because its OpenAI-only schema does not include them; ignoring a field OpenAI does not define is not mishandling. (openai-node keeps only the last fragment; see finding.)",
+    "evidence": "openai-compatible-chat-language-model.ts L824-L827 @2052b77. s13: 'vercel-compat-doStream r:'Think' | r:'ing hard' | t:'Answer''; 'vercel-openai-doStream t:'Answer''."
+   },
+   {
+    "shape": "Extra: a custom tool-call entry {\"type\":\"custom\",\"custom\":{...}}. openai-node's types allow it; openapi.yaml's chunk says 'const: function'.",
+    "client": "@ai-sdk/openai 4.0.128 and @ai-sdk/openai-compatible 3.0.98 (openai 7.68.0 handles it)",
+    "why": "Not reachable. A conforming server sends custom calls only when the request defined custom tools, and both Vercel chat models only ever send function tools. Vercel does emit a TypeValidationError for it. openai-node builds {type:'custom', custom:{name, input}} correctly.",
+    "evidence": "packages/openai/src/chat/openai-chat-prepare-tools.ts @6a156f5 has only \"case 'function': {\" (L36). s15_custom_tool_call: 'oai-stream tool_calls=[{\"id\":\"call_1\",\"type\":\"custom\",\"custom\":{\"name\":\"raw_tool\",\"input\":\"hello\"}}]'."
+   },
+   {
+    "shape": "Extra: \"tool_calls\": [] on plain text deltas",
+    "client": "all three",
+    "why": "Vercel ignores it. openai-node's final message carries tool_calls: [], which faithfully reflects what was sent; ChatCompletionMessageToolCalls has no minItems, so it is not flagged. runTools ends normally.",
+    "evidence": "s16_empty_tool_calls_array: 'oai-stream tool_calls=[] | content='Hello''; 'oai-runTools final='Hello''."
+   },
+   {
+    "shape": "Extra: choice objects without a 'finish_reason' key, which choices.items does not require (L47800-L47802 list only delta and index)",
+    "client": "all three",
+    "why": "Handled.",
+    "evidence": "s17_finish_reason_key_absent: every client returned 'Hello world'."
+   },
+   {
+    "shape": "Extra: the last argument fragment of an already-started call in the same chunk as finish_reason",
+    "client": "all three",
+    "why": "Handled, including openai-node's done event. The finding is only for an index that first appears in the finish chunk.",
+    "evidence": "s05c_last_fragment_with_finish: 'oai-stream ... ev.argsDone=[{\"index\": 0, ... \"{\\\"location\\\":\\\"Paris\\\"}\"}]'."
+   },
+   {
+    "shape": "Extra: blank or late name, late id, bare {\"index\":0} continuation",
+    "client": "openai 7.68.0",
+    "why": "openai-node handles all of these (s02f, s02h, s01d and s14b correct). Only Vercel is affected.",
+    "evidence": "summary.txt rows oai-* for s02f, s02h, s01d and s14b show correct tool_calls and executed tools."
+   }
+  ]
+ },
+ {
+  "verdicts": [
+   {
+    "shape": "Tool-call id repeated: a non-empty 'id' on a later delta entry of a (choice, tool-call index) that already carried an 'id'",
+    "client": "openai-python 3.62.2 .stream() helper",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "[id_rep | oa.stream] final tool_calls: [{'id': 'call_1call_1call_1', 'type': 'function', 'name': 'get_time', 'args': '{}', 'parsed': None}], finish 'tool_calls'; events delta/delta/delta/done all normal. oa.strict: same id, parsed {}. oa.create: 4 chunks parsed. lc.stream / lc.invoke: id 'call_1'. litellm built: id 'call_1'.",
+    "corrected_effect": "As claimed. No exception; get_final_completion() tool_calls[0].id is the id concatenated once per delta that carried it. Name, arguments, events and strict parsing are unaffected.",
+    "note": "Tag v3.62.2 resolves to d1cf8971c47a24dc5f9165f080cefa3326b479df (git ls-remote); 3.62.2 is the PyPI latest. _deltas.py L29-L34 match the quote exactly. openapi.yaml at d3b6c987 L45195-L45221 and chat_completion_chunk.py L89-L97 match."
+   },
+   {
+    "shape": "Function name repeated: a non-empty 'function.name' on a later delta entry of a (choice, tool-call index) that already carried one",
+    "client": "openai-python 3.62.2 .stream() helper",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "[name_rep | oa.stream] events [('delta',0,'get_time',''), ('delta',0,'get_timeget_time','{'), ('delta',0,'get_timeget_timeget_time','{}'), ('done',0,'get_timeget_timeget_time','{}')]; final name 'get_timeget_timeget_time', args '{}'. [name_rep | oa.strict] same, parsed None (baseline strict gives parsed {}).",
+    "corrected_effect": "As claimed. No exception; final name and every event after the first carry the concatenated name; with a strict tool parsed_arguments stays None because the tool lookup by name fails.",
+    "note": "Same code lines as the id finding, verified."
+   },
+   {
+    "shape": "Function name repeated (same detection as above); identical repeated id is fine",
+    "client": "LangChain: langchain-core 1.8.5 merge via langchain-openai 1.8.5 ChatOpenAI",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "[name_rep | lc.stream] tool_calls [{'name': 'get_timeget_timeget_time', 'args': {}, 'id': 'call_1', 'type': 'tool_call'}], tool_call_chunks [{'name': 'get_timeget_timeget_time', 'args': '{}', 'id': 'call_1', 'index': 0, ...}]. [name_rep | lc.invoke] (streaming=True) same tool_calls. [id_rep | lc.stream] and lc.invoke: name 'get_time', id 'call_1' (correct).",
+    "corrected_effect": "As claimed. No exception; AIMessage.tool_calls[0].name and tool_call_chunks[0].name are concatenated. Repeated identical id is de-duplicated.",
+    "note": "Tags langchain-core==1.8.5 -> a2d98c255a705e577019bd7b747c5073747e25b5 and langchain-openai==1.8.5 -> 71c30f2212abbf140b4b97d9c41184682db3696b, both PyPI latest. _merge.py L59-L64 match the quote. Harness trap for whoever re-runs: ChatOpenAI(streaming=False) set explicitly makes .stream() fall back to a non-streaming request, so leave 'streaming' unset for the .stream() mode."
+   },
+   {
+    "shape": "Tool-call indexes not 0,1,2,... in order of first appearance (first entry for index i arrives when fewer than i distinct indexes were seen)",
+    "client": "openai-python 3.62.2 .stream() helper",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "[idx1 | oa.stream] EXC builtins.IndexError: 'list index out of range' @ openai/lib/streaming/chat/_completions.py:537 (no events before). [gap02 | oa.stream] events_before [('delta',0,'get_time',''), ('delta',0,'get_time','{}')] then EXC builtins.IndexError: 'list index out of range' @ openai/lib/streaming/chat/_completions.py:447. Extra case index 1 then 0: IndexError @ :537 on the first chunk. oa.create parses all chunks. lc.stream, lc.invoke, litellm build the calls correctly for idx1, gap02 and 1-then-0.",
+    "corrected_effect": "As claimed: IndexError, at L537 when the out-of-range index is in the first tool-call chunk, at L447 when it comes after valid ones. Strict and non-strict behave the same.",
+    "note": "_deltas.py L62-L70 match; _completions.py L537 and L447 match the quoted lines. Small correction to the rejected-list wording: LangChain returns the calls in arrival order, not index order (1-then-0 gives get_date first); LiteLLM sorts by index."
+   },
+   {
+    "shape": "Tool-call entry without a 'function' key while the accumulated type of that index is \"function\"",
+    "client": "openai-python 3.62.2 .stream() helper",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "[nofunc | oa.stream] EXC builtins.AssertionError: '' @ openai/lib/streaming/chat/_completions.py:540 (same for oa.strict). [nofunc_later | oa.stream] (bare {\"index\":0} after a complete call) events_before two deltas, then the same AssertionError @ :540. [nofunc_notype_first | oa.stream] (first entry {index,id} with no type, type arrives later) no exception, final call correct. oa.create parses all.",
+    "corrected_effect": "As claimed, including the condition: the assert fires only when the accumulated type is already 'function' at that entry, in any position of the stream. A function-less entry before any type is harmless here.",
+    "note": "_completions.py L536-L540 match. The detection must keep the type condition for this client; the plain 'any entry with no function key' rule fits LangChain, not this helper."
+   },
+   {
+    "shape": "Tool-call entry without a 'function' key, any position",
+    "client": "LangChain: langchain-openai 1.8.5 ChatOpenAI .stream() and .invoke(streaming=True)",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "[nofunc | lc.stream] EXC builtins.AttributeError: \"'NoneType' object has no attribute 'get'\" @ langchain_openai/chat_models/base.py:580. Same line for lc.invoke, and for nofunc_notype_first and nofunc_later in both modes.",
+    "corrected_effect": "As claimed: AttributeError at base.py:580 for every function-less entry regardless of type or position; the whole call fails.",
+    "note": "base.py L577-L588 and L1963-L1964 match at 71c30f22."
+   },
+   {
+    "shape": "Tool-call entry without a 'function' key",
+    "client": "LiteLLM 1.112.1 completion(model='openai/...', stream=True) + stream_chunk_builder",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "[nofunc | litellm] deltas [(None, [(0, None, 'function', 'get_time', '{}')], None), (None, [], 'tool_calls')]; built tool_calls [], finish 'tool_calls'; log 'litellm.CustomStreamWrapper.chunk_creator(): Exception occured - 1 validation error for ChatCompletionDeltaToolCall' ('function: Input should be a valid dictionary or instance of Function'). [nofunc_later | litellm] (bare {\"index\":0} after a complete call) same logged error, but built tool_calls [{'id': 'call_1', 'name': 'get_time', 'args': '{}'}] (correct).",
+    "corrected_effect": "Weaker than a blanket rule: the delta containing the function-less entry is always replaced by an empty Delta and an ERROR is logged, but the result is wrong only when that delta carried something needed. If it carried the only id, the streamed deltas show id None and stream_chunk_builder returns no tool call with finish_reason 'tool_calls'. If the entry carried nothing new, the final message is still correct.",
+    "note": "Tag v1.112.1 -> acce1a113d2a36fa191446b468dbaa8de5187bc7, PyPI latest. streaming_handler.py L2057-L2064 and types/utils.py L1384-L1388 match. Suggest the rule text say 'entry without function that carries an id (or other fields)'. The whole delta is dropped, so content in the same delta would be lost too (read from the code, not run)."
+   },
+   {
+    "shape": "Tool call with no non-empty id on any delta entry of its index (absent everywhere, or only \"\")",
+    "client": "LiteLLM 1.112.1 stream_chunk_builder",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "[id_empty | litellm] deltas [(None, [(0, '', 'function', 'get_time', '')], None), (None, [(0, None, 'function', None, '{}')], None), (None, [], 'tool_calls')]; built tool_calls [], finish 'tool_calls', no log. [id_never | litellm] deltas with id None; built tool_calls [], finish 'tool_calls'. oa.stream keeps the call with id '' / None; lc.stream keeps it with id '' / None.",
+    "corrected_effect": "As claimed, and limited to litellm.stream_chunk_builder: it drops the whole call. The chunks yielded by completion(stream=True) still carry the tool-call deltas, so a caller who assembles deltas themselves is unaffected.",
+    "note": "Both code ranges verified at acce1a11: L676-L677 and L737-L738. The quoted_code glues the two ranges with '# L...' labels that are not in the source; cite two permalinks instead. Legal basis holds for id \"\"; for id absent everywhere the chunk schema allows it but the assembled call violates the non-streaming schema (required id, openapi.yaml L45191-L45194), as the researcher already cautions.",
+    "corrected_permalink": "https://github.com/BerriAI/litellm/blob/acce1a113d2a36fa191446b468dbaa8de5187bc7/litellm/litellm_core_utils/streaming_chunk_builder_utils.py#L676-L677 and https://github.com/BerriAI/litellm/blob/acce1a113d2a36fa191446b468dbaa8de5187bc7/litellm/litellm_core_utils/streaming_chunk_builder_utils.py#L737-L738"
+   },
+   {
+    "shape": "Interleaved tool-call deltas (entries of one index are not one contiguous run, e.g. 0,1,0,1)",
+    "client": "openai-python 3.62.2 .stream() helper",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "[interleaved | oa.stream] events [('delta',0,'get_time',''), ('delta',1,'get_time',''), ('done',0,'get_time',''), ('delta',0,'get_time','{'), ('done',1,'get_time',''), ('delta',1,'get_time','{'), ('delta',0,'get_time','{}'), ('delta',1,'get_time','{}')]; final both calls correct with args '{}'. [interleaved | oa.strict] events_before [('delta',0,'get_time','')] then EXC json.decoder.JSONDecodeError: 'Expecting value: line 1 column 1 (char 0)' (innermost frame json/decoder.py:363). lc.stream and litellm: both calls correct.",
+    "corrected_effect": "As claimed. Non-strict: arguments.done fires early with '' for both indexes and never again; final completion correct. Strict tools: JSONDecodeError raised from the premature done event.",
+    "note": "_completions.py L625-L636 and L707-L708 match. Legality rests on the description being silent about ordering across chunks; nothing in openapi.yaml forbids it."
+   },
+   {
+    "shape": "Tool call whose delta entries never carry a 'type' key",
+    "client": "openai-python 3.62.2 .stream() helper",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "[notype | oa.stream] events [] ; final tool_calls [{'id': 'call_1', 'type': None, 'name': 'get_time', 'args': '{}', 'parsed': None}], finish 'tool_calls'. [notype | oa.strict] identical, parsed None (baseline strict: parsed {}). lc.stream correct; litellm deltas and built call have type 'function'.",
+    "corrected_effect": "As claimed. No exception; no tool_calls.function.arguments delta/done events at all, final tool_call.type is None and parsed_arguments is None even for strict tools. Id, name and raw arguments are intact.",
+    "note": "_completions.py L532-L541 match; chat_completion_chunk.py L97 'type: Optional[Literal[\"function\"]] = None' confirmed."
+   },
+   {
+    "shape": "Empty or missing tool-call arguments (concatenated arguments is \"\" or no 'arguments' key ever)",
+    "client": "openai-python 3.62.2 .stream() helper with strict function tools",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "[args_empty | oa.strict] events_before [('delta',0,'get_time','')] then EXC json.decoder.JSONDecodeError: 'Expecting value: line 1 column 1 (char 0)'. [args_never | oa.strict] EXC builtins.TypeError: 'the JSON object must be str, bytes or bytearray, not NoneType'. [args_empty | oa.stream] (non-strict) no exception, final args '', done event with ''. [args_never | oa.stream] final args None. lc.stream args {}; litellm built args '{}'.",
+    "corrected_effect": "As claimed and request-dependent: only with a strict tool does the helper raise (JSONDecodeError for \"\", TypeError when arguments never arrive). Non-strict returns '' or None unchanged.",
+    "note": "_parsing/_completions.py L192-L197 match. My traceback's innermost frame is in the json module; the calling frame is the quoted line 197. The checker cannot see 'strict' from the response, so this can only be a conditional warning."
+   },
+   {
+    "shape": "New tool-call index first appears in the chunk that carries a non-null finish_reason",
+    "client": "openai-python 3.62.2 .stream() helper",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "[finish_new | oa.stream] events [('delta',0,'get_time','{}')] (no done); final call correct. [finish_new | oa.strict] same events, parsed {}. [finish_new_2nd | oa.stream] (second call arrives whole in the finishing chunk) events [('delta',0,..,''), ('delta',0,..,'{}'), ('delta',1,'get_time','{}'), ('done',0,'get_time','{}')]: no done for index 1. [whole_one | oa.stream] (finish in a separate chunk) delta then done.",
+    "corrected_effect": "As claimed, low severity: the arguments.done event is never emitted for the index introduced in the finishing chunk; final completion and parsed_arguments are correct. Only event consumers are affected.",
+    "note": "_completions.py L615-L626 match. openapi.yaml L47798-L47802 (required: delta, index) and L47829-L47832 confirmed."
+   }
+  ],
+  "rejected_checked": "I re-ran every rejected shape with my own stub server (model name selects the stream) against openai 3.62.2, langchain-openai/core 1.8.5 and litellm 1.112.1, in <scratch>/verify_py (streams.py, server.py, run.py; raw results in out.txt and out_lc.txt). I agree with all of them; two small corrections are at the end.\n\n- id late / id \"\" then real / id null then real: agree. All modes give id 'call_1'.\n- id never or only \"\" for openai and LangChain: agree. Both keep the call (id None or '').\n- name late / name after args / name null first: agree. Final name 'get_time' everywhere. Side note: the openai helper's first arguments.delta event has name None until the name arrives.\n- type absent for LangChain and LiteLLM: agree. LangChain correct; LiteLLM fills 'function'.\n- id repeated for LangChain and LiteLLM: agree, id 'call_1'.\n- name repeated for LiteLLM: agree, built name 'get_time'.\n- whole call in one delta, two whole calls in one delta: agree, including done events ('done' 0 and 1 both fire).\n- arguments absent first / null first: agree, final '{}' everywhere.\n- arguments \"\" or never, for LangChain, LiteLLM, non-strict openai: agree. LangChain args {}, LiteLLM '{}', openai '' or None with no exception.\n- index gaps for LangChain and LiteLLM: agree, calls built correctly.\n- same index with two different ids (S009): agree. openai gives id 'call_1call_2', name 'get_timeget_time', args '{}{}'; LiteLLM gives one call id 'call_2' args '{}{}'; LangChain keeps two correct calls.\n- finish_reason 'stop' with tool calls: agree. openai and LangChain keep 'stop' with the calls intact; LiteLLM rewrites to 'tool_calls' in both the streamed chunk and the built response.\n- usage chunk with choices []: agree, usage total 12 kept by all three.\n- no 'choices' key / choices null: agree it is spec-illegal (required list at openapi.yaml L47925-L47930). openai create yields choices None; .stream() raises TypeError \"'NoneType' object is not iterable\" @ _completions.py:368; LangChain and LiteLLM tolerate it.\n- no role, content null or \"\" beside tool_calls, content plus tool_calls in one delta: agree, all correct ('Checking. One moment.' kept).\n- missing top-level id / created / model: agree, tolerated by all.\n- missing or wrong top-level 'object': agree. openai .stream() raises AssertionError @ _completions.py:342 because every chunk is filtered out by _is_valid_chat_completion_chunk_weak (L763-L769, verified); LangChain and LiteLLM are fine.\n- interleaved for LangChain and LiteLLM: agree, both calls correct.\n- reasoning_content: agree. openai keeps it as an extra field, LiteLLM maps it to reasoning_content, LangChain drops it (additional_kwargs {}).\n- content and finish in one chunk, tool_calls [] on text deltas, leading empty-choices chunk: agree, all correct.\n- SSE comments, 'data:' without space, CRLF, multi-line data: agree, all parse to 'Hi there'.\n- top-level 'error' key: agree. openai.APIError 'upstream hiccup' @ openai/_streaming.py:104 for openai and LangChain; litellm.exceptions.MidStreamFallbackError for LiteLLM.\n- plain create(stream=True): agree. It never raised on any legal shape in my run.\n\nCorrections: (1) the 'object' const is at openapi.yaml L47891-L47892 at d3b6c987, not L47896-L47899 (those lines are the usage field). (2) LangChain returns tool calls in arrival order, not index order (index 1 then 0 gives the index-1 call first); only LiteLLM sorts by index.\n\nNot checked: async variants (AsyncOpenAI, astream, acompletion) and n>1 choices. The repro server needed the unsandboxed shell because the sandbox refuses local port binding; it only served 127.0.0.1 and is stopped."
+ },
+ {
+  "verdicts": [
+   {
+    "shape": "First tool_calls entry for an index has no usable function.name (key absent or blank string); name may arrive later",
+    "client": "@ai-sdk/openai 4.0.128 (chat model, StreamingToolCallTracker from @ai-sdk/provider-utils 5.0.87)",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "name_late vo-do: THROWN InvalidResponseDataError: Expected 'function.name' to be a string. | vo-st (streamText): same THROWN.\nname_late_merge_b vo-do: call(call_1,get_weather,{\"location\":\"Paris\"}{\"location\":\"Rome\"}) | finish=\"tool-calls\"; vo-st: call(...,INVALID) | tool-error AI_InvalidToolInputError ... JSON parsing failed | exec=[] | TURN2 arguments \"{}\" plus error tool result.\nname_late_drop_c vo-do: call(call_1,..Paris) | call(call_2,..Rome) | call(call_3,get_weather,\"Oslo\"}); vo-st exec only Paris and Rome.\nname_blank_first vo-do: call(Xawai0g464BufD0v,get_weather,\"Paris\"}) | finish=\"tool-calls\"; vo-st exec=[].\nControls on the same streams: openai 7.68.0 and @ai-sdk/openai-compatible built correct calls for name_late, merge_b, drop_c.",
+    "corrected_effect": "As claimed. (a) doStream stream and streamText fullStream reject with InvalidResponseDataError, no tool runs. (b) the id-less nameless fragment is appended to the single open call, giving one call with concatenated arguments; call_2 vanishes. (c) with two open calls the fragment is dropped, call_3 gets '\"Oslo\"}' and is marked invalid. (d) a blank name with an id is dropped, losing that entry's arguments and the server id.",
+    "note": "SHA 6a156f5d148ce0069e7867a2faafba513bca5f27 is exactly refs/tags/@ai-sdk/openai@4.0.128 (git ls-remote); npm latest is 4.0.128. Quoted lines verified at openai-chat-language-model.ts L763-L765 and streaming-tool-call-tracker.ts L305-L308, L384-L388. The tracker file is byte-identical at 6a156f5 and 2052b77 (cmp). openapi.yaml @ d3b6c987 (current HEAD of openai/openai-openapi) L45195-L45221 verified: only index is required. I ran ai 7.0.188 (npm latest today, tag also at 6a156f5), not the 7.0.187 the report names; same results."
+   },
+   {
+    "shape": "tool_calls entry whose function.name is a present-but-blank string for an index with no non-blank name yet, carrying arguments or followed by more entries",
+    "client": "@ai-sdk/openai-compatible 3.0.98",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "name_blank_first vc-do: call(glr4tv7XK5VovRMc,get_weather,\"Paris\"}) | finish=\"tool-calls\"\nvc-st: call(AlXxZ42gJiW6k9wE,get_weather,\"\\\"Paris\\\"}\",INVALID) | tool-error AI_InvalidToolInputError: Invalid input for tool get_weather: AI_JSONParseError: JSON parsing failed: Text: \"Paris\"}. | exec=[] | TURN2 tool_calls[0].id AlXxZ42gJiW6k9wE, arguments \"{}\", tool content = the error text.\nname_blank_second_noid vc-do: call(call_1,get_weather,{\"location\":\"Paris\"}{\"location\":\"Rome\"}) | finish=\"tool-calls\"; vc-st exec=[].\nopenai 7.68.0 on both streams: correct calls call_1 (and call_2), tools executed.",
+    "corrected_effect": "As claimed: the arguments sent together with the blank name are discarded and the server id is replaced by a generated one; for an id-less blank-name entry on a second index the arguments are appended to call_1 and call_2 is lost. Tool is not executed; turn 2 carries arguments \"{}\" and an error result.",
+    "note": "SHA 2052b77ab22e6a6f86389752557e260db939d152 is exactly refs/tags/@ai-sdk/openai-compatible@3.0.98 (and @ai-sdk/provider-utils@5.0.87). Lines L657-L658 of the compat model and tracker L127-L128, L153-L155, L305-L308 verified. Legal: name is 'type: string' with no minLength, so '' validates; formally legal, though no real OpenAI stream sends it."
+   },
+   {
+    "shape": "tool_calls entry with no 'function' key (first entry {index,id,type} or bare {index} continuation)",
+    "client": "@ai-sdk/openai 4.0.128",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "no_function_first vo-do: ERRPART TypeValidationError: Type validation failed: Value: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",...\"delta\":{\"role\":\"assistant\",\"content\":nu... | call(kQB0iGwqq6K01Mc1,get_weather,{\"location\":\"Paris\"}) | finish=\"tool-calls\"\nvo-st: onError TypeValidationError ... | error TypeValidationError ... | call(eyLsRdgzwhHLoRQa,get_weather,{\"location\":\"Paris\"}) | step=tool-calls | step=stop | exec=[[\"get_weather\",{\"location\":\"Paris\"}]] | text=\"Done.\" | TURN2 id eyLsRdgzwhHLoRQa\nbare_index_cont vo-do: ERRPART TypeValidationError ...\"delta\":{\"tool_calls\":[{\"index\":0}]}... | call(call_1,get_weather,{\"location\":\"Paris\"}) | finish=\"tool-calls\"; vo-st: error part, tool still executed with call_1.",
+    "corrected_effect": "Non-fatal but real: the offending chunk fails schema validation, an 'error' stream part is emitted (onError fires) and the whole chunk is discarded. In the first-entry case the server id is lost and replaced by a generated id; the call is still built from later entries and the tool still runs. In the bare-continuation case only the spurious error part is produced.",
+    "note": "Quoted schema verified at openai-chat-api.ts L153-L160 (function: z.object(...) is not optional) and error path at openai-chat-language-model.ts L645-L648, commit 6a156f5 = tag @ai-sdk/openai@4.0.128. Legal: 'function' is not in required (openapi.yaml L45220-L45221); openai-node types.ts L1236 'function?: ToolCall.Function;'. Severity is lower than a throw: apps that treat any error part as fatal will fail, others continue."
+   },
+   {
+    "shape": "tool_calls entry with no 'function' key (first entry {index,id,type} or bare {index} continuation)",
+    "client": "@ai-sdk/openai-compatible 3.0.98",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "no_function_first vc-do: ERRPART TypeValidationError: Type validation failed: Value: {\"id\":\"c\",...\"delta\":{\"role\":\"assistant\",\"content\":nu... | call(reqFgnlolGsQBCIh,get_weather,{\"location\":\"Paris\"}) | finish=\"tool-calls\"\nvc-st: onError TypeValidationError | error TypeValidationError | call(S7pFjwNkcaTTuuUE,get_weather,{\"location\":\"Paris\"}) | step=tool-calls | step=stop | exec=[[\"get_weather\",{\"location\":\"Paris\"}]] | text=\"Done.\"\nbare_index_cont vc-do: ERRPART TypeValidationError ...{\"tool_calls\":[{\"index\":0}]}... | call(call_1,get_weather,{\"location\":\"Paris\"}) | finish=\"tool-calls\"",
+    "corrected_effect": "Same as for @ai-sdk/openai: a non-fatal 'error' part per offending chunk, the chunk is dropped, the server id of a first entry is lost (generated id used), the call is still built and executed.",
+    "note": "Schema verified at openai-compatible-chat-language-model.ts L1106-L1112 and error path L720-L724, commit 2052b77 = tag @ai-sdk/openai-compatible@3.0.98."
+   },
+   {
+    "shape": "First entry for a tool-call index has no non-blank id; a later entry for the same index carries a non-blank id",
+    "client": "@ai-sdk/openai 4.0.128",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "id_late vo-do: call(74cvDxsrNkVNyzCq,get_weather,{\"location\":\"Paris\"}) | finish=\"tool-calls\"\nvo-st: call(o44ogLJ1RWjUCbPY,get_weather,{\"location\":\"Paris\"}) | exec=[[\"get_weather\",{\"location\":\"Paris\"}]] | text=\"Done.\" TURN2=[{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"o44ogLJ1RWjUCbPY\",...}]},{\"role\":\"tool\",\"tool_call_id\":\"o44ogLJ1RWjUCbPY\",\"content\":\"sunny\"}]\nopenai 7.68.0: tool_calls[0].id \"call_late\", TURN2 tool_call_id \"call_late\".",
+    "corrected_effect": "As claimed, and mild: the server's late id is never adopted; a random generated id is used in the tool-call part and echoed back in turn 2 for both tool_calls[0].id and tool_call_id (internally consistent). Nothing throws and the tool runs. Only matters to servers that look up their own ids.",
+    "note": "Tracker L162-L167, L391, L454-L457 verified at 6a156f5. Legal: id not required on any chunk."
+   },
+   {
+    "shape": "First non-blank id for an index arrives on an entry after the entry that first carried a non-blank function.name",
+    "client": "@ai-sdk/openai-compatible 3.0.98",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "id_late vc-do: call(aiqSCjcyqd0NRWTQ,get_weather,{\"location\":\"Paris\"}) | finish=\"tool-calls\"\nvc-st: call(8dEU54nNqcuNvlhM,...) | exec=[[\"get_weather\",{\"location\":\"Paris\"}]] | TURN2 id and tool_call_id 8dEU54nNqcuNvlhM\nControl id_before_name (id arrives before the name): vc-do call(call_late,get_weather,{\"location\":\"Paris\"}), TURN2 tool_call_id call_late.",
+    "corrected_effect": "As claimed: generated id instead of the server id when the id comes after the name; handled when the id comes before or with the name (my control confirms the buffering claim). Tool runs, nothing throws.",
+    "note": "compat L641-L643 and tracker L162-L167 verified at 2052b77."
+   },
+   {
+    "shape": "delta.role present with a value other than 'assistant' (developer/system/user/tool)",
+    "client": "@ai-sdk/openai 4.0.128",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "role_tool vo-do: ERRPART TypeValidationError: Type validation failed: Value: {...\"delta\":{\"role\":\"tool\",\"content\":\"Hello\" ... | finish=\"stop\"\nvo-st: onError TypeValidationError | error TypeValidationError | step=stop | exec=[] | text=\"\"",
+    "corrected_effect": "As claimed: error part, the chunk's content 'Hello' is dropped, final text is ''.",
+    "note": "openai-chat-api.ts L147 'role: z.enum(['assistant']).nullish()' verified at 6a156f5. Legal by the letter of the enum (openapi.yaml L46014-L46021), but no assistant response stream should send it; low practical value as a rule."
+   },
+   {
+    "shape": "delta.role present with a value other than 'assistant' or ''",
+    "client": "@ai-sdk/openai-compatible 3.0.98",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "role_tool vc-do: ERRPART TypeValidationError: Type validation failed: Value: {...\"delta\":{\"role\":\"tool\",\"content\":\"Hello\" ... | finish=\"stop\"\nvc-st: onError TypeValidationError | error TypeValidationError | step=stop | exec=[] | text=\"\"",
+    "corrected_effect": "As claimed: error part, content dropped, text ''.",
+    "note": "compat L1089 'role: z.enum(['assistant', '']).nullish()' verified at 2052b77. Same low practical relevance."
+   },
+   {
+    "shape": "A tool-call index for which no entry ever carries a 'type' key",
+    "client": "openai (Node) 7.68.0: chat.completions.stream / ChatCompletionStream / runTools({stream:true})",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "type_never oai: THROWN OpenAIError: tool call snapshot missing `type` | ev.argsDone=[]\noai-strict: same THROWN\noai-run: THROWN OpenAIError: tool call snapshot missing `type` | exec=[]\nBoth Vercel providers: call(call_1,get_weather,{\"location\":\"Paris\"}), tool executed.\nControl type_late (type only on the 2nd entry): all clients correct.",
+    "corrected_effect": "As claimed: the stream errors with OpenAIError 'tool call snapshot missing `type`', finalChatCompletion() rejects and runTools rejects with no tool executed.",
+    "note": "SHA 7381984531fa48d323e318b04360ead904f1d1d0 is exactly refs/tags/v7.68.0; npm latest is 7.68.0. ChatCompletionStream.ts L1520-L1531 and L2355-L2357 verified. Legal: type not required (openapi.yaml L45203-L45206, L45220-L45221) and the SDK's own types.ts L1242 has 'type?: 'function' | 'custom';'. I did not capture the inner stack frame (my trace shows the _EventStream_handleError wrapper); the message matches only the L1530 throw."
+   },
+   {
+    "shape": "Entry with type 'function' (on it or earlier for the index) for an index that has not yet received any entry with a 'function' object",
+    "client": "openai (Node) 7.68.0: ChatCompletionStream and runTools({stream:true})",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "no_function_first oai: THROWN OpenAIError: Cannot read properties of undefined (reading 'arguments')\noai-strict: same THROWN\noai-run: THROWN OpenAIError: Cannot read properties of undefined (reading 'arguments') | exec=[]\nControl bare_index_cont ({\"index\":0} after the function object exists): correct message, done event, tool executed.",
+    "corrected_effect": "As claimed: the first chunk makes the SDK dereference toolCallSnapshot.function while it is undefined; the stream aborts with an OpenAIError wrapping the TypeError, finalChatCompletion() and runTools reject, no tool runs.",
+    "note": "L1484-L1495 verified (L1494 'argumentsSnapshot = toolCallSnapshot.function.arguments;'), and L2110-L2111 'if (fn) {' creates the function snapshot only when the entry has one. Same detectable shape as the two Vercel no-function findings, but here it is fatal."
+   },
+   {
+    "shape": "Set of tool_calls[].index values for a choice is not exactly {0..n-1} (starts at 1, or has a gap)",
+    "client": "openai (Node) 7.68.0: ChatCompletionStream / AbstractChatCompletionRunner",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "index_from_1 oai: THROWN OpenAIError: Cannot read properties of undefined (reading 'id'); oai-strict same; oai-run: THROWN same | exec=[]\nindex_gap (0 and 2) oai / oai-strict / oai-run: THROWN OpenAIError: Cannot read properties of undefined (reading 'id') | exec=[]\nBoth Vercel providers: correct calls, tools executed.",
+    "corrected_effect": "As claimed: sparse tool_calls array, normalizeToolCallIds reads .id of a hole, the stream rejects and runTools runs no tool.",
+    "note": "AbstractChatCompletionRunner.ts L38-L48 and ChatCompletionStream.ts L2080 verified at 7381984. Legal: index is 'type: integer' with no minimum or contiguity rule (openapi.yaml L45198-L45199). Inner stack not captured by me; the message is consistent with L44 'if (!toolCall.id)'."
+   },
+   {
+    "shape": "No delta for a choice ever carries a 'role' key",
+    "client": "openai (Node) 7.68.0: ChatCompletionStream and runTools({stream:true})",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "no_role_text oai: THROWN OpenAIError: missing role for choice 0 | at openai/lib/ChatCompletionStream.mjs:1594:23 | ev.content=[]\noai-run: THROWN OpenAIError: missing role for choice 0 | exec=[]\nno_role_tools oai: THROWN OpenAIError: missing role for choice 0 | ev.argsDone=[[0,\"{\\\"location\\\":\\\"Paris\\\"}\"]]; oai-run THROWN same | exec=[]\nvc-do: t:\"Hello\" | t:\" world\" | finish=\"stop\"; vc-st text=\"Hello world\"; tool variant executed.",
+    "corrected_effect": "As claimed, with one addition: no 'content' events fire either (ev.content=[] for the text stream), because content events require role==='assistant'. The final helpers reject and runTools runs nothing.",
+    "note": "L2261-L2264 verified. Legal: ChatCompletionStreamResponseDelta (openapi.yaml L45950-L46027) has no 'required' list (I grepped that range: no 'required' or 'additionalProperties' at the schema level); types.ts L1174 'role?:'."
+   },
+   {
+    "shape": "Non-null delta.content (or refusal) arrives before the first delta carrying role 'assistant'",
+    "client": "openai (Node) 7.68.0: ChatCompletionStream 'content' / 'content.delta' events",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "role_late_text oai: msg={\"role\":\"assistant\",\"content\":\"Hello world\"} | finish=stop | ev.content=[\" world\"] | ev.argsDone=[]\noai-run: final=\"Hello world\"",
+    "corrected_effect": "As claimed: only the event stream is affected. The 'content' event for text received before the role is silently skipped; final message and runTools are correct.",
+    "note": "L1425-L1432 verified. I tested content only, not refusal or logprobs deltas."
+   },
+   {
+    "shape": "Tool-call entries interleave between indexes (index sequence returns to an index it left, e.g. 0,1,0,1)",
+    "client": "openai (Node) 7.68.0: ChatCompletionStream 'tool_calls.function.arguments.done', strict:true / auto-parseable tools",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "interleaved oai: msg tool_calls correct (call_1 Paris, call_2 Rome) | ev.argsDone=[[0,\"{\\\"location\\\":\"],[1,\"{\\\"location\\\":\"],[0,\"{\\\"location\\\":\\\"Paris\\\"}\"],[1,\"{\\\"location\\\":\\\"Rome\\\"}\"]]\noai-strict: THROWN OpenAIError: Error reading response: invalid structured output JSON.\noai-run (non-strict, parse: JSON.parse): final=\"Done.\" | exec both tools\nrepeat_two_interleaved oai-strict: THROWN same.\nVercel compat: both calls correct and executed.",
+    "corrected_effect": "As claimed: premature 'arguments.done' events with partial JSON on every index switch; with strict:true tools the stream rejects with 'invalid structured output JSON.'. Non-strict final message and non-strict runTools are correct.",
+    "note": "L1465-L1476 and L1555-L1562 verified. Legality rests on the absence of any ordering constraint in the description (tool_calls is an array of chunks each with its own index); that is silence, not an explicit permission, but nothing in the spec forbids it."
+   },
+   {
+    "shape": "The chunk whose choice has a non-null finish_reason also carries delta.tool_calls with an index not seen in any earlier chunk",
+    "client": "openai (Node) 7.68.0: ChatCompletionStream 'tool_calls.function.arguments.done' event",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "whole_call_in_finish oai: msg tool_calls=[call_1 Paris] | finish=tool_calls | ev.argsDone=[]\nnew_call_in_finish oai: msg tool_calls=[call_1 Paris, call_2 Rome] | ev.argsDone=[[0,\"{\\\"location\\\":\\\"Paris\\\"}\"]]\nControl last_frag_in_finish: ev.argsDone=[[0,\"{\\\"location\\\":\\\"Paris\\\"}\"]]\noai-strict final messages carry parsed_arguments correctly; oai-run executed all tools.",
+    "corrected_effect": "As claimed, event-only: the done event is never emitted for the index that first appears in the finishing chunk. Final message, strict parsing of the final message and runTools are all correct.",
+    "note": "L1457-L1476 verified. Legal: choices.items requires only delta and index (openapi.yaml L47799-L47802) and nothing requires an empty delta in the finishing chunk. Distinct from S007 (data after finish_reason)."
+   },
+   {
+    "shape": "Function tool call whose concatenated arguments are the empty string ''",
+    "client": "openai (Node) 7.68.0: ChatCompletionStream with strict:true function tools; runTools with a parse function",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "args_empty oai: msg tool_calls=[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"get_time\",\"arguments\":\"\"}}] | ev.argsDone=[[0,\"\"]]\noai-strict: THROWN OpenAIError: Error reading response: invalid structured output JSON.\noai-run (parse: JSON.parse): final=\"Done.\" | exec=[] TURN2=[...,{\"role\":\"tool\",\"tool_call_id\":\"call_1\",\"content\":\"Unexpected end of JSON input\"}]\nMy extra control, runTools with NO parse function: \"Done.\" args received: [\"\"]\nvc-st: call(call_1,get_time,{}) | exec=[[\"get_time\",{}]] | TURN2 arguments \"{}\"",
+    "corrected_effect": "Partly weaker than stated. The SDK's own failure is the strict:true path: the stream rejects with 'invalid structured output JSON.'. The runTools part is the caller-supplied parse (JSON.parse('')) throwing; the SDK catches it and sends the error text to the model, and the callback is skipped. Without a parse function the callback IS called, with the raw '' string. So the rule should name strict:true tools as the SDK mishandling and describe the runTools case as dependent on the user's parse.",
+    "note": "L1555-L1562 and runner L531-L541 verified; parse-tool-call.ts L251-L255 @2052b77 verified. Legal basis is weak, as the report itself says: arguments is a string with no minLength and the description says it may be invalid JSON, but OpenAI sends \"{}\"."
+   },
+   {
+    "shape": "Delta carries an undefined key such as reasoning_content / reasoning in several chunks, as fragments",
+    "client": "openai (Node) 7.68.0: ChatCompletionStream final message",
+    "confirmed": false,
+    "permalink_ok": true,
+    "legal_ok": false,
+    "reproduced_by_me": true,
+    "my_output": "reasoning_content oai: msg={\"reasoning_content\":\"ing hard\",\"role\":\"assistant\",\"content\":\"Answer\"} | finish=stop | ev.content=[\"Answer\"]\nreasoning oai: msg={\"reasoning\":\"ing hard\",\"role\":\"assistant\",\"content\":\"Answer\"}\nvc-do: r:\"Think\" | r:\"ing hard\" | t:\"Answer\" | finish=\"stop\"",
+    "corrected_effect": "The behaviour is real: unknown delta keys are assigned, not concatenated, so the final message keeps only the last fragment. But it does not meet the compat rule's bar: the OpenAI description defines neither field, so there is no spec-defined expectation that they concatenate, and the client cannot be said to mishandle a described shape. Content and everything the spec defines are correct.",
+    "note": "L1988-L1991 and L648 verified. The schema merely lacks additionalProperties:false; that is not a description of the field. I recommend dropping it as a compat rule, or keeping it as an informational note outside the strict-evidence set. This is a judgement call on the 'legal' criterion; the reproduction itself holds."
+   },
+   {
+    "shape": "delta.role present with a non-assistant value and no delta of the choice carries 'assistant'",
+    "client": "openai (Node) 7.68.0: ChatCompletionStream / AbstractChatCompletionRunner final helpers and runTools",
+    "confirmed": true,
+    "permalink_ok": true,
+    "legal_ok": true,
+    "reproduced_by_me": true,
+    "my_output": "role_tool oai: THROWN OpenAIError: stream ended without producing a ChatCompletionMessage with role=assistant | at ChatCompletionStream._AbstractChatCompletionRunner_getFinalMessage (openai/lib/AbstractChatCompletionRunner.mjs:411:11) < at ChatCompletionStream._emitFinal (...:173:152) | ev.content=[]\noai-run: THROWN same | exec=[]",
+    "corrected_effect": "As claimed: final helpers and runTools reject; no content event fires either.",
+    "note": "runner L206-L221 verified. Legal only by the letter of the role enum; low practical relevance, same as the two Vercel role findings."
+   }
+  ],
+  "rejected_checked": "I agree with every rejected entry. I re-ran each one from scratch with my own stub and harness against openai 7.68.0, @ai-sdk/openai 4.0.128, @ai-sdk/openai-compatible 3.0.98, @ai-sdk/provider-utils 5.0.87 and ai 7.0.188.\n\nHandled, as the report says (all seven modes correct, tools executed):\n- id absent, id '' and id null: generated id used consistently in turn 2 (Vercel random id, openai-node call_<uuid>).\n- name absent first, for openai-compatible and openai-node: correct on name_late, merge and drop variants.\n- type on a later entry; type never sent, for both Vercel providers.\n- id and name repeated on every entry; whole call in a single entry; arguments key absent or null on the first entry.\n- final arguments '' through ai streamText: input {} and the tool ran.\n- index from 1 or with a gap, for both Vercel providers.\n- finish_reason stop and function_call with tool calls: tool ran and step 2 followed in every client.\n- usage chunk with choices []; content '' or text alongside tool_calls; tool_calls [] on text deltas (openai-node final message carries tool_calls: []); choice without a finish_reason key.\n- last argument fragment in the finish chunk: openai-node done event fires.\n- interleaved indexes for both Vercel providers; reasoning_content / reasoning for openai-compatible (reasoning parts 'Think', 'ing hard').\n- blank or late name, late id and bare {index} continuation for openai-node.\n\nNot legal, so correctly kept out of compat:\n- name null first: @ai-sdk/openai throws InvalidResponseDataError, the others are correct.\n- no 'choices' key: Vercel emits a TypeValidationError part with finish 'error'; openai-node throws 'chunk.choices is not iterable'. 'choices' is in the required list at openapi.yaml L47925-L47930.\n- chunks without id/object/created/model: all clients returned 'Hello'.\n- same index, two calls (S009): Vercel splits them. openai-node merges into id call_2 with arguments '{\"location\":\"Paris\"}{\"location\":\"Rome\"}'. My variant used two different names, so strict threw 'Chat completion stream contains a changed tool call identity' instead of the report's 'invalid structured output JSON'; same conclusion.\n\nCustom tool call: openai-node builds {type:'custom',custom:{name:'raw_tool',input:'hello'}}; both Vercel providers emit a TypeValidationError part. I agree it is unreachable through Vercel: openai-chat-prepare-tools.ts @6a156f5 has only \"case 'function':\" at L36.\n\nEvidence lines I re-checked and found as quoted: openai-compatible L616-L619 and L824-L827, tracker L183-L187 and L401, openai-chat-language-model.ts L632-L635 and L744-L747, parse-tool-call.ts L251-L255, is-tool-execution-allowed-finish-reason.ts L3-L7, ChatCompletionStream.ts L2384 and L2112-L2114, runner L44-L46 and L590, openapi.yaml L47791-L47797.\n\nOne correction to the report's versions: npm latest for ai is 7.0.188 (tag ai@7.0.188 at 6a156f5), not 7.0.187. The packages/ai citations at 2052b77 are therefore one patch behind; behaviour was identical in my runs on 7.0.188.\n\nNot done: I did not capture openai-node's inner stack frames for the type-never, no-function and index-gap throws (only the error messages), and I did not test refusal or logprobs deltas for the late-role finding.\n\nMy harness: <scratch>/verify-js/run.py (stub server and streams) and <scratch>/verify-js/env/client.mjs (clients). Run with: python3 run.py <scenario[,scenario]> [mode,mode]."
+ }
+]
