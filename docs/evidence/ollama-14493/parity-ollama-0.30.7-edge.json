@@ -1,0 +1,14 @@
+{
+ "tool_version": "0.0.1",
+ "base_url": "http://127.0.0.1:11600/v1",
+ "model": "watch",
+ "verdicts": [
+  {
+   "fixture": "tool-call-last",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "generation prompt missing: the reference ends with '<|im_start|>assistant\\n<think>\\n', the server's prompt ends with 'is\\n</parameter>\\n</function>\\n</tool_call>'; <think> appears 2 times in the reference and 1 in the server's prompt; <|im_end|> appears 3 times in the reference and 2 in the server's prompt; <|im_start|> appears 4 times in the reference and 3 in the server's prompt; text is in a different place in 1 case(s) (for example a reordered JSON key); first: 'required\": [\"city\"]' from line 7 of the reference; line 45: reference has '<|im_end|>\\n<|im_start|>assistant\\n<think>\\n', server has ''"
+  }
+ ]
+}

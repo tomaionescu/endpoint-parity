@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -64,6 +65,8 @@ def load(path: Path) -> Fixture:
             raise FixtureError(f"{path}: missing {key}")
     if raw["id"] != path.stem:
         raise FixtureError(f"{path}: id {raw['id']!r} must match the file name")
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", raw["id"]):  # ids go into report tables and file names
+        raise FixtureError(f"{path}: id {raw['id']!r} may only have letters, digits, '.', '_' and '-'")
     tools = raw.get("tools") or []
     for tool in tools:
         if tool.get("type") != "function" or not tool.get("function", {}).get("name"):

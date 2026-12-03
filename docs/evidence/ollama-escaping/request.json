@@ -1,0 +1,7 @@
+{"model": "qwen3.5:4b", "_debug_render_only": true,
+ "messages": [
+  {"role": "user", "content": "Is 3 < 5?"},
+  {"role": "assistant", "content": "", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "compare", "arguments": "{\"expr\": {\"left\": 3, \"op\": \"<\", \"right\": 5}}"}}]},
+  {"role": "tool", "tool_call_id": "c1", "content": "true"}],
+ "tools": [{"type": "function", "function": {"name": "compare", "description": "Evaluate a comparison such as a < b, a > b or a && b.",
+   "parameters": {"type": "object", "properties": {"expr": {"type": "object"}}, "required": ["expr"]}}}]}

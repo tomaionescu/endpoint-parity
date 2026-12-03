@@ -1115,3 +1115,101 @@ def test_explain_cases_the_mutation_run_found_untested():
     lines = explain(f"{pad}\nMOVED TEXT HERE\n{pad}\nmiddle\n{pad}\nend\n",
                     f"{pad}\n{pad}\nMOVED TEXT HERE\nmiddle\n{pad}\nend\nMOVED TEXT HERE\n")
     assert len(lines) == 2 and "different place in 1 case(s)" in lines[0] and lines[1].startswith("line 16: reference has ''")
+
+
+# --- the upstream watch script ---
+
+import importlib.util
+import sys
+
+_spec = importlib.util.spec_from_file_location("watch", Path(__file__).parent.parent / "tools" / "watch.py")
+watch = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(watch)
+
+
+def test_watch_summarises_and_compares_rows(tmp_path, monkeypatch):
+    from endpoint_parity.checks import Verdict
+    verdicts = [Verdict("b", "render", "parity.prompt", "warn"), Verdict("a", "render", "parity.prompt", "fail", "x"),
+                Verdict("c", "render", "parity.prompt", "pass")]
+    assert watch.summarise(verdicts) == ("1 fail, 1 warn, 1 pass", "a: fail; b: warn")
+    assert watch.changed("a: fail; b: warn", "a: warn; c: fail") == "a: fail to warn; b: warn to pass; c: pass to fail"
+    assert watch.changed("a: fail", "a: fail") == "nothing" and watch.changed("", "") == "nothing"
+    monkeypatch.setattr(watch, "LOG", tmp_path / "WATCH.md")
+    assert watch.rows() == []
+    watch.LOG.write_text("# Upstream watch\n\n" + watch.HEADER + "| v1.2.3 | 2026-01-01 00:00 | 2026-01-02 00:00 | qwen3.5 | 1 fail | a: fail | first row |\n",
+                         encoding="utf-8")
+    assert watch.rows() == [["v1.2.3", "2026-01-01 00:00", "2026-01-02 00:00", "qwen3.5", "1 fail", "a: fail", "first row"]]
+
+
+def test_watch_log_in_the_repository_is_readable_by_the_script():
+    rows = watch.rows()
+    assert [row[0] for row in rows][:4] == ["v0.17.4", "v0.17.5", "v0.17.6", "v0.17.7"] and all(len(row) == 7 for row in rows)
+    last = {}  # the previous row of each renderer
+    for row in rows:
+        before = last.get(row[3])
+        assert row[6] == ("first row" if before is None else watch.changed(before[5], row[5]))
+        last[row[3]] = row
+    assert watch.HEADER.splitlines()[0] in watch.LOG.read_text(encoding="utf-8")
+
+
+def _watch_main(monkeypatch, tmp_path, argv, outcomes, check="parity.prompt"):
+    """Run watch.main with the download, the release and the reference replaced; return its exit code."""
+    from endpoint_parity.checks import Verdict
+    fixtures = [f.id for f in FIXTURES]
+    verdicts = [Verdict(f, "render", check, outcomes.get(f, "pass"), "why") for f in fixtures]
+    monkeypatch.setattr(watch, "LOG", tmp_path / "WATCH.md")
+    monkeypatch.setattr(watch, "release", lambda tag: {"tag_name": tag or "v9.9.9", "published_at": "2026-01-01T00:00:00Z", "assets": []})
+    monkeypatch.setattr(watch, "fetch", lambda info, directory: directory / "ollama")
+    monkeypatch.setattr(watch, "stand_in", lambda work: work / "tiny.gguf")
+    monkeypatch.setattr(watch, "Reference", lambda path: None)
+    monkeypatch.setattr(watch, "render_all", lambda *args: verdicts)
+    monkeypatch.setattr(sys, "argv", ["watch.py", "--reference", "r", "--work", str(tmp_path / "work"), *argv])
+    return watch.main()
+
+
+def test_watch_main_writes_one_row_per_release_and_renderer(monkeypatch, tmp_path, capsys):
+    assert _watch_main(monkeypatch, tmp_path, ["--tag", "v1.0.0"], {"tool-auto": "fail"}) == 0
+    assert _watch_main(monkeypatch, tmp_path, ["--tag", "v1.0.0"], {}) == 0  # already logged: skipped
+    assert "already in WATCH.md" in capsys.readouterr().out and len(watch.rows()) == 1
+    assert _watch_main(monkeypatch, tmp_path, ["--tag", "v1.0.0", "--renderer", "other"], {"tool-named": "warn"}) == 0
+    assert _watch_main(monkeypatch, tmp_path, ["--tag", "v1.1.0"], {}) == 0
+    assert _watch_main(monkeypatch, tmp_path, ["--tag", "v1.1.0", "--again"], {}) == 0
+    rows = watch.rows()
+    assert [(r[0], r[3], r[4], r[6]) for r in rows] == [
+        ("v1.0.0", "qwen3.5", "1 fail, 12 pass", "first row"),
+        ("v1.0.0", "other", "1 warn, 12 pass", "first row"),
+        ("v1.1.0", "qwen3.5", "13 pass", "tool-auto: fail to pass"),  # compared with the qwen3.5 row, not the row above
+        ("v1.1.0", "qwen3.5", "13 pass", "nothing"),
+    ]
+
+
+def test_watch_main_writes_nothing_when_a_render_failed(monkeypatch, tmp_path, capsys):
+    with pytest.raises(SystemExit, match="only 0 fixtures were rendered"):
+        _watch_main(monkeypatch, tmp_path, ["--tag", "v1.0.0"], {}, check="parity.render_failed")
+    assert not watch.LOG.exists() and "parity.render_failed: why" in capsys.readouterr().out
+
+
+def test_watch_says_when_the_fixture_set_changed(monkeypatch, tmp_path):
+    watch_log = tmp_path / "WATCH.md"
+    watch_log.write_text(watch.HEADER + "| v1.0.0 | 2026-01-01 00:00 | 2026-01-02 00:00 | qwen3.5 | 1 fail, 2 pass | a: fail | first row |\n", encoding="utf-8")
+    assert watch.total("1 fail, 2 pass") == 3 and watch.total("13 pass") == 13
+    assert _watch_main(monkeypatch, tmp_path, ["--tag", "v1.1.0"], {}) == 0
+    assert watch.rows()[-1][6] == "the fixture set changed (3 to 13 fixtures)"
+
+
+def test_watch_fetch_refuses_a_wrong_checksum_and_keeps_no_partial_file(monkeypatch, tmp_path):
+    def download(url, target):
+        Path(target).write_bytes(b"not the release")
+    monkeypatch.setattr(watch.urllib.request, "urlretrieve", download)
+    info = {"tag_name": "v1.0.0", "assets": [{"name": watch.ASSET, "browser_download_url": "http://x", "digest": "sha256:" + "0" * 64}]}
+    with pytest.raises(SystemExit, match="checksum"):
+        watch.fetch(info, tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_fixture_id_may_not_break_a_report_table(tmp_path):
+    from endpoint_parity.fixture import FixtureError, load
+    path = tmp_path / "a|b.yaml"
+    path.write_text("id: 'a|b'\ndescription: d\nmessages: [{role: user, content: hi}]\n", encoding="utf-8")
+    with pytest.raises(FixtureError, match="may only have"):
+        load(path)

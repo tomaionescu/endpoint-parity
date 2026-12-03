@@ -1,5 +1,5 @@
 id: tool-description-html-chars
-description: A tool description with the characters <, > and &. JSON encoders written for web pages escape them, so the model reads < where the client wrote <.
+description: A tool description with the characters <, > and &. JSON encoders written for web pages escape them, so the model reads \u003c where the client wrote <.
 messages:
   - {role: user, content: "Search for llama.cpp release notes. Use the tool."}
 tools:

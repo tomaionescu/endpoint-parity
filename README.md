@@ -8,7 +8,7 @@ model. They build the prompt and parse the model's output back into structured
 `tool_calls`. When that goes wrong the request still returns HTTP 200. The only
 symptom is an agent that loops, or a tool call printed as text.
 
-**Status: week 4 of 12. Early and incomplete.** See [What works today](#what-works-today).
+**Status: week 5 of 12. Early and incomplete.** See [What works today](#what-works-today).
 
 ## Try it in one minute, without a model
 
@@ -114,6 +114,7 @@ adds who caused a missing tool call, when that can be shown: it starts with
 - Prompt parity against the reference template, for llama.cpp and Ollama.
 - Triage of a missing tool call into serving fault or model fault.
 - A prompt difference explained in words.
+- A per-release log of prompt parity for Ollama ([WATCH.md](WATCH.md)).
 
 Not built yet: prompt parity for vLLM, rate statistics, bisecting
 across runtime releases.
@@ -166,6 +167,21 @@ Ollama issue [14493](https://github.com/ollama/ollama/issues/14493), details in 
   every release tested opens the new turn.
 - Penalties are applied by both runners of 0.40.19. The runner the issue blames
   is no longer in that release, so this does not test the original claim.
+
+## Watching upstream releases
+
+`tools/watch.py` downloads one Ollama release, checks its checksum, runs it on
+its own port with its own model folder, and appends one row to
+[WATCH.md](WATCH.md): prompt parity on the core fixtures and what changed since
+the last row for the same renderer. macOS only. It is run by hand; nothing is scheduled.
+
+```bash
+uv run --extra reference python tools/watch.py --reference path/to/tokenizer-files
+```
+
+- [KNOWN-BUGS.md](KNOWN-BUGS.md): the differences found so far, the fixture that shows each, and the upstream report if there is one.
+- [INCIDENTS.md](INCIDENTS.md): times this tool or its documents were wrong.
+- [docs/week5-writeup.md](docs/week5-writeup.md): the first write-up, with a reproducer that needs `curl` and `python3` but not this tool.
 
 ## How this differs from Model Serving Minefield
 
