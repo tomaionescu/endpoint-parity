@@ -1,0 +1,28 @@
+{
+ "tool_version": "0.0.1",
+ "base_url": "http://127.0.0.1:8083/v1",
+ "model": "m",
+ "verdicts": [
+  {
+   "fixture": "mistral-prefill",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "fail",
+   "detail": "the reference has 10 tokens, the server 11; first difference at token 2: reference has '<s>' '[INST]' '▁Name' '▁a' '▁colour' '.' '[/INST]' '▁The' '▁colour' '▁is', server has '<s>' '[INST]' '▁' '▁Name' '▁a' '▁colour' '.' '[/INST]' '▁The' '▁colour'"
+  },
+  {
+   "fixture": "mistral-tool-result-then-user",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "fail",
+   "detail": "the reference has 194 tokens, the server 200; first difference at token 2: reference has '<s>' '[INST]' '▁What' '▁is' '▁the' '▁weather' '▁in' '▁Paris' '?' '[/INST]', server has '<s>' '[INST]' '▁' '▁What' '▁is' '▁the' '▁weather' '▁in' '▁Paris' '?'"
+  },
+  {
+   "fixture": "mistral-tool-result",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "fail",
+   "detail": "the reference has 176 tokens, the server 180; first difference at token 2: reference has '<s>' '[AVAILABLE_TOOLS]' '▁[' '{\"' 'type' '\":' '▁\"' 'function' '\",' '▁\"', server has '<s>' '[AVAILABLE_TOOLS]' '▁' '▁[' '{\"' 'type' '\":' '▁\"' 'function' '\",'"
+  }
+ ]
+}

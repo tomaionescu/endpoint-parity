@@ -1,0 +1,98 @@
+{
+ "tool_version": "0.0.1",
+ "base_url": "http://127.0.0.1:8082/v1",
+ "model": "m",
+ "verdicts": [
+  {
+   "fixture": "plain-chat",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "fail",
+   "detail": "the reference has 19 tokens, the server 21; first difference at token 2: reference has '<s>' '[INST]' '▁Rep' 'ly' '▁with' '▁one' '▁short' '▁sentence' ':' '▁what', server has '<s>' '[INST]' '▁' '▁Rep' 'ly' '▁with' '▁one' '▁short' '▁sentence' ':'"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "fail",
+   "detail": "the reference has 26 tokens, the server 27; first difference at token 2: reference has '<s>' '[INST]' '▁You' '▁are' '▁a' '▁ter' 'se' '▁assistant' '.' '▁Answer', server has '<s>' '[INST]' '▁' '▁You' '▁are' '▁a' '▁ter' 'se' '▁assistant' '.'"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "fail",
+   "detail": "the reference has 108 tokens, the server 18; first difference at token 1: reference has '<s>' '[AVAILABLE_TOOLS]' '▁[' '{\"' 'type' '\":' '▁\"' 'function' '\",', server has '<s>' '[INST]' '▁' '▁What' '▁is' '▁the' '▁weather' '▁in' '▁Paris'"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "fail",
+   "detail": "the reference has 97 tokens, the server 18; first difference at token 1: reference has '<s>' '[AVAILABLE_TOOLS]' '▁[' '{\"' 'type' '\":' '▁\"' 'function' '\",', server has '<s>' '[INST]' '▁' '▁Search' '▁for' '▁ll' 'ama' '.' 'cpp'"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "render",
+   "check": "parity.reference_error",
+   "outcome": "skipped",
+   "detail": "the reference tokenizer could not encode this fixture: InvalidFunctionCallException: Tool call id was call_forecast_1 but must be a-z, A-Z, 0-9, with a length of 9."
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "render",
+   "check": "parity.reference_error",
+   "outcome": "skipped",
+   "detail": "the reference tokenizer could not encode this fixture: InvalidAssistantMessageException: Unexpected content chunk types in assistant message: ['ThinkChunk']"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "fail",
+   "detail": "the reference has 161 tokens, the server 11; first difference at token 1: reference has '<s>' '[AVAILABLE_TOOLS]' '▁[' '{\"' 'type' '\":' '▁\"' 'function' '\",', server has '<s>' '[INST]' '▁' '▁Tell' '▁me' '▁about' '▁Lis' 'bon' '.'"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "fail",
+   "detail": "the reference has 227 tokens, the server 50; first difference at token 1: reference has '<s>' '[AVAILABLE_TOOLS]' '▁[' '{\"' 'type' '\":' '▁\"' 'function' '\",', server has '<s>' '[INST]' '▁' '▁Create' '▁a' '▁calendar' '▁event' '▁titled' '▁Design'"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "fail",
+   "detail": "the reference has 113 tokens, the server 23; first difference at token 1: reference has '<s>' '[AVAILABLE_TOOLS]' '▁[' '{\"' 'type' '\":' '▁\"' 'function' '\",', server has '<s>' '[INST]' '▁' '▁Get' '▁the' '▁weather' '▁in' '▁Paris' '▁and'"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "fail",
+   "detail": "the reference has 105 tokens, the server 15; first difference at token 1: reference has '<s>' '[AVAILABLE_TOOLS]' '▁[' '{\"' 'type' '\":' '▁\"' 'function' '\",', server has '<s>' '[INST]' '▁' '▁We' 'ather' '▁in' '▁Berlin' ',' '▁in'"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "render",
+   "check": "parity.reference_error",
+   "outcome": "skipped",
+   "detail": "the reference tokenizer could not encode this fixture: InvalidFunctionCallException: Tool call id was call_weather_1 but must be a-z, A-Z, 0-9, with a length of 9."
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "render",
+   "check": "parity.reference_error",
+   "outcome": "skipped",
+   "detail": "the reference tokenizer could not encode this fixture: InvalidFunctionCallException: Tool call id was call_weather_1 but must be a-z, A-Z, 0-9, with a length of 9."
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "fail",
+   "detail": "the reference has 119 tokens, the server 29; first difference at token 1: reference has '<s>' '[AVAILABLE_TOOLS]' '▁[' '{\"' 'type' '\":' '▁\"' 'function' '\",', server has '<s>' '[INST]' '▁' '▁Use' '▁the' '▁tool' '▁to' '▁get' '▁the'"
+  }
+ ]
+}

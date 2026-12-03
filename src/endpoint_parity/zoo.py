@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -69,10 +70,10 @@ def _args_truncated(t: dict) -> dict:
     """The tail of the arguments is lost, so the joined arguments are not JSON."""
     chunks = _chunks(t["stream"])
     for chunk in reversed(chunks):
-        with_args = [tc for tc in _call_deltas(chunk) if (tc.get("function") or {}).get("arguments")]
+        with_args = [tc for tc in _call_deltas(chunk) if ((tc.get("function") or {}).get("arguments") or "").strip()]
         if with_args:
             fn = with_args[-1]["function"]
-            fn["arguments"] = fn["arguments"][:-1]  # every JSON object ends in "}", so this always breaks it
+            fn["arguments"] = fn["arguments"].rstrip()[:-1]  # the closing "}" goes, not a space after it or in a later delta
             break
     t["stream"] = _dump(chunks)
     return t
@@ -84,7 +85,7 @@ def _no_done(t: dict) -> dict:
 
 
 def _merged_calls(t: dict) -> dict:
-    """Two parallel calls are written under index 0 (vLLM #42696 class)."""
+    """Two parallel calls are written under index 0."""
     chunks = _chunks(t["stream"])
     for chunk in chunks:
         for tc in _call_deltas(chunk):
@@ -139,15 +140,33 @@ def _after(chunks: list, at: int, entry: dict) -> None:
     chunks.insert(at + 1, chunk)
 
 
+def _unpack(chunks: list) -> None:
+    """Each tool-call delta gets a chunk of its own, so that a fault can put something between two of them."""
+    for at in range(len(chunks) - 1, -1, -1):
+        entries = _call_deltas(chunks[at])
+        if len(entries) > 1:
+            for entry in reversed(entries[1:]):
+                _after(chunks, at, entry)
+            chunks[at]["choices"][0]["delta"]["tool_calls"] = entries[:1]
+
+
+def _fn(tc: dict) -> dict:
+    """The delta's function object, to write to; a missing or null one becomes {}."""
+    if not isinstance(tc.get("function"), dict):
+        tc["function"] = {}
+    return tc["function"]
+
+
 def _repeat(key: str):
     def edit(chunks: list) -> None:
         first = {tc["index"]: tc for _, tc in _first_deltas(chunks)}
         for chunk in chunks:
             for tc in _call_deltas(chunk):
-                if key == "id":
-                    tc["id"] = first[tc["index"]]["id"]
-                else:
-                    tc["function"]["name"] = first[tc["index"]]["function"]["name"]
+                head = first[tc["index"]]  # a first delta without the id or name has nothing to repeat
+                if key == "id" and head.get("id") is not None:
+                    tc["id"] = head["id"]
+                elif key == "name" and (head.get("function") or {}).get("name") is not None:
+                    _fn(tc)["name"] = head["function"]["name"]
     return edit
 
 
@@ -162,22 +181,36 @@ def _each_delta(change):
 def _move_out_of_first(key: str):
     """The first delta of each call loses `key`; a delta right after it carries it."""
     def edit(chunks: list) -> None:
+        before, size = copy.deepcopy(chunks), len(chunks)
+        _unpack(chunks)
+        unpacked = len(chunks)
         for at, tc in reversed(_first_deltas(chunks)):  # last first, so earlier positions stay valid
-            if key == "function":
+            if key == "function" and "function" in tc:
                 _after(chunks, at, {"index": tc["index"], "function": tc.pop("function")})
-            elif key == "name":
+            elif key == "name" and "name" in (tc.get("function") or {}):
                 _after(chunks, at, {"index": tc["index"], "function": {"name": tc["function"].pop("name")}})
-            else:
+            elif key == "id" and "id" in tc:
                 _after(chunks, at, {"index": tc["index"], "id": tc.pop("id"), "function": {"arguments": ""}})
+        if len(chunks) == unpacked != size:
+            chunks[:] = before  # nothing to move: the stream stays as it was
     return edit
 
 
 def _interleave(chunks: list) -> None:
     """The chunks of call 0 and call 1 alternate; each call's own chunks keep their order."""
-    places = [at for at, chunk in enumerate(chunks) if _call_deltas(chunk)]
+    count = [sum(tc["index"] == index for chunk in chunks for tc in _call_deltas(chunk)) for index in (0, 1)]
+    if count[0] < 2 or not count[1]:
+        return  # nothing of call 0 can come after call 1: the stream stays as it is
+    _unpack(chunks)
+    places = [at for at, chunk in enumerate(chunks) if _call_deltas(chunk) and _call_deltas(chunk)[0]["index"] in (0, 1)]
     by_index = [[chunks[at] for at in places if _call_deltas(chunks[at])[0]["index"] == index] for index in (0, 1)]
     mixed = [chunk for pair in zip(*by_index) for chunk in pair]
     mixed += by_index[0][len(by_index[1]):] + by_index[1][len(by_index[0]):]
+    finish = [chunk["choices"][0].get("finish_reason") for chunk in mixed]
+    if any(finish):  # a finish on the last call delta stays last: nothing may follow it
+        for chunk in mixed:
+            chunk["choices"][0]["finish_reason"] = None
+        mixed[-1]["choices"][0]["finish_reason"] = next(filter(None, finish))
     for at, chunk in zip(places, mixed):
         chunks[at] = chunk
 
@@ -185,7 +218,7 @@ def _interleave(chunks: list) -> None:
 def _no_role(chunks: list) -> None:
     for chunk in chunks:
         for choice in chunk.get("choices") or [] if isinstance(chunk, dict) else []:
-            choice["delta"].pop("role", None)
+            (choice.get("delta") or {}).pop("role", None)
 
 
 # Each of these keeps the stream legal: it reassembles to the same message (no-id: without ids).
@@ -202,14 +235,164 @@ COMPAT_FAULTS = {
     "no-role": ("C010", _streamed(_no_role)),
 }
 
+# --- streams that break a spec rule of sse.py ---
+
+def _bad_json(chunks: list) -> None:
+    """Half a chunk arrives as an event of its own, as a proxy that cuts a line leaves it. Nothing else is lost."""
+    at = next(n for n, c in enumerate(chunks) if isinstance(c, dict))
+    text = json.dumps(chunks[at])
+    chunks.insert(at + 1, text[: len(text) // 2])
+
+
+def _after_done(chunks: list) -> None:
+    chunks.append(copy.deepcopy(next(c for c in reversed(chunks) if isinstance(c, dict))))
+
+
+def _choices(chunks: list):
+    return [choice for chunk in chunks if isinstance(chunk, dict) for choice in chunk.get("choices") or []]
+
+
+def _after_finish(chunks: list) -> None:
+    """Content for choice 0 after the chunk that finished choice 0."""
+    at, done = next((n, ch) for n, c in enumerate(chunks) if isinstance(c, dict) for ch in c.get("choices") or []
+                    if ch.get("finish_reason") and ch.get("index", 0) == 0)
+    late = copy.deepcopy(chunks[at])
+    late["choices"] = [{**copy.deepcopy(done), "delta": {"content": "!"}, "finish_reason": None}]
+    chunks.insert(at + 1, late)
+
+
+def _args_object(chunks: list) -> None:
+    for _, tc in _first_deltas(chunks):
+        _fn(tc)["arguments"] = {}
+
+
+def _tail_leaked(chunks: list) -> None:
+    """The end of the first call's arguments arrives at the start of the second call's (the pattern of vLLM issue 42696)."""
+    first = {tc["index"]: tc for _, tc in _first_deltas(chunks)}
+    last = [tc for chunk in chunks for tc in _call_deltas(chunk) if tc.get("index") == 0 and ((tc.get("function") or {}).get("arguments") or "").strip()]
+    if 1 in first and last:
+        whole = last[-1]["function"]["arguments"].rstrip()  # a space lost would not show
+        tail, last[-1]["function"]["arguments"] = whole[-1:], whole[:-1]
+        fn = _fn(first[1])
+        fn["arguments"] = tail + (fn.get("arguments") or "")
+
+
+def _calls_glued(chunks: list) -> None:
+    """The second call's deltas arrive under the first call's index, without its id and name."""
+    for chunk in chunks:
+        for tc in _call_deltas(chunk):
+            if tc.get("index") == 1:
+                tc.update(index=0)
+                tc.pop("id", None), tc.pop("type", None), (tc.get("function") or {}).pop("name", None)
+
+
+SPEC_FAULTS = {
+    "bad-json": ("S001", _streamed(_bad_json)),
+    "no-done": ("S002", _no_done),
+    "data-after-done": ("S003", _streamed(_after_done)),
+    "no-index": ("S004", _streamed(_each_delta(lambda tc: tc.pop("index", None)))),
+    "content-after-finish": ("S007", _streamed(_after_finish)),
+    "no-finish": ("S008", _streamed(lambda chunks: [choice.update(finish_reason=None) for choice in _choices(chunks)] and None)),
+    "merged-calls": ("S009", _merged_calls),
+    "args-object-stream": ("S010", _streamed(_args_object)),
+    "wrong-object": ("S011", _streamed(lambda chunks: [c.update(object="chat.completion") for c in chunks if isinstance(c, dict)] and None)),
+}
+
+
+# --- other ways to write the same stream: none may give a warning or a failure ---
+
+def _text(change):
+    def variation(t: dict) -> dict:
+        t["stream"] = change(t["stream"])
+        return t
+    return variation
+
+
+def _one_character_deltas(chunks: list) -> list:
+    """Every content and arguments delta is cut into deltas of one character."""
+    out = []
+    for chunk in chunks:
+        choice = (chunk.get("choices") or [None])[0] if isinstance(chunk, dict) else None
+        delta = (choice or {}).get("delta") or {}
+        entries = delta.get("tool_calls") or []
+        args = (entries[0].get("function") or {}).get("arguments") if len(entries) == 1 else None
+        text = delta.get("content") if not entries else args
+        if not isinstance(text, str) or len(text) < 2:
+            out.append(chunk)
+            continue
+        for n, char in enumerate(text):
+            part = copy.deepcopy(chunk)
+            if n:
+                part["choices"] = part["choices"][:1]  # other choices in the chunk are sent once, with the first part
+            if n < len(text) - 1:
+                part["choices"][0]["finish_reason"] = None  # the finish stays on the last part
+                part.pop("usage", None)
+            if entries:
+                first = part["choices"][0]["delta"]["tool_calls"][0]
+                if n:
+                    part["choices"][0]["delta"] = {"tool_calls": [{"index": first["index"], "function": {"arguments": char}}]}
+                else:
+                    first["function"]["arguments"] = char
+            else:
+                part["choices"][0]["delta"] = {**(delta if n == 0 else {}), "content": char}
+            out.append(part)
+    return out
+
+
+def _whole_calls(chunks: list) -> list:
+    """Each tool call arrives in one delta."""
+    first = {tc["index"]: tc for _, tc in _first_deltas(chunks)}
+    out = []
+    for chunk in chunks:
+        deltas = _call_deltas(chunk)
+        for tc in deltas:
+            head, fn = first[tc["index"]], tc.get("function") or {}
+            if tc is not head:  # everything a later delta carries moves into the first one
+                whole = _fn(head)
+                whole["arguments"] = (whole.get("arguments") or "") + (fn.get("arguments") or "")
+                if fn.get("name") and not whole.get("name"):
+                    whole["name"] = fn["name"]
+                for key in ("id", "type"):
+                    if tc.get(key) and not head.get(key):
+                        head[key] = tc[key]
+        late = [tc for tc in deltas if tc is not first[tc["index"]]]
+        if late:
+            delta = chunk["choices"][0]["delta"]
+            delta["tool_calls"] = [tc for tc in deltas if tc is first[tc["index"]]]
+            if not delta["tool_calls"]:
+                del delta["tool_calls"]
+                if not delta and not chunk["choices"][0].get("finish_reason") and "usage" not in chunk:
+                    continue  # nothing left in this chunk
+        out.append(chunk)
+    return out
+
+
+def _usage_chunk(chunks: list) -> None:
+    last = next(c for c in reversed(chunks) if isinstance(c, dict))
+    if last.get("choices"):
+        chunks.insert(chunks.index(last) + 1, {**{k: v for k, v in last.items() if k != "choices"}, "choices": [],
+                                               "usage": {"prompt_tokens": 1, "completion_tokens": 2, "total_tokens": 3}})
+
+
+LEGAL = {
+    "crlf": _text(lambda raw: re.sub(r"\r\n|\r|\n", "\r\n", raw)),
+    "no-space": _text(lambda raw: re.sub(r"(?m)^data: ", "data:", raw)),  # line starts only: content may say "data: " too
+    "pings": _text(lambda raw: raw.replace("\n\n", "\n\n: ping\n\n")),
+    "one-character-deltas": _streamed(_one_character_deltas),
+    "whole-calls": _streamed(_whole_calls),
+    "usage-chunk": _streamed(_usage_chunk),
+}
+
 FAULTS = {
     **{name: fault for name, (_, fault) in COMPAT_FAULTS.items()},
+    **{name: fault for name, (_, fault) in SPEC_FAULTS.items()},
+    **LEGAL,
     "markup-in-content": _markup_in_content,
     "args-truncated": _args_truncated,
-    "no-done": _no_done,
-    "merged-calls": _merged_calls,
     "args-as-object": _args_as_object,
     "wrong-finish-reason": _wrong_finish_reason,
+    "calls-glued": _streamed(_calls_glued),
+    "tail-leaked": _streamed(_tail_leaked),
 }
 
 

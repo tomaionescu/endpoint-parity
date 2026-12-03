@@ -172,3 +172,54 @@ class Reference:
 
     def show(self, tokens: list[int]) -> str:
         return " ".join(repr(piece) for piece in self.tokenizer.convert_ids_to_tokens(tokens))
+
+
+class MistralReference:
+    """Mistral's own tokenizer, mistral-common, as the reference. It gives token ids, not a prompt string.
+
+    Mistral trains its models on these ids; the Jinja templates published next to the weights are
+    written to match them. So a server is compared by the ids its own tokenizer makes of its prompt.
+    """
+
+    template_options: dict = {}
+    # shortcut: triage cannot read Mistral's [TOOL_CALLS] layout, add it when a Mistral server returns a call as text.
+    call_layout = None
+    VERSIONS = {"v1": ("v1", {}), "v2": ("v2", {}), "v3": ("v3", {}), "v3-tekken": ("v3", {"is_tekken": True}),
+                "v7": ("v7", {})}
+
+    def __init__(self, name: str):
+        try:
+            from mistral_common.tokens.tokenizers.mistral import MistralTokenizer
+        except ImportError as err:
+            raise ValueError("a mistral reference needs the mistral extra: pip install 'endpoint-parity[mistral]'") from err
+        if name in self.VERSIONS:
+            maker, options = self.VERSIONS[name]
+            self.tokenizer = getattr(MistralTokenizer, maker)(**options)
+        elif Path(name).is_file():
+            if Path(name).suffix == ".model":
+                # mistral-common takes the version from the file name and reads a bare tokenizer.model as v1.
+                raise ValueError(f"mistral:{name}: the file name has no version, so it would be read as v1; "
+                                 f"give the version (mistral:v3) or a file named like tokenizer.model.v3")
+            try:
+                self.tokenizer = MistralTokenizer.from_file(name)
+            except Exception as err:  # the library raises its own types for a file it cannot read
+                raise ValueError(f"mistral:{name}: {type(err).__name__}: {err}") from err
+        else:
+            raise ValueError(f"mistral:{name} is neither a tokenizer file nor one of {', '.join(self.VERSIONS)}")
+
+    def ids(self, fx: Fixture) -> list[int]:
+        from mistral_common.protocol.instruct.request import ChatCompletionRequest
+        last = fx.messages[-1]
+        prefill = last.get("role") == "assistant" and not last.get("tool_calls")  # as Reference.prompt does
+        request = ChatCompletionRequest.from_openai(messages=copy.deepcopy(fx.messages), tools=copy.deepcopy(fx.tools) or None,
+                                                    continue_final_message=prefill)
+        return self.tokenizer.encode_chat_completion(request).tokens
+
+    def show(self, tokens: list[int]) -> str:
+        def piece(token: int) -> str:
+            try:
+                return repr(self.tokenizer.instruct_tokenizer.tokenizer.id_to_piece(token))
+            except Exception:  # a server id the reference vocabulary does not have (another model's tokenizer)
+                return f"<id {token}>"
+        return " ".join(piece(token) for token in tokens)
+

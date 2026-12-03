@@ -1,0 +1,6 @@
+id: mistral-prefill
+description: The conversation ends with the start of the assistant's answer, which the model must continue. Prompt parity only.
+messages:
+  - {role: user, content: "Name a colour."}
+  - {role: assistant, content: "The colour is"}
+modes: []

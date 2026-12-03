@@ -1,0 +1,57 @@
+{
+ "transformers_text": "<s>[INST] Name a colour.[/INST] The colour is",
+ "transformers_ids": [
+  1,
+  3,
+  7388,
+  1032,
+  12242,
+  29491,
+  4,
+  1183,
+  12242,
+  1117
+ ],
+ "mistral_common_ids": [
+  1,
+  3,
+  7388,
+  1032,
+  12242,
+  29491,
+  4,
+  1183,
+  12242,
+  1117
+ ],
+ "llamacpp_apply_template_text": "[INST] Name a colour.[/INST]The colour is",
+ "llamacpp_ids_prepend_scheme_first": [
+  1,
+  3,
+  7388,
+  1032,
+  12242,
+  29491,
+  4,
+  1782,
+  12242,
+  1117
+ ],
+ "chat_route_check": {
+  "how": "chat request with max_tokens 1, then /completion with an id list on the same slot with cache_prompt; prompt_n is the number of prompt tokens the server could not reuse (1 when the prompt is the same)",
+  "server_with_prepend_scheme_first": {
+   "prompt_n_with_apply_template_ids": 1,
+   "prompt_n_with_reference_ids": 3
+  },
+  "server_without_override": {
+   "prompt_n_with_apply_template_ids": 1,
+   "prompt_n_with_reference_ids": 8
+  }
+ },
+ "same_ids_as_v3_by_name": {
+  "v1": "0 of 12",
+  "v2": "10 of 12",
+  "v3-tekken": "0 of 12",
+  "v7": "9 of 12"
+ }
+}

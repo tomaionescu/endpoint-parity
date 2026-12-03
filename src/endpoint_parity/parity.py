@@ -93,6 +93,44 @@ async def server_prompt(client: httpx.AsyncClient, root: str, kind: str, model: 
     return prompt
 
 
+async def server_tokens_of(client: httpx.AsyncClient, root: str, text: str, add_special: bool) -> list[int]:
+    """llama.cpp's token ids for a prompt; special tokens written in the text count as special tokens."""
+    response = await client.post(root + "/tokenize", json={"content": text, "parse_special": True, "add_special": add_special})
+    response.raise_for_status()
+    tokens = response.json()["tokens"]
+    if not isinstance(tokens, list) or not all(type(t) is int for t in tokens):
+        raise TypeError("'tokens' is not a list of integers")
+    return tokens
+
+
+async def _by_ids(client: httpx.AsyncClient, root: str, kind: str, model: str, fx: Fixture, reference) -> Verdict:
+    """Parity for a reference that gives token ids (mistral-common): compare with the ids the server makes of its prompt."""
+    try:
+        want = reference.ids(fx)
+    except Exception as err:  # mistral-common validates the conversation; a refusal is the reference's answer
+        return Verdict(fx.id, "render", "parity.reference_error", "skipped",
+                       f"the reference tokenizer could not encode this fixture: {type(err).__name__}: {str(err)[:200]}")
+    if kind != "llamacpp":
+        return Verdict(fx.id, "render", "parity.no_token_route", "skipped",
+                       "this reference gives token ids, and only llama.cpp has a route that returns the server's ids")
+    try:
+        prompt = await server_prompt(client, root, kind, model, fx, {})
+    except (httpx.HTTPError, KeyError, TypeError, ValueError) as err:
+        said = f"HTTP {err.response.status_code}: {err.response.text[:200]}" if isinstance(err, httpx.HTTPStatusError) else f"{type(err).__name__}: {err}"
+        return Verdict(fx.id, "render", "parity.render_failed", "skipped", f"{kind} render route: {said}")
+    try:
+        # add_special: llama.cpp adds the BOS token itself when it generates, so the ids it would run include it.
+        got = await server_tokens_of(client, root, prompt, add_special=True)
+    except (httpx.HTTPError, KeyError, TypeError, ValueError) as err:
+        return Verdict(fx.id, "render", "parity.tokenize_failed", "skipped", f"{type(err).__name__}: {err}")
+    difference = first_difference(want, got, context=8, show=reference.show)
+    if difference is None:
+        return Verdict(fx.id, "render", "parity.tokens", "pass", "")
+    return Verdict(fx.id, "render", "parity.tokens", "fail",
+                   f"the reference has {len(want)} tokens, the server {len(got)}; first difference at token {difference.index}: "
+                   f"reference has {difference.expected}, server has {difference.actual}")
+
+
 async def check(client: httpx.AsyncClient, base_url: str, model: str, fixtures: list[Fixture],
                 reference: Reference) -> list[Verdict]:
     root = base_url.rstrip("/").removesuffix("/v1")
@@ -102,6 +140,9 @@ async def check(client: httpx.AsyncClient, base_url: str, model: str, fixtures: 
                         "the server has no known route that returns the prompt it builds")]
     verdicts = []
     for fx in fixtures:
+        if hasattr(reference, "ids"):
+            verdicts.append(await _by_ids(client, root, kind, model, fx, reference))
+            continue
         try:
             want = reference.prompt(fx)
         except Exception as err:  # a template can reject a conversation; that is the reference's answer
@@ -121,11 +162,7 @@ async def check(client: httpx.AsyncClient, base_url: str, model: str, fixtures: 
             continue
         # Same text; now check the server's tokenizer splits it like the reference tokenizer.
         try:
-            response = await client.post(root + "/tokenize", json={"content": got, "parse_special": True, "add_special": False})
-            response.raise_for_status()
-            server_tokens = response.json()["tokens"]
-            if not isinstance(server_tokens, list) or not all(type(t) is int for t in server_tokens):
-                raise TypeError("'tokens' is not a list of integers")
+            server_tokens = await server_tokens_of(client, root, got, add_special=False)
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as err:
             verdicts.append(Verdict(fx.id, "render", "parity.tokenize_failed", "skipped", f"{type(err).__name__}: {err}"))
             continue

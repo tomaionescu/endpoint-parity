@@ -1,0 +1,98 @@
+{
+ "tool_version": "0.0.1",
+ "base_url": "http://127.0.0.1:8085/v1",
+ "model": "m",
+ "verdicts": [
+  {
+   "fixture": "plain-chat",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "render",
+   "check": "parity.reference_error",
+   "outcome": "skipped",
+   "detail": "the reference tokenizer could not encode this fixture: InvalidFunctionCallException: Tool call id was call_forecast_1 but must be a-z, A-Z, 0-9, with a length of 9."
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "render",
+   "check": "parity.reference_error",
+   "outcome": "skipped",
+   "detail": "the reference tokenizer could not encode this fixture: InvalidAssistantMessageException: Unexpected content chunk types in assistant message: ['ThinkChunk']"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "render",
+   "check": "parity.reference_error",
+   "outcome": "skipped",
+   "detail": "the reference tokenizer could not encode this fixture: InvalidFunctionCallException: Tool call id was call_weather_1 but must be a-z, A-Z, 0-9, with a length of 9."
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "render",
+   "check": "parity.reference_error",
+   "outcome": "skipped",
+   "detail": "the reference tokenizer could not encode this fixture: InvalidFunctionCallException: Tool call id was call_weather_1 but must be a-z, A-Z, 0-9, with a length of 9."
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  }
+ ]
+}

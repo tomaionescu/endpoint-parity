@@ -1,0 +1,28 @@
+{
+ "tool_version": "0.0.1",
+ "base_url": "http://127.0.0.1:8082/v1",
+ "model": "m",
+ "verdicts": [
+  {
+   "fixture": "mistral-prefill",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "fail",
+   "detail": "the reference has 10 tokens, the server 12; first difference at token 2: reference has '<s>' '[INST]' '▁Name' '▁a' '▁colour' '.' '[/INST]' '▁The' '▁colour' '▁is', server has '<s>' '[INST]' '▁' '▁Name' '▁a' '▁colour' '.' '▁' '[/INST]' '▁The'"
+  },
+  {
+   "fixture": "mistral-tool-result-then-user",
+   "mode": "render",
+   "check": "parity.render_failed",
+   "outcome": "skipped",
+   "detail": "llamacpp render route: HTTP 400: {\"error\":{\"code\":400,\"message\":\"Unable to generate parser for this template. Automatic parser generation failed: \\n------------\\nWhile executing CallExpression at line 1, column 125 in source:\\n...op."
+  },
+  {
+   "fixture": "mistral-tool-result",
+   "mode": "render",
+   "check": "parity.render_failed",
+   "outcome": "skipped",
+   "detail": "llamacpp render route: HTTP 400: {\"error\":{\"code\":400,\"message\":\"Unable to generate parser for this template. Automatic parser generation failed: \\n------------\\nWhile executing CallExpression at line 1, column 125 in source:\\n...op."
+  }
+ ]
+}

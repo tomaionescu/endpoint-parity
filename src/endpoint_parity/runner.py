@@ -94,7 +94,7 @@ def _record(directory: Path, fx: Fixture, attempts: dict[str, Attempt]) -> None:
         return
     try:
         nonstream = json.loads(attempts["nonstream"].raw)
-    except (json.JSONDecodeError, RecursionError):
+    except (ValueError, RecursionError):  # ValueError: not JSON, or a number too long for Python to read
         return
     directory.mkdir(parents=True, exist_ok=True)
     transcript = {
@@ -103,4 +103,9 @@ def _record(directory: Path, fx: Fixture, attempts: dict[str, Attempt]) -> None:
         "nonstream": nonstream,
         "stream": attempts["stream"].raw if "stream" in attempts else None,
     }
-    (directory / f"{fx.id}.json").write_text(json.dumps(transcript, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    try:
+        text = json.dumps(transcript, indent=1, ensure_ascii=False)
+        text.encode("utf-8")
+    except UnicodeEncodeError:  # half a surrogate pair in the answer: legal JSON as an escape only
+        text = json.dumps(transcript, indent=1)
+    (directory / f"{fx.id}.json").write_text(text + "\n", encoding="utf-8")

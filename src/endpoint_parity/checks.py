@@ -86,7 +86,43 @@ def schema_errors(value, schema: dict, path: str = "arguments") -> list[str]:
     return errors
 
 
-def _message_checks(fx: Fixture, mode: str, message: dict, finish: str | None) -> list[Verdict]:
+def cut_off(text: str) -> bool:
+    """Whether broken JSON is the start of valid JSON, which is what an answer stopped by max_tokens looks like.
+
+    Two values in a row, or text that starts wrong, are not: more tokens would not have repaired them.
+    It is decided by finishing the text: close the open string and brackets, and try the few things that can be missing between.
+    """
+    closers, quote, at, fix = [], False, 0, ""
+    while at < len(text):
+        ch = text[at]
+        if quote and ch == "\\":
+            size = 6 if text[at + 1:at + 2] == "u" else 2  # the length of the whole escape
+            if at + size > len(text):  # the text stops inside it
+                fix = "n" if at + 1 == len(text) else "0" * (at + size - len(text))
+            at += size
+            continue
+        if quote:
+            quote = ch != '"'
+        elif ch == '"':
+            quote = True
+        elif ch in "{[":
+            closers.append("}" if ch == "{" else "]")
+        elif ch in "}]" and closers:
+            closers.pop()  # a wrong or extra closer makes every attempt below fail
+        at += 1
+    start, end = text + fix + ('"' if quote else ""), "".join(reversed(closers))
+    # nothing; a value or the rest of a number; a key's value; a member; the rest of true, false or null
+    for missing in ("", "0", ":0", '"k":0', "e", "ue", "rue", "se", "lse", "alse", "l", "ll", "ull"):
+        try:
+            sse.strict_json(start + missing + end)
+            return True
+        except (ValueError, RecursionError):  # also a number or a nesting too large for this parser: not called cut off
+            pass
+    return False
+
+
+def _message_checks(fx: Fixture, mode: str, message: dict, finish: str | None, last: int | None = None) -> list[Verdict]:
+    """`last`: the place of the call that was being written when the answer ended; the last one when not given."""
     out: list[Verdict] = []
 
     def add(check: str, outcome: str, detail: str = "") -> None:
@@ -130,10 +166,14 @@ def _message_checks(fx: Fixture, mode: str, message: dict, finish: str | None) -
                 f"call {i}: arguments must be a JSON-encoded string, got {type(args).__name__}")
             continue
         try:
-            parsed = json.loads(args)
+            parsed = sse.strict_json(args)
         except json.JSONDecodeError as err:
-            add("tool.arguments_invalid_json", "inconclusive" if truncated else "fail",
-                f"call {i}: {err.msg} at {err.pos}" + (" (output hit max_tokens)" if truncated else ""))
+            cut = truncated and i == (len(calls) - 1 if last is None else last) and cut_off(args)  # max_tokens stops one call only
+            add("tool.arguments_invalid_json", "inconclusive" if cut else "fail",
+                f"call {i}: {err.msg} at {err.pos}" + (" (output hit max_tokens)" if cut else ""))
+            continue
+        except (ValueError, RecursionError) as err:  # Python's limits (4300 digits, nesting), not a fault of the arguments
+            add("tool.arguments_invalid_json", "inconclusive", f"call {i}: this parser gave up: {type(err).__name__}: {str(err)[:120]}")
             continue
         if not isinstance(parsed, dict):
             add("tool.arguments_not_object", "fail" if forced else "inconclusive",
@@ -180,14 +220,17 @@ def _message_checks(fx: Fixture, mode: str, message: dict, finish: str | None) -
 
 def _parse_nonstream(fx: Fixture, attempt: Attempt) -> tuple[dict | None, str | None, list[Verdict]]:
     try:
-        body = json.loads(attempt.raw)
+        body = sse.strict_json(attempt.raw)
         choice = body["choices"][0]
         message = choice["message"]
         if not isinstance(message, dict):
             raise TypeError("message is not an object")
         return message, choice.get("finish_reason"), []
-    except (json.JSONDecodeError, RecursionError, KeyError, IndexError, TypeError) as err:
-        detail = f"no choices[0].message in the body ({type(err).__name__}): {attempt.raw[:120]!r}"
+    except (ValueError, RecursionError, KeyError, IndexError, TypeError) as err:
+        # a body this parser cannot read (not JSON, NaN, a number of more than 4300 digits, nesting too deep) cannot be checked at all
+        what = f"the body cannot be read as JSON ({type(err).__name__}: {str(err)[:80]})" if isinstance(err, (ValueError, RecursionError)) \
+            else f"no choices[0].message in the body ({type(err).__name__})"
+        detail = f"{what}: {attempt.raw[:120]!r}"
         return None, None, [Verdict(fx.id, "nonstream", "response.shape", "fail", detail)]
 
 
@@ -212,12 +255,12 @@ def evaluate(fx: Fixture, attempts: dict[str, Attempt]) -> list[Verdict]:
                 severity = sse.RULES[v.rule][0]
                 verdicts.append(Verdict(fx.id, mode, f"stream.{v.rule}", "fail" if severity == "spec" else "warn",
                                         f"{sse.describe(v.rule)} (event {v.event}{': ' + v.detail if v.detail else ''})"))
-            message, finish = result.message, result.finish_reason
+            message, finish, last = result.message, result.finish_reason, result.last_call
         else:
-            message, finish, shape = _parse_nonstream(fx, attempt)
+            (message, finish, shape), last = _parse_nonstream(fx, attempt), None
             verdicts += shape
         if message is not None:
-            verdicts += _message_checks(fx, mode, message, finish)
+            verdicts += _message_checks(fx, mode, message, finish, last)
             if not any(v.check == "response.shape" for v in verdicts[before:]):
                 messages[mode] = message
         if len(verdicts) == before:

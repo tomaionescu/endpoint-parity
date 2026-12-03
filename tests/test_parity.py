@@ -347,6 +347,8 @@ def chat_ok(request):
 
 
 def test_parity_against_a_llamacpp_style_server(monkeypatch):
+    asked = []
+
     def handler(request, prompt="PROMPT plain-chat", tokens=(6, 10)):
         path = request.url.path
         if path == "/props":
@@ -354,10 +356,13 @@ def test_parity_against_a_llamacpp_style_server(monkeypatch):
         if path == "/apply-template":
             return httpx.Response(200, json={"prompt": prompt})
         if path == "/tokenize":
+            asked.append(json.loads(request.content))
             return httpx.Response(200, json={"tokens": list(tokens)})
         return chat_ok(request)
 
     assert parity_run(handler, monkeypatch) == {("parity.prompt", "pass"), ("parity.tokens", "pass")}
+    # A template writes the start token itself, so the server must not add a second one.
+    assert asked == [{"content": "PROMPT plain-chat", "parse_special": True, "add_special": False}]
     assert parity_run(lambda r: handler(r, tokens=(6, 9, 1)), monkeypatch) == {("parity.prompt", "pass"), ("parity.tokens", "fail")}
     assert parity_run(lambda r: handler(r, prompt="<s>PROMPT plain-chat"), monkeypatch) == {("parity.prompt", "fail")}
 
@@ -1445,3 +1450,115 @@ def test_compat_faults_stay_legal_when_a_call_starts_in_the_finish_chunk():
         got = sse.reassemble(apply({"stream": raw})["stream"])
         assert [v.rule for v in got.violations] == [rule], fault
         assert got.finish_reason == "tool_calls" and got.message["tool_calls"][0]["function"] == whole["function"], fault
+
+
+# --- a reference that gives token ids (mistral-common) ---
+
+MISTRAL = Path(__file__).parent.parent / "src" / "endpoint_parity" / "fixtures" / "mistral"
+
+
+class IdsReference:
+    template_options = {}
+    call_layout = None
+
+    def ids(self, fx):
+        if fx.id == "system-prompt":
+            raise ValueError("no")
+        return [1, 3, 7, 4]
+
+    def show(self, tokens):
+        return " ".join(f"<{t}>" for t in tokens)
+
+
+def ids_run(handler, fixture="plain-chat"):
+    from endpoint_parity import parity
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await parity.check(client, "http://x/v1", "m", [BY_ID[fixture]], IdsReference())
+    return [(v.check, v.outcome, v.detail) for v in asyncio.run(go())]
+
+
+def test_token_id_parity_against_a_llamacpp_style_server():
+    asked = []
+
+    def handler(request, tokens=(1, 3, 7, 4), status=200):
+        path = request.url.path
+        if path == "/props":
+            return httpx.Response(200, json={"chat_template": "x"})
+        if path == "/apply-template":
+            return httpx.Response(status, json={"prompt": "[INST] hi[/INST]"}) if status == 200 else httpx.Response(status, text="no such role")
+        asked.append(json.loads(request.content))
+        return httpx.Response(200, json={"tokens": list(tokens)})
+
+    assert ids_run(handler) == [("parity.tokens", "pass", "")]
+    # The server's ids must be the ones it would run: with the BOS it adds itself, and control tokens read as such.
+    assert asked == [{"content": "[INST] hi[/INST]", "parse_special": True, "add_special": True}]
+    (check, outcome, detail), = ids_run(lambda r: handler(r, tokens=(1, 3, 9, 7, 4)))
+    assert (check, outcome) == ("parity.tokens", "fail")
+    assert detail == ("the reference has 4 tokens, the server 5; first difference at token 2: "
+                      "reference has <1> <3> <7> <4>, server has <1> <3> <9> <7> <4>")
+    (check, outcome, detail), = ids_run(lambda r: handler(r, tokens=(1, 3, 7)))  # the server's list is the shorter one
+    assert (check, outcome) == ("parity.tokens", "fail") and "first difference at token 3" in detail
+    (check, outcome, detail), = ids_run(lambda r: handler(r, status=400))
+    assert (check, outcome) == ("parity.render_failed", "skipped") and "HTTP 400: no such role" in detail
+    (check, outcome, detail), = ids_run(lambda r: handler(r, tokens=("x",)))  # the render route answered; this one did not
+    assert (check, outcome) == ("parity.tokenize_failed", "skipped") and "not a list of integers" in detail
+    (check, outcome, detail), = ids_run(handler, "system-prompt")  # the reference refuses the conversation
+    assert (check, outcome) == ("parity.reference_error", "skipped") and "ValueError: no" in detail
+
+
+def test_token_id_parity_needs_a_server_that_returns_ids():
+    def ollama(request):
+        return httpx.Response(200, json={"version": "1"}) if request.url.path == "/api/version" else httpx.Response(404)
+    (check, outcome, detail), = ids_run(ollama)
+    assert (check, outcome) == ("parity.no_token_route", "skipped") and "only llama.cpp" in detail
+
+
+def test_mistral_reference_gives_the_ids_of_mistral_common():
+    pytest.importorskip("mistral_common")
+    from endpoint_parity.reference import MistralReference
+    reference = MistralReference("v3")
+    ids = reference.ids(BY_ID["plain-chat"])
+    assert ids[:2] == [1, 3] and ids[-1] == 4 and 29473 not in ids  # <s> [INST] ... [/INST], and no lone space token
+    assert reference.show(ids[:2]) == "'<s>' '[INST]'"
+    with_tools = reference.show(reference.ids(BY_ID["tool-auto"]))
+    assert "'[AVAILABLE_TOOLS]'" in with_tools and "'[/AVAILABLE_TOOLS]'" in with_tools
+    assert reference.show([1, 10**6]) == "'<s>' <id 1000000>"  # an id of another vocabulary is shown, not a crash
+    for fx in load_dir(MISTRAL):  # these exist because the core tool histories use ids Mistral refuses
+        shown = reference.show(reference.ids(fx))
+        assert not fx.modes
+        if fx.id == "mistral-prefill":  # the answer's start is the end of the prompt: nothing closes it
+            assert shown.endswith("'[/INST]' '▁The' '▁colour' '▁is'")
+        else:
+            assert "'[TOOL_CALLS]'" in shown and "'[TOOL_RESULTS]'" in shown
+    with pytest.raises(Exception, match="length of 9"):
+        reference.ids(BY_ID["tool-result-string"])
+    with pytest.raises(ValueError, match="neither a tokenizer file nor one of v1, v2, v3, v3-tekken, v7"):
+        MistralReference("v99")
+    assert MistralReference("v3-tekken").ids(BY_ID["plain-chat"]) != ids  # another vocabulary
+
+
+def test_mistral_reference_refuses_a_file_it_would_misread(tmp_path):
+    pytest.importorskip("mistral_common")
+    from endpoint_parity.reference import MistralReference
+    bare = tmp_path / "tokenizer.model"
+    bare.write_bytes(b"x")
+    with pytest.raises(ValueError, match="has no version, so it would be read as v1"):
+        MistralReference(str(bare))
+    for name in ("tokenizer.model.v3", "tekken.json", "notes.txt"):  # not a tokenizer inside: a clear error, exit code 2
+        path = tmp_path / name
+        path.write_text("{}")
+        with pytest.raises(ValueError, match="mistral:.*" + name):
+            MistralReference(str(path))
+    assert main(["check", "--base-url", "http://127.0.0.1:1/v1", "--model", "m", "--reference", f"mistral:{bare}"]) == 2
+
+
+def test_cli_takes_a_mistral_reference(capsys):
+    pytest.importorskip("mistral_common")
+    assert main(["check", "--base-url", "http://127.0.0.1:1/v1", "--model", "m", "--reference", "mistral:v99"]) == 2
+    assert "error: --reference: mistral:v99 is neither" in capsys.readouterr().err
+    assert main(["check", "--base-url", "http://127.0.0.1:1/v1", "--model", "m", "--reference", "mistral:v3",
+                 "--reference-options", '{"a": 1}']) == 2
+    assert "takes no --reference-options" in capsys.readouterr().err
+

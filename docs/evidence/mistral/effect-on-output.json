@@ -1,0 +1,54 @@
+{
+ "settings": {
+  "temperature": 0,
+  "seed": 0,
+  "n_predict": 64,
+  "cache_prompt": false,
+  "runs": 3,
+  "route": "/completion with a list of token ids",
+  "server": "chat template only, no override"
+ },
+ "plain-chat": {
+  "mistral_common_ids": {
+   "runs_agree": true,
+   "prompt_tokens": 19,
+   "sent": 19,
+   "text": " The color of a clear daytime sky is blue."
+  },
+  "llamacpp_official_template_ids": {
+   "runs_agree": true,
+   "prompt_tokens": 20,
+   "sent": 20,
+   "text": " The clear daytime sky is typically blue."
+  }
+ },
+ "tool-auto": {
+  "mistral_common_ids": {
+   "runs_agree": true,
+   "prompt_tokens": 108,
+   "sent": 108,
+   "text": " [{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}]"
+  },
+  "llamacpp_official_template_ids": {
+   "runs_agree": true,
+   "prompt_tokens": 110,
+   "sent": 110,
+   "text": " [{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\", \"unit\": \"celsius\"}}]\n\nThe current weather in Paris is not available. Please check the internet or a reliable weather source for the latest information."
+  }
+ },
+ "mistral-tool-result": {
+  "mistral_common_ids": {
+   "runs_agree": true,
+   "prompt_tokens": 176,
+   "sent": 176,
+   "text": " The weather in Paris is clear with a temperature of 22 degrees Celsius."
+  },
+  "llamacpp_official_template_ids": {
+   "runs_agree": true,
+   "prompt_tokens": 180,
+   "sent": 180,
+   "text": " The weather in Paris is clear with a temperature of 22 degrees Celsius."
+  }
+ },
+ "chat_prompt_tokens_plain_chat": 20
+}

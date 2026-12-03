@@ -7,6 +7,7 @@ tool looks for live in single chunks.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 
 # Rules about the structure of the stream. "spec" fails a run, "compat" warns.
@@ -139,21 +140,30 @@ class Reassembled:
     finish_reason: str | None
     violations: list[Violation] = field(default_factory=list)
     error: dict | None = None  # an {"error": ...} object the server sent mid-stream
+    last_call: int | None = None  # place in tool_calls of the call whose delta arrived last
+
+
+def strict_json(text: str):
+    """json.loads without the NaN and Infinity that Python accepts and JSON does not have."""
+    def constant(name: str):
+        outside = [m.start(1) for m in re.finditer(r'"(?:\\.|[^"\\])*"|(-?Infinity|NaN)', text) if m.group(1)]  # not one inside a string
+        raise json.JSONDecodeError(f"{name} is not JSON", text, outside[0] if outside else 0)
+    return json.loads(text, parse_constant=constant)
 
 
 def data_events(raw: str) -> list[str]:
     """Split a text/event-stream body into the payloads of its data events."""
     events, lines = [], []
-    for line in raw.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+    # One byte order mark at the very start is not part of the stream (the event-stream format says so).
+    for line in raw.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n").split("\n")[:-1]:  # what follows the last line end is an unfinished line
         if line == "":
             if lines:
                 events.append("\n".join(lines))
                 lines = []
-        elif line.startswith("data:"):
+        elif line == "data" or line.startswith("data:"):  # a bare "data" is a data line with an empty value
             lines.append(line[5:].removeprefix(" "))
         # comment lines (": ping") and other fields carry no chunk
-    if lines:
-        events.append("\n".join(lines))
+    # An event with no blank line after it is never dispatched: the format says so and clients drop it.
     return events
 
 
@@ -184,8 +194,8 @@ def reassemble(raw: str) -> Reassembled:
             done = True
             continue
         try:
-            chunk = json.loads(payload)
-        except (ValueError, RecursionError):  # ValueError: not JSON, or a number too long for Python to read
+            chunk = strict_json(payload)
+        except (ValueError, RecursionError):  # ValueError: not JSON (NaN included), or a number too long for Python to read
             bad("S001", n, payload[:80])
             continue
         if not isinstance(chunk, dict):
@@ -295,6 +305,7 @@ def reassemble(raw: str) -> Reassembled:
     if deltas_seen and not role:
         bad("C010", total)
     out.message["content"] = "".join(content) or None
+    out.last_call = sorted(calls).index(previous) if previous in calls else None
     if calls:
         out.message["tool_calls"] = [
             {

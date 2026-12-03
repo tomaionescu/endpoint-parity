@@ -1,0 +1,28 @@
+{
+ "tool_version": "0.0.1",
+ "base_url": "http://127.0.0.1:8084/v1",
+ "model": "m",
+ "verdicts": [
+  {
+   "fixture": "mistral-prefill",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "fail",
+   "detail": "the reference has 10 tokens, the server 10; first difference at token 7: reference has '.' '[/INST]' '▁The' '▁colour' '▁is', server has '.' '[/INST]' 'The' '▁colour' '▁is'"
+  },
+  {
+   "fixture": "mistral-tool-result-then-user",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "mistral-tool-result",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  }
+ ]
+}

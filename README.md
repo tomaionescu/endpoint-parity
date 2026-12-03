@@ -8,7 +8,7 @@ model. They build the prompt and parse the model's output back into structured
 `tool_calls`. When that goes wrong the request still returns HTTP 200. The only
 symptom is an agent that loops, or a tool call printed as text.
 
-**Status: week 6 of 12. Early and incomplete.** See [What works today](#what-works-today).
+**Status: week 7 of 12. Early and incomplete.** See [What works today](#what-works-today).
 
 ## Try it in one minute, without a model
 
@@ -57,6 +57,7 @@ builds. No text is generated, so the model cannot be the cause of a difference.
 - llama.cpp: uses `/apply-template` and `/tokenize`; text and token ids are compared.
 - Ollama: uses an undocumented debug field, `_debug_render_only`; text only. It can disappear in any release.
 - Other servers: reported as `skipped`.
+- `--reference mistral:v3` (after `uv sync --extra mistral`) compares token ids with Mistral's own tokenizer library, mistral-common, in place of a chat template. llama.cpp only. See [week 7](docs/week7-findings.md).
 - `--reference-options '{"enable_thinking": false}'` passes template options to the reference and to the server's render route. The chat requests are not changed.
 
 A prompt that differs only in the order of JSON keys is a `warn`. Any other difference is a `fail`.
@@ -110,8 +111,9 @@ adds who caused a missing tool call, when that can be shown: it starts with
 - 13 fixtures: plain chat, a system prompt, tool calls (auto, required, named, nested arguments, non-ASCII arguments, parallel), tool results sent back as a string and as content parts, a tool description with `<`, `>` and `&`, a past tool call with nested arguments, and a past tool call with reasoning before it.
 - Each fixture runs non-streamed and streamed. The raw stream is read chunk by chunk, not through an SDK.
 - 9 stream rules that fail a run (`S001` to `S011`) and 10 client-compat warnings (`C001` to `C010`), each with its source: [docs/stream-rules.md](docs/stream-rules.md).
-- The bug zoo with 16 injectable faults, used as the test suite.
-- Prompt parity against the reference template, for llama.cpp and Ollama.
+- The bug zoo with 31 injectable changes: 9 that break a stream rule, 10 that trigger a client warning, 6 that are legal and must change nothing, 6 others. Each is applied to every saved answer as a test ([table](docs/week7-findings.md#3-zoo-faults)).
+- Property tests for the stream checker: a message must come out the same however the stream is cut ([week 7](docs/week7-findings.md#2-property-tests)).
+- Prompt parity against the reference template, for llama.cpp and Ollama, and against mistral-common for llama.cpp.
 - Triage of a missing tool call into serving fault or model fault.
 - A prompt difference explained in words.
 - A per-release log of prompt parity for Ollama ([WATCH.md](WATCH.md)).
@@ -205,9 +207,16 @@ tool calls, and attribution of a failure to the server or the model.
 ## Development
 
 ```bash
-uv run pytest
+uv run --extra reference --extra mistral pytest
+HYPOTHESIS_PROFILE=explore uv run --extra reference --extra mistral pytest tests/test_properties.py   # 3,000 random examples per property, 60 per saved stream or fault
+uv run python tools/zoo_matrix.py   # every zoo fault on every saved answer
+uv run --extra mistral python tools/mistral_effect.py URL URL_WITH_OVERRIDE docs/evidence/mistral   # the Mistral output and prefill measurements; needs two running llama.cpp servers
 python tools/synth_transcripts.py   # regenerate the hand-made transcripts
 ```
+
+The tests that compare with a real tokenizer run only when `PARITY_REFERENCE_DIR` names a directory with a model's
+tokenizer files (they were written for Qwen 3.5); without it they are skipped. The Mistral tests are skipped without
+the `mistral` extra.
 
 To save real answers as zoo transcripts: `parity check ... --record some/dir`.
 

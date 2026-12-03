@@ -1,0 +1,27 @@
+id: mistral-tool-result-then-user
+description: A tool call, its result, the assistant's answer and a new question, with a tool-call id in the form Mistral's tokenizer accepts (9 letters or digits). Prompt parity only.
+messages:
+  - {role: user, content: "What is the weather in Paris?"}
+  - role: assistant
+    content: null
+    tool_calls:
+      - id: a1b2c3d4e
+        type: function
+        function: {name: get_weather, arguments: "{\"city\": \"Paris\"}"}
+  - {role: tool, tool_call_id: a1b2c3d4e, content: '{"temperature_c": 22, "sky": "clear"}'}
+  - {role: assistant, content: "It is 22 degrees and clear in Paris."}
+  - {role: user, content: "And in Rome?"}
+tools:
+  - type: function
+    function:
+      name: get_weather
+      description: Get the current weather for a city.
+      parameters:
+        type: object
+        properties:
+          city: {type: string, description: City name}
+          unit: {type: string, enum: [celsius, fahrenheit]}
+        required: [city]
+modes: []
+expect:
+  tool_call: likely
