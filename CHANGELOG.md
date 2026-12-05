@@ -10,7 +10,7 @@ New:
 - A zoo fault `harmony-in-content` that writes each call into `content` the way gpt-oss writes it. 32 faults now.
 - Recorded answers of gpt-oss-20b on llama.cpp build b12774, in `zoo/transcripts/llamacpp-b12774-gpt-oss-20b-mxfp4`.
 - A GitHub Action (`action.yml` at the repository root): runs `parity check` against an endpoint started in the job, writes the report to the job summary, and posts or updates one comment on the pull request; only a comment by the bot named in `comment-author` is updated. See [README.md, Run it in CI](README.md#run-it-in-ci).
-  Not yet run on GitHub; tested against mock servers. The tag `v0.3.0` does not exist until the self-test's first green run on GitHub; until then, use the commit SHA.
+  Run on GitHub only in this repository's self-test, against the bug zoo.
 - `tools/harmony_vs_template.py`: compares the harmony library with the gpt-oss chat template, no server.
 - Measured on llama.cpp with gpt-oss-20b: 7 of 13 prompts equal with `--reference harmony`, 12 of 13 with the chat template, and a named `tool_choice` not applied. See [docs/week10-findings.md](docs/week10-findings.md).
 

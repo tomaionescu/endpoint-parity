@@ -222,7 +222,7 @@ adds who caused a missing tool call, when that can be shown: its text starts wit
 - Property tests for the stream checker: a message must come out the same however the stream is cut ([week 7](docs/week7-findings.md#2-property-tests)).
 - Prompt parity against the reference template, for llama.cpp and Ollama, against mistral-common for llama.cpp, and against OpenAI's harmony library for gpt-oss ([gpt-oss](#gpt-oss)).
 - Tool-call markup in `content` is also found in the gpt-oss form (`<|channel|>`, `<|message|>`, `<|call|>`, `<|constrain|>`, `to=functions.`).
-- A GitHub Action that runs the check and posts the report on the pull request; not yet run on GitHub ([Run it in CI](#run-it-in-ci)).
+- A GitHub Action that runs the check and posts the report on the pull request; run on GitHub against the bug zoo only ([Run it in CI](#run-it-in-ci)).
 - Triage of a missing tool call into serving fault or model fault.
 - A prompt difference explained in words.
 - A per-release log of prompt parity for Ollama ([WATCH.md](WATCH.md)).
@@ -341,7 +341,7 @@ jobs:
           path: parity-out
 ```
 
-The `v0.3.0` tag is created after the self-test's first green run on GitHub. Until it exists, use the commit SHA in its place.
+The `v0.3.0` tag marks the commit whose self-test ran green on GitHub.
 
 Replace the two `your-...` placeholders with your server command and model name.
 
@@ -368,7 +368,7 @@ Outputs: `exit-code` (0, 1 or 2, as for `parity check`) and `report` (the path o
 - Pin a commit SHA instead of the tag if you want this repository's code not to move. Its dependencies still move: they are resolved when the job runs, in a step that holds your API key.
 - For prompt parity, add `reference: path/to/tokenizer-files` and `extras: reference`; the tokenizer files must then be in the job. For gpt-oss, `reference: harmony` and `extras: harmony`.
 
-What was run: nothing on GitHub yet. The self-test in `.github/workflows/action-selftest.yml` starts the bug zoo and runs the Action from this repository (`uses: ./`), once clean and once with a fault; its first run will be on the push of this version. The comment path is tested here against mock servers only (`tests/test_action.py`, `tests/test_comment.py`). The Action has not been run against a real model server.
+What was run: the self-test in `.github/workflows/action-selftest.yml` starts the bug zoo and runs the Action from this repository (`uses: ./`), once clean and once with a fault. It ran green on GitHub on [pull request 1](https://github.com/tomaionescu/endpoint-parity/pull/1), where the Action posted its comment; a step of the self-test fails if the pull request ever holds more than one such comment. Everything else about the comment path is tested against mock servers (`tests/test_action.py`, `tests/test_comment.py`). The Action has not been run against a real model server, on a pull request from a fork, or from another repository.
 
 ## How this differs from Model Serving Minefield
 

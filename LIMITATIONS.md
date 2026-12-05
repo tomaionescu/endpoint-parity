@@ -65,11 +65,11 @@ Most lines name the file where the behaviour is, or the findings document where 
 
 ## The GitHub Action
 
-- The comment path has run only against mock servers (`tests/test_action.py`, `tests/test_comment.py`). It runs for real only when the self-test runs on a pull request from a branch of this repository.
+- The comment path has run on GitHub on one pull request of this repository ([pull request 1](https://github.com/tomaionescu/endpoint-parity/pull/1)), against the bug zoo. A pull request from a fork, another repository using the Action, and a token other than the default one have run only against mock servers (`tests/test_action.py`, `tests/test_comment.py`).
 - On a pull request from a fork, and from Dependabot, the token is read-only: the report goes to the job summary only, with a warning.
 - The repository's code is pinned by a SHA, but its dependencies still resolve when the job runs, in a step that holds the API key. Two runs can get different library versions.
 - The self-test checks the job summary by reading runner internals (`$RUNNER_TEMP/_runner_file_commands`), which GitHub does not document and can change.
-- The self-test (`uses: ./`) has not run on GitHub yet.
+- The self-test (`uses: ./`) has run on Linux runners only.
 - Never run on Windows runners, and never run against a real model server.
 - One comment per pull request. Several jobs or matrix legs that use the Action on one pull request overwrite each other's comment.
 - Only a comment by the bot named in `comment-author` is updated. With a personal access token the author is not a bot, so each run posts a new comment.
@@ -132,9 +132,8 @@ Most lines name the file where the behaviour is, or the findings document where 
 ## Platforms and release
 
 - Every measurement, and every run against a real server, was on one Mac with Apple Silicon. On Linux only the test suite has run, in CI.
-- `.github/workflows/ci.yml` (Linux and macOS, Python 3.10 and 3.14) runs the test suite without a model's tokenizer files, so the tests that need them are skipped there. Locally without them, 18 of 949 are skipped. CI ran version 0.2.0 green on its four jobs, each with 794 passed and 18 skipped. Version 0.3.0 has not run in CI. On Python 3.10.4, 4 more tests are skipped: they need the limit on the length of a number that Python added in 3.10.7. Without that limit a number of any length is read, and nothing crashes.
+- `.github/workflows/ci.yml` (Linux and macOS, Python 3.10 and 3.14) runs the test suite without a model's tokenizer files, so the tests that need them are skipped there. Locally without them, 18 of 949 are skipped. CI ran version 0.2.0 green on its four jobs, each with 794 passed and 18 skipped. CI ran version 0.3.0 green on its four jobs on [pull request 1](https://github.com/tomaionescu/endpoint-parity/pull/1), each with 931 passed and 18 skipped. On Python 3.10.4, 4 more tests are skipped: they need the limit on the length of a number that Python added in 3.10.7. Without that limit a number of any length is read, and nothing crashes.
 - Version 0.3.0 is not a PyPI package. Install it from a clone, or use it as a GitHub Action.
-- The tag `v0.3.0` does not exist until the self-test's first green run on GitHub. Until then, use the commit SHA.
 
 ## Terms of service
 

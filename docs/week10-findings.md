@@ -486,4 +486,4 @@ starts "the reference ends with the generation prompt '<|start|>assistant', the 
   its source was read.
 - `tool_choice` in the `allowed_tools` form, and `parallel_tool_calls: false`.
 - A network that drops packets without an answer, for the vocabulary download.
-- The Action on GitHub. Its comment path has run only against mock servers.
+- The Action on a pull request from a fork, from another repository, or against a real model server. On GitHub it has run only in this repository's self-test, against the bug zoo.
