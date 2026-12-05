@@ -1,0 +1,72 @@
+name: action self-test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Start the bug zoo
+        run: |
+          uv run parity zoo --transcripts zoo/transcripts/clean &
+          for i in $(seq 60); do curl -sf http://127.0.0.1:8089/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:8089/health
+      - uses: ./
+        id: parity
+        with:
+          base-url: http://127.0.0.1:8089/v1
+          model: zoo
+          comment: "false"
+      - name: The action passed and wrote the report
+        env:
+          CODE: ${{ steps.parity.outputs.exit-code }}
+          REPORT: ${{ steps.parity.outputs.report }}
+        run: |
+          test "$CODE" = 0
+          test "$REPORT" = parity-out/report.md
+          grep -q "13 pass" "$REPORT"
+
+  fault:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Start the bug zoo with a fault
+        run: |
+          uv run parity zoo --transcripts zoo/transcripts/clean --fault merged-calls &
+          for i in $(seq 60); do curl -sf http://127.0.0.1:8089/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:8089/health
+      - uses: ./
+        id: parity
+        continue-on-error: true
+        with:
+          base-url: http://127.0.0.1:8089/v1
+          model: zoo
+      - name: The action failed on exit code 1, after the report step
+        env:
+          OUTCOME: ${{ steps.parity.outcome }}
+          CODE: ${{ steps.parity.outputs.exit-code }}
+        run: |
+          test "$OUTCOME" = failure
+          test "$CODE" = 1
+          grep -q stream.S009 parity-out/report.md
+          # Reads runner internals: the runner keeps each step's summary file in this directory until the job ends.
+          grep -l -F -e '<!-- endpoint-parity -->' "$RUNNER_TEMP"/_runner_file_commands/step_summary_* | xargs grep -l -F stream.S009
+      - name: Exactly one comment on the pull request
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --paginate --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- endpoint-parity -->"))) | .id' | wc -l)
+          test "$n" -eq 1

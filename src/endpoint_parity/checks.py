@@ -23,6 +23,8 @@ OUTCOMES = ("fail", "warn", "inconclusive", "skipped", "pass")
 # did not turn the model's call into structured `tool_calls`.
 _MARKUP = re.compile(
     r"</?tool_call>|</?tool_calls>|<\|tool_call|<｜tool▁call|\[TOOL_CALLS\]|<function=|<\|python_tag\|>"
+    # Harmony (gpt-oss): its markers, and the header a server leaves when it strips them.
+    r"|<\|channel\|>|<\|message\|>|<\|call\|>|<\|constrain\|>|(?:^|\s)to=functions\."
 )
 
 

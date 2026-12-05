@@ -1,6 +1,6 @@
 # Week 2 findings: prompt parity
 
-Measured on 2026-12-02 on a MacBook Pro (Apple M5 Pro, 48 GB).
+Measured on 2026-12-02 on one Mac with Apple Silicon.
 
 - Model: Qwen 3.5 4B.
 - Reference: tokenizer files and `chat_template.jinja` from `Qwen/Qwen3.5-4B` on Hugging Face, rendered with transformers 5.25.0 `apply_chat_template`.

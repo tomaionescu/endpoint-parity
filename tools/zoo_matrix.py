@@ -15,7 +15,8 @@ from endpoint_parity.fixture import load_dir
 
 TRANSCRIPTS = Path(__file__).resolve().parent.parent / "zoo" / "transcripts"
 # The verdict the checker must add for the faults that are not stream rules.
-OTHER = {"markup-in-content": ("tool.markup_in_content", "fail"), "args-truncated": ("tool.arguments_invalid_json", "fail"),
+OTHER = {"markup-in-content": ("tool.markup_in_content", "fail"), "harmony-in-content": ("tool.markup_in_content", "fail"),
+         "args-truncated": ("tool.arguments_invalid_json", "fail"),
          "args-as-object": ("tool.arguments_not_string", "fail"), "calls-glued": ("tool.arguments_invalid_json", "fail"),
          "tail-leaked": ("tool.arguments_invalid_json", "fail"),
          "wrong-finish-reason": ("finish_reason.mismatch", "warn")}

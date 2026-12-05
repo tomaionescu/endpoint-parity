@@ -1,6 +1,6 @@
 # Week 6 findings: stream rules with two severities
 
-Measured on 2026-12-03 on a MacBook Pro (Apple M5 Pro, 48 GB).
+Measured on 2026-12-03 on one Mac with Apple Silicon.
 
 ## 1. Result
 

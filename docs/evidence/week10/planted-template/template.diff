@@ -1,0 +1,10 @@
+--- props.jinja
++++ planted.jinja
+@@ -327,5 +327,5 @@
+ 
+ {#- Generation prompt #}
+ {%- if add_generation_prompt -%}
+-<|start|>assistant
++<|start|>assistant{{ "\n" }}
+ {%- endif -%}
+\ No newline at end of file

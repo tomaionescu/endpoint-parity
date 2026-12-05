@@ -1,6 +1,6 @@
 # Week 4 findings: Ollama issue 14493, and the diff explainer
 
-Measured on 2026-12-02 and 2026-12-03 on a MacBook Pro (Apple M5 Pro, 48 GB).
+Measured on 2026-12-02 and 2026-12-03 on one Mac with Apple Silicon.
 
 The issue: https://github.com/ollama/ollama/issues/14493 ("Qwen 3.5 27B: Tool
 calling completely non-functional and repetition penalties silently ignored",

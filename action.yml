@@ -1,0 +1,82 @@
+name: Endpoint Parity
+description: Check an OpenAI-compatible endpoint you started in this job, and report on the pull request
+inputs:
+  base-url:
+    description: The endpoint, for example http://127.0.0.1:8080/v1
+    required: true
+  model:
+    description: The model name the endpoint expects
+    required: true
+  api-key:
+    description: API key, if the endpoint needs one
+    default: ""
+  reference:
+    description: Passed as --reference (tokenizer directory, mistral:VERSION or harmony); turns on prompt parity
+    default: ""
+  reference-options:
+    description: Passed as --reference-options (a JSON object)
+    default: ""
+  extras:
+    description: Space-separated optional dependencies to install, from reference, mistral and harmony
+    default: ""
+  out:
+    description: Report directory, relative to the workspace
+    default: parity-out
+  comment:
+    description: '"true" to post or update the pull-request comment'
+    default: "true"
+  github-token:
+    description: Used only for the comment
+    default: ${{ github.token }}
+  comment-author:
+    description: Login of the bot that posts the comment with github-token; only its own comment is updated
+    default: github-actions[bot]
+outputs:
+  exit-code:
+    description: The exit code of parity check (0 no failure, 1 at least one failure, 2 setup problem or no answer)
+    value: ${{ steps.check.outputs.exit-code }}
+  report:
+    description: Path of report.md
+    value: ${{ steps.check.outputs.report }}
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+    - id: check
+      shell: bash
+      env:
+        BASE_URL: ${{ inputs.base-url }}
+        MODEL: ${{ inputs.model }}
+        OUT: ${{ inputs.out }}
+        REFERENCE: ${{ inputs.reference }}
+        REFERENCE_OPTIONS: ${{ inputs.reference-options }}
+        EXTRAS: ${{ inputs.extras }}
+        PARITY_API_KEY: ${{ inputs.api-key }}
+      # Always exits 0, so that the report step runs; the last step fails the job.
+      run: |
+        args=(check --base-url "$BASE_URL" --model "$MODEL" --out "$OUT")
+        [ -n "$REFERENCE" ] && args+=(--reference "$REFERENCE")
+        [ -n "$REFERENCE_OPTIONS" ] && args+=(--reference-options "$REFERENCE_OPTIONS")
+        read -ra names <<< "$EXTRAS"  # split on spaces only: no file-name patterns
+        extras=()
+        for e in "${names[@]}"; do extras+=(--extra "$e"); done
+        code=0
+        uv run --project "$GITHUB_ACTION_PATH" --no-dev "${extras[@]}" parity "${args[@]}" || code=$?
+        echo "report=$OUT/report.md" >> "$GITHUB_OUTPUT"
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"  # last: a line break in --out cannot overwrite it
+    - shell: bash
+      env:
+        REPORT: ${{ steps.check.outputs.report }}
+        EXIT_CODE: ${{ steps.check.outputs.exit-code }}
+        COMMENT: ${{ inputs.comment }}
+        COMMENT_AUTHOR: ${{ inputs.comment-author }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      # A failure here must not decide the job: the last step does, with the check's exit code.
+      run: >-
+        uv run --project "$GITHUB_ACTION_PATH" --no-dev python -m endpoint_parity.comment
+        || echo "::warning::endpoint-parity: the report step failed, so there is no job summary or comment.
+        The job result is still the check's exit code."
+    - shell: bash
+      env:
+        CODE: ${{ steps.check.outputs.exit-code }}
+      run: exit "$CODE"

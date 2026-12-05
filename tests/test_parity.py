@@ -38,6 +38,8 @@ def test_perfect_server_raises_nothing():
 @pytest.mark.parametrize("fault, expected", [
     ("markup-in-content", {("tool-required", "nonstream", "tool.markup_in_content", "fail"),
                            ("tool-required", "stream", "tool.markup_in_content", "fail")}),
+    ("harmony-in-content", {("tool-required", "nonstream", "tool.markup_in_content", "fail"),
+                            ("tool-required", "stream", "tool.markup_in_content", "fail")}),
     ("args-truncated", {("tool-required", "stream", "tool.arguments_invalid_json", "fail")}),
     ("no-done", {("tool-required", "stream", "stream.S002", "fail")}),
     ("args-as-object", {("tool-required", "nonstream", "tool.arguments_not_string", "fail")}),
@@ -55,7 +57,7 @@ def test_merged_parallel_calls_are_caught():
 
 
 def test_faults_leave_text_only_fixtures_alone():
-    for fault in ("markup-in-content", "args-truncated", "merged-calls", "args-as-object", "wrong-finish-reason"):
+    for fault in ("markup-in-content", "harmony-in-content", "args-truncated", "merged-calls", "args-as-object", "wrong-finish-reason"):
         assert found(check(fault, only={"plain-chat", "tool-result-parts"})) == set()
 
 
@@ -151,6 +153,11 @@ def calling(name, arguments='{"city": "Paris"}'):
 
 TEXT = {"role": "assistant", "content": "I would rather not call a tool."}
 MARKUP = {"role": "assistant", "content": '<tool_call>\n{"name": "get_weather", "argum'}
+# A gpt-oss call as the model writes it, and what is left when a server strips the special tokens.
+HARMONY = {"role": "assistant", "content": '<|channel|>commentary to=functions.get_weather <|constrain|>json<|message|>{"city": "Paris"}<|call|>'}
+STRIPPED = {"role": "assistant", "content": 'commentary to=functions.get_weather json{"city": "Paris"}'}
+# The same words without the markup: no verdict.
+PLAIN = {"role": "assistant", "content": "It is 22 degrees. The channel, the message and the call go to functions.get_weather; auto=functions.x."}
 
 
 # What a model can do by itself must never be a fail. Flip any outcome here and a row breaks.
@@ -169,6 +176,9 @@ MARKUP = {"role": "assistant", "content": '<tool_call>\n{"name": "get_weather", 
     ("tool-auto", "keep", calling("get_weather", '{"unit": "kelvin"}'), "tool_calls", {("tool.arguments_schema", "inconclusive")}),
     ("tool-auto", "keep", MARKUP, "stop", {("tool.markup_in_content", "fail")}),
     ("tool-auto", "keep", MARKUP, "length", {("tool.markup_in_content", "inconclusive")}),
+    ("tool-auto", "keep", HARMONY, "stop", {("tool.markup_in_content", "fail")}),
+    ("tool-auto", "keep", STRIPPED, "stop", {("tool.markup_in_content", "fail")}),
+    ("tool-result-string", "keep", PLAIN, "stop", set()),
     ("tool-named", "keep", calling("get_time"), "stop", set()),  # OpenAI and vLLM send "stop" here
     ("tool-named", "keep", calling("get_weather"), "tool_calls", {("tool.wrong_name", "fail")}),
     ("tool-auto", "keep", calling("get_weather"), "stop", {("finish_reason.mismatch", "warn")}),
@@ -179,6 +189,31 @@ MARKUP = {"role": "assistant", "content": '<tool_call>\n{"name": "get_weather", 
 ])
 def test_outcome_of_each_check(fixture, tool_choice, message, finish, expected):
     assert judge(fixture, message, finish, tool_choice) == expected
+
+
+@pytest.mark.parametrize("marker", ["<|channel|>", "<|message|>", "<|call|>", "<|constrain|>", "to=functions."])
+def test_each_harmony_marker_alone_is_markup(marker):
+    assert judge("tool-auto", {"role": "assistant", "content": f"Paris {marker} 22"}, "stop") == {("tool.markup_in_content", "fail")}
+
+
+@pytest.mark.parametrize("content", ["to=functions.get_weather {}", "Answer:\nto=functions.get_weather {}", "x\tto=functions.get_weather"])
+def test_a_call_header_at_the_start_of_the_text_or_of_a_line_is_markup(content):
+    assert judge("tool-auto", {"role": "assistant", "content": content}, "stop") == {("tool.markup_in_content", "fail")}
+
+
+def test_the_harmony_fault_writes_the_call_as_gpt_oss_does():
+    call = zoo.load_transcript(CLEAN, "tool-required")["nonstream"]["choices"][0]["message"]["tool_calls"][0]["function"]
+    faulty = zoo.load_transcript(CLEAN, "tool-required", "harmony-in-content")
+    assert faulty["nonstream"]["choices"][0]["message"]["content"] == (
+        f"<|channel|>commentary to=functions.{call['name']} <|constrain|>json<|message|>{call['arguments']}<|call|>")
+    assert faulty["nonstream"]["choices"][0]["finish_reason"] == "stop"  # a server that missed the call ends as text
+    assert '"finish_reason": "stop"' in faulty["stream"] and '"tool_calls"' not in faulty["stream"]
+
+
+@pytest.mark.parametrize("text", ["See https://example.com/login?next=/home&to=functions.php for the form.",
+                                  "In Python: dispatch(to=functions.notify)", "auto=functions.x and into=functions.y"])
+def test_to_functions_inside_ordinary_text_is_not_markup(text):
+    assert judge("plain-chat", {"role": "assistant", "content": text}, "stop") == set()
 
 
 def test_tool_call_without_tools_offered_fails_nonstream():
@@ -1348,10 +1383,18 @@ def test_compat_rules_at_their_edges():
     assert warnings(stream({"role": "", "content": "hi"}, finish="stop")) == ["C010"]
 
 
+def test_no_saved_transcript_or_evidence_file_holds_a_home_directory():
+    root = Path(__file__).parent.parent
+    files = [p for d in ("zoo/transcripts", "docs/evidence") for p in sorted((root / d).rglob("*")) if p.is_file()]
+    assert len(files) > 100
+    assert [str(p.relative_to(root)) for p in files if any(s in p.read_bytes() for s in (b"/Users/", b"/home/"))] == []
+
+
 RECORDED_WARNINGS = {
     "clean": [],
     "llamacpp-1.1.0-qwen3.5-4b-q4_k_m": [],
     "llamacpp-1.1.0-skip-chat-parsing-qwen3.5-4b-q4_k_m": [],
+    "llamacpp-b12774-gpt-oss-20b-mxfp4": [],
     "ollama-0.40.19-qwen3.5-4b": [],
 }
 
@@ -1578,3 +1621,17 @@ def test_cli_takes_a_mistral_reference(capsys):
                  "--reference-options", '{"a": 1}']) == 2
     assert "takes no --reference-options" in capsys.readouterr().err
 
+
+@pytest.mark.parametrize("given, chosen", [("harmony", "harmony"), ("models/harmony", "directory"),
+                                           ("harmony-tokenizer", "directory"), ("./harmony", "directory")])
+def test_only_the_bare_word_harmony_is_the_harmony_reference(monkeypatch, capsys, given, chosen):
+    from endpoint_parity import reference
+
+    def pick(name):
+        def make(*args, **kwargs):
+            raise ValueError(f"{name} chosen")
+        return make
+    monkeypatch.setattr(reference, "HarmonyReference", pick("harmony"))
+    monkeypatch.setattr(reference, "Reference", pick("directory"))
+    assert main(["check", "--base-url", "http://127.0.0.1:1/v1", "--model", "m", "--reference", given]) == 2
+    assert f"error: --reference: {chosen} chosen" in capsys.readouterr().err

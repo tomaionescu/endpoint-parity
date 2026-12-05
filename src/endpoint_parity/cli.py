@@ -58,7 +58,7 @@ def check(args: argparse.Namespace) -> int:
         print("error: --prompt-only needs --reference", file=sys.stderr)
         return 2
     if args.reference:
-        from .reference import MistralReference, Reference
+        from .reference import HarmonyReference, MistralReference, Reference
         try:
             options = json.loads(args.reference_options) if args.reference_options else {}
             if not isinstance(options, dict):
@@ -67,6 +67,8 @@ def check(args: argparse.Namespace) -> int:
                 if options:
                     raise ValueError("a mistral reference takes no --reference-options")
                 reference = MistralReference(args.reference.removeprefix("mistral:"))
+            elif args.reference == "harmony":  # a directory of that name is ./harmony
+                reference = HarmonyReference(**options)
             else:
                 reference = Reference(Path(args.reference), **options)
                 if not reference.tokenizer.chat_template:
@@ -229,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--timeout", type=float, default=120.0, help="seconds per request")
     c.add_argument("--out", help="directory for report.md and run.json")
     c.add_argument("--reference", help="directory with the model's tokenizer files, or mistral:v3 (v1, v2, v3, v3-tekken, v7 or a tokenizer file named with its version) "
-                   "for Mistral's own tokenizer; turns on prompt parity")
+                   "for Mistral's own tokenizer, or harmony for OpenAI's harmony renderer (gpt-oss); turns on prompt parity")
     c.add_argument("--reference-options", help='JSON object of chat-template options, for example \'{"enable_thinking": false}\'')
     c.add_argument("--prompt-only", action="store_true", help="send no chat request; only compare prompts (needs --reference)")
     c.add_argument("--record", help="directory to save raw answers as bug-zoo transcripts")

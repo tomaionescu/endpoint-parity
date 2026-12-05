@@ -1,4 +1,4 @@
-# Design of endpoint-parity 0.2.0
+# Design of endpoint-parity 0.3.0
 
 This file says how the tool decides, which sources each decision rests on, what
 was measured and with which command, and what the plan asked for that does not
@@ -7,7 +7,8 @@ disagree, the code is right and this file is wrong.
 
 All numbers in section 7, except the WATCH.md dates and gaps (2026-12-02), were produced on 2026-12-05 on one Mac with Apple
 Silicon and Python 3.14.7 (the test suite also on 3.10.4; at 0.1.0 on 3.10.21). The ones that need
-a server used llama.cpp build b12774 and Qwen 3.5 4B (Q4_K_M GGUF).
+a server used llama.cpp build b12774 and Qwen 3.5 4B (Q4_K_M GGUF), except the week-10 rows, which
+used gpt-oss-20b (MXFP4 GGUF).
 Numbers quoted from the weekly findings documents are marked with the document
 they come from; they were not re-run for this file.
 
@@ -48,7 +49,7 @@ src/endpoint_parity/fixtures/core/tool-parallel.yaml
 
 ## 2. Oracles
 
-An oracle is the thing an answer is compared with. The tool uses seven, of very
+An oracle is the thing an answer is compared with. The tool uses eight, of very
 different strength.
 
 | Oracle | What it compares | What it can prove | What it cannot prove | Outcomes it may produce |
@@ -56,6 +57,7 @@ different strength.
 | The OpenAI API description (`openai/openai-openapi` at commit `d3b6c98`), as a spec oracle for streams and response shapes | Each raw chunk and the rebuilt stream; the non-streamed body; `tool_calls` and `arguments` types | That the stream or body breaks a rule the description states, or cannot be put back together | That any real client breaks on it. Three rules (S007, S008, S009) are inferred, not stated, and a server could dispute them | `fail` |
 | The source code of a named client at a fixed commit, as a compat oracle | The same chunks, against shapes a named client version mishandles | That this client version, in the helper named, mishandles a stream the description allows | Anything about other clients or other versions. Whether the user enables strict tools | `warn` |
 | The model's own chat template (through transformers), or mistral-common, as a differential oracle for prompts | The prompt text the server builds, and on llama.cpp its token ids, against the reference | That the serving layer builds a different prompt. No text is generated, so the model is not involved | That the difference changes what the model answers (see KNOWN-BUGS.md, "Not measured") | `pass`, `warn`, `fail`, `skipped` |
+| OpenAI's harmony library (`openai-harmony`) for gpt-oss, `--reference harmony`, as a second differential oracle for prompts | The same as the row above; the server's `Current date:` line is adopted, not compared | That the server's prompt differs from what the harmony library renders | That the server is wrong: as this tool drives them, OpenAI's own chat template differs from the library in four ways (KNOWN-BUGS.md), and a server that follows the template fails on them | `pass`, `warn`, `fail`, `skipped` |
 | The fixture's own expectations (`expect.tool_call`, `expect.tool_name`, `expect.content_contains`, the tool's JSON Schema), as a weak oracle | The returned message against what a sensible answer would contain | Only a failure where the request leaves the model no choice: a forced `tool_choice` ignored, a call although no tools were offered | That the server is at fault in any other case: a model can decline, call another tool or break the schema by itself | `inconclusive`; `fail` only where the request left no choice: a forced `tool_choice`, a call when no tools were offered, or a call with no usable name |
 | Non-streamed against streamed answer of the same request | The sorted names of the tool calls in the two modes | Nothing on its own: the two requests are two generations | That a streaming parser is broken (markup in `content` is reported by the checks above) | `inconclusive` |
 | The answer's own `content`, read by the reference parser (`triage.content`) | Tool-call markup the server left in `content`, against the layout the model's template teaches | That the model wrote a well-formed, schema-valid call and the server returned it as text | Anything about formats the parser does not read (only `<tool_call>` layouts) | `fail`, `inconclusive`, `skipped` |
@@ -91,12 +93,13 @@ or names a function. "Truncated" means `finish_reason` is `length`.
 | `stream.shape_differs` | checks.py | `inconclusive`, mode `both` |
 | `ok` | checks.py | `pass`: the mode produced no other verdict |
 | `parity.no_render_route` | parity.py | `skipped`, one verdict for fixture `(all)` |
-| `parity.reference_error` | parity.py | `skipped`: the reference template or mistral-common refused the conversation |
+| `parity.reference_error` | parity.py | `skipped`: the reference template, mistral-common or the harmony reference refused the conversation |
 | `parity.render_failed` | parity.py | `skipped`: the render route answered with an error |
 | `parity.no_token_route` | parity.py | `skipped`: a token-id reference on a server other than llama.cpp |
 | `parity.prompt` | parity.py | `pass`, `warn` or `fail` (section 3) |
 | `parity.tokenize_failed` | parity.py | `skipped` |
 | `parity.tokens` | parity.py | `pass` or `fail` |
+| `parity.date_adopted` | parity.py | `skipped`, one verdict for fixture `(all)`, when the harmony reference was rendered with the date of the server's prompt; `warn` when that date is more than one day from today |
 | `triage.content` | triage.py | `fail`, `inconclusive` or `skipped` (section 4) |
 | `triage.replay` | triage.py | `fail`, `warn`, `inconclusive` or `skipped` (section 4) |
 
@@ -114,7 +117,7 @@ or does not apply, for example a server with no render route.
 
 | Code | When (cli.py, `check`) |
 |---|---|
-| 2 | Checked first. Invalid command-line arguments (for example `--concurrency 0`); a fixture file is invalid; `--only` matched nothing; `--reference-options` is not a JSON object, sets a key the tool sets itself, or is given with a `mistral:` reference; `--prompt-only` without `--reference`; the reference cannot be loaded or has no chat template; every fixture is prompt-only and there is no reference; every verdict that is not `skipped` is `http.rejected` (wrong URL, model name or key); every verdict is `skipped` |
+| 2 | Checked first. Invalid command-line arguments (for example `--concurrency 0`); a fixture file is invalid; `--only` matched nothing; `--reference-options` is not a JSON object, sets a key the tool sets itself, is given with a `mistral:` reference, or sets anything but `reasoning_effort` (`low`, `medium` or `high`) for `harmony`; the `harmony` extra is not installed or its vocabulary cannot be loaded; `--prompt-only` without `--reference`; the reference cannot be loaded or has no chat template; every fixture is prompt-only and there is no reference; every verdict that is not `skipped` is `http.rejected` (wrong URL, model name or key); every verdict is `skipped` |
 | 1 | The worst verdict is `fail`. This includes `parity.*` and `triage.*` verdicts |
 | 0 | Anything else. A run whose worst outcome is `warn` or `inconclusive` exits 0 |
 
@@ -180,6 +183,21 @@ fixtures in `src/endpoint_parity/fixtures/mistral` cover tool results in
 Mistral's id form and a prefilled answer. A wrong version name does not always
 show: docs/week7-findings.md reports `v2` giving the same ids as `v3` on 10 of
 12 conversations.
+
+The harmony adapter (`--reference harmony`, reference.py `HarmonyReference`) renders a fixture with
+OpenAI's `openai-harmony` library: a system message with the library's defaults and the reasoning
+effort, the first `system` or `developer` message and the tools as the developer message, past calls
+on the `commentary` channel with content type `<|constrain|>json`, tool results from `functions.NAME`
+to `assistant`. It has prompt text, so it takes the text path above. Its token ids are the ids the
+library rendered in its `o200k_harmony` encoding, not the text encoded again, so marker text that a
+user typed stays text. The library writes no date unless given one, and the
+Hugging Face template always writes today's. So when the server's prompt has a `Current date:
+YYYY-MM-DD` line, the reference is rendered again with that date (parity.py, `check`), and one
+`parity.date_adopted` line says so. A prefill, a system message after the first, an assistant
+message with both text and calls, and a tool result with no earlier call or with an id that no
+earlier call has raise, and give
+`parity.reference_error`. Triage cannot read a gpt-oss call left as text (`call_layout` is
+none), so it reports `skipped`. Measured against llama.cpp in docs/week10-findings.md.
 
 The bug zoo serves only `/chat/completions`, so prompt parity cannot run against
 it.
@@ -655,6 +673,8 @@ the planted fault: `llama-server -m Qwen3.5-4B-Q4_K_M.gguf --port 8081 --jinja -
 The planted fault itself ran on a second server on port 8082 (command below). Default
 concurrency (2) and timeout (120 s). The repeat runs for `compare` used another
 server command, given in their rows, with concurrency 4.
+The week-10 rows used `llama-server -m gpt-oss-20b-MXFP4.gguf --port 8081 --jinja -c 16384 -np 1`
+(llama.cpp 1.1.0, build b12774), the planted one a second server on port 8082.
 
 | What | Result | Command | Evidence |
 |---|---|---|---|
@@ -665,14 +685,22 @@ server command, given in their rows, with concurrency 4.
 | Wall time of the requests and checks of a full run, chat only | 44.8, 50.9, 101.2, 56.9, 57.0 s. The 101.2 s run is not explained; other work was running on the machine at the time, so wall time here is noisy | as above | docs/evidence/week8/aa-llamacpp-qwen3.5-4b.json |
 | The same, with `--reference` | 77.7, 92.8, 87.2, 80.7, 78.1 s. The tokenizer is loaded once before the timer starts, so a `parity check --reference` run takes longer by that load, which was not timed | as above | docs/evidence/week8/aa-llamacpp-qwen3.5-4b-reference.json |
 | Planted template fault | Exit code 1; `parity.prompt` fails on 13 of 13 fixtures, caught by the text comparison. The token-id step did not run, because text is compared first. The same command against the unmodified server (port 8081): exit code 0, 0 failures | see below | docs/evidence/week8/planted-template/ (report.md, run.json, template.diff) |
-| Zoo detection | 31 faults on every saved answer they change: 906 of 906 cases react as they should. Per class below. 2.1 s | `uv run python tools/zoo_matrix.py` | printed table; docs/week7-findings.md, section 3 |
+| Zoo detection | 32 faults on every saved answer they change, 64 transcripts: 1193 of 1193 cases react as they should. Per class below. 2.8 s. At 0.2.0: 31 faults, 51 transcripts, 906 of 906, 2.1 s | `uv run python tools/zoo_matrix.py` | printed table; docs/week7-findings.md, section 3 |
 | Zoo demo | `parity check` against `parity zoo --transcripts zoo/transcripts/clean --fault merged-calls`: exit code 1 in 0.3 s, environment already installed. `uv sync` on a fresh clone was not timed | `uv run parity zoo --transcripts zoo/transcripts/clean --fault merged-calls`, then `uv run parity check --base-url http://127.0.0.1:8089/v1 --model zoo` | none |
 | Stream checker throughput | Median time per 10,000 chunks: clean set 28.5 ms (13 streams, 92 chunks); llama.cpp 1.1.0 27.8 ms (13 streams, 1,724 chunks); llama.cpp with `--skip-chat-parsing` 27.0 ms (12 streams, 1,839 chunks); Ollama 0.40.19 25.7 ms (13 streams, 2,137 chunks). So 25.7 to 28.5 ms, about 350,000 to 389,000 chunks per second. The checker only, no network | `uv run python tools/bench_stream.py` | printed |
-| Tests | 812 tests. 794 passed, 18 skipped without tokenizer files, on Python 3.14.7 (48 s). 812 passed with `PARITY_REFERENCE_DIR` set to the Qwen 3.5 tokenizer files, on 3.14.7, two runs (52 s each). On Python 3.10.4: 808 passed and 4 skipped with the tokenizer files, 790 passed and 22 skipped without (52 to 60 s). The 4 need the limit on the length of a number that Python added in 3.10.7. Version 0.2.0 had not been run in CI when this was written. At 0.1.0 the suite had 594 tests: 576 passed and 18 skipped on Python 3.10.21 and 3.14.7 (19 to 24 s), with the same counts in CI on Linux and macOS (Python 3.10 and 3.14.4). tests/test_properties.py with the explore profile (up to 3,000 examples per property; 60 for the 5 that run once per saved stream or fault): 407 tests passed. The runs with tokenizer files and the explore profile were on macOS only | `uv run --extra reference --extra mistral pytest -q`; for the explore profile `HYPOTHESIS_PROFILE=explore uv run --extra reference --extra mistral pytest -q tests/test_properties.py` | printed |
+| Tests | 949 tests at 0.3.0, on Python 3.14.7 with the `reference`, `mistral` and `harmony` extras: 949 passed with `PARITY_REFERENCE_DIR` set to the Qwen 3.5 tokenizer files (57 s); 931 passed and 18 skipped without it (51 s). tests/test_properties.py with the explore profile: 441 passed (62.1 s). On Python 3.10.4: 945 passed and 4 skipped with the tokenizer files, 927 passed and 22 skipped without. 0.3.0 has not run in CI. At 0.2.0: 812 tests; 794 passed and 18 skipped without tokenizer files on 3.14.7; on 3.10.4, 808 passed and 4 skipped with the tokenizer files, 790 passed and 22 skipped without (the 4 need the limit on the length of a number that Python added in 3.10.7); CI ran 0.2.0 green on its four jobs (Linux and macOS, Python 3.10 and 3.14); the counts in the CI logs were not read. At 0.1.0 the suite had 594 tests: 576 passed and 18 skipped on Python 3.10.21 and 3.14.7, with the same counts in CI on Linux and macOS. The runs with tokenizer files and the explore profile were on macOS only | `uv run --extra reference --extra mistral --extra harmony pytest -q`; for the explore profile `HYPOTHESIS_PROFILE=explore uv run --extra reference --extra mistral --extra harmony pytest -q tests/test_properties.py` | printed |
 | Repeat runs for `compare`, normal | 12 runs, each on a freshly started server, 260 requests each, 5330 s in total (375 to 538 s per run). 2 of 132 ordered comparisons alarm, both on `call.made`. Run 0 as baseline: 0 of 11; as target: 0 of 11. Section 6, "Measured false-alarm behaviour" | `uv run python tools/aa_rate.py --server-cmd "llama-server -m path/to/Qwen3.5-4B-Q4_K_M.gguf --port 8081 --jinja -c 16384 -np 4" --base-url http://127.0.0.1:8081/v1 --model qwen --runs 12 --samples 10 --temperature 0.7 --concurrency 4 --out DIR` | docs/evidence/week9/aa-llamacpp-qwen3.5-4b |
 | Repeat runs for `compare`, answers cut | 12 runs as above with every `max_tokens` set to 180, 3534 s in total (243 to 347 s per run). 4 of 132 ordered comparisons alarm, all on `text.answer` and all with run 0 as target. Run 0 as baseline: 0 of 11; as target: 4 of 11 | the same with `--max-tokens 180` | docs/evidence/week9/aa-llamacpp-qwen3.5-4b-max-tokens-180 |
 | A known change (a request setting, not a server change) seen by `compare` | Normal runs as baseline against cut runs as target, 132 pairs with different seed bases: all 132 alarm on `call.made`, `call.valid` and `text.answer`; largest p 7e-6 | a script, in docs/evidence/week9/README.md | docs/evidence/week9 |
 | The watch's time to detect | Not measurable | none | WATCH.md |
+| Week 10: harmony against the gpt-oss chat template, no server | 7 of 14 fixtures (13 core, 1 edge) give the same text, 7 differ, 0 reference errors | `uv run --extra reference --extra harmony python tools/harmony_vs_template.py path/to/gpt-oss-tokenizer-files OUT.json` | docs/evidence/week10/harmony-vs-hf-template.json |
+| Week 10: gpt-oss prompt parity on llama.cpp, `--reference harmony` | 7 of 13 pass, 6 fail; `parity.tokens` ran and passed on the 7; one `parity.date_adopted` line, `skipped` | `uv run --extra harmony parity check --base-url http://127.0.0.1:8081/v1 --model gpt-oss-20b --reference harmony --prompt-only` | docs/evidence/week10/llamacpp-harmony-prompt-only |
+| Week 10: the same, `--reference` the chat template | 12 of 13 pass, `parity.tokens` passed on the 12; `tool-result-parts` fails | `uv run --extra reference parity check ... --reference path/to/gpt-oss-tokenizer-files --prompt-only` | docs/evidence/week10/llamacpp-hf-template-prompt-only |
+| Week 10: gpt-oss full run, `--reference harmony` | Exit code 1. 24 `ok`; `tool-named` fails `tool.wrong_name` in both modes (10 of 10 again in 5 repeat runs of that fixture, not saved); prompt parity as above. No markup, empty content or stream verdict. 43.2 s wall time on a second run (not saved) | `uv run --extra harmony parity check --base-url http://127.0.0.1:8081/v1 --model gpt-oss-20b --reference harmony` | docs/evidence/week10/llamacpp-harmony |
+| Week 10: planted template fault, gpt-oss | A newline after the final `<\|start\|>assistant`: `parity.prompt` fails on 13 of 13, including the 7 that pass with the stock template | as above, against port 8082 with `--chat-template-file` | docs/evidence/week10/planted-template |
+| Week 10: `usage.prompt_tokens` against `/tokenize` of the `/apply-template` prompt | Equal on 3 of 3 fixtures (81, 148, 191 tokens), with `add_special` false and true | by hand, docs/week10-findings.md section 5 | none |
+| Week 10: `tool-named` with each `tool_choice`, gpt-oss and Qwen 3.5 4B | 6 choices, seeds 0, 1 and 2, temperature 0, non-streamed. gpt-oss: named `get_time` called `get_weather` on 3 of 3 seeds, as `required` did; text for absent, `auto` and `none`. Qwen 3.5 4B: `get_weather` and `get_time` for `required` and both named choices. On both, `/apply-template` gives one prompt for `auto`, `required` and named | `uv run python docs/evidence/week10/tool-choice/tool_choice.py http://127.0.0.1:8081` | docs/evidence/week10/tool-choice |
+| Week 10: zoo fault `harmony-in-content` | `parity check` exits 1, `tool.markup_in_content` on 7 fixtures in both modes | `uv run parity zoo --transcripts zoo/transcripts/clean --fault harmony-in-content`, then `uv run parity check --base-url http://127.0.0.1:8089/v1 --model zoo` | none |
 
 The planted fault: line 148 of the Qwen 3.5 chat template, which writes the
 generation prompt, loses one newline.
@@ -701,17 +729,17 @@ times than the reference. The same line then
 quotes both endings, which is correct.
 
 Zoo detection per class. The class of each fault is the dictionary it sits in
-(src/endpoint_parity/zoo.py: `SPEC_FAULTS`, `COMPAT_FAULTS`, `LEGAL`, and the six
+(src/endpoint_parity/zoo.py: `SPEC_FAULTS`, `COMPAT_FAULTS`, `LEGAL`, and the seven
 others in `FAULTS`). The counts are the sums of the printed table's rows for the
 faults of that class.
 
 | Class | Faults | What the checker must do | Cases changed | Right reactions |
 |---|---|---|---|---|
-| Spec violation | 9 | add `stream.Sxxx` as `fail` | 350 | 350 |
-| Client-compat shape | 10 | add `stream.Cxxx` as `warn` and no new `fail` | 202 | 202 |
-| Legal variation | 6 | change no verdict | 268 | 268 |
-| Other response faults | 6 | add the named check (5 as `fail`, `wrong-finish-reason` as `warn`) | 86 | 86 |
-| Total | 31 | | 906 | 906 |
+| Spec violation | 9 | add `stream.Sxxx` as `fail` | 442 | 442 |
+| Client-compat shape | 10 | add `stream.Cxxx` as `warn` and no new `fail` | 271 | 271 |
+| Legal variation | 6 | change no verdict | 340 | 340 |
+| Other response faults | 7 | add the named check (6 as `fail`, `wrong-finish-reason` as `warn`) | 140 | 140 |
+| Total | 32 | | 1193 | 1193 |
 
 A fault that leaves a transcript's events unchanged is not counted for it, and
 `wrong-finish-reason` is not counted where `tool_choice` names a function
@@ -769,7 +797,7 @@ Only decisions with a real alternative are listed.
 
 ## 9. Plan versus repository
 
-The plan is the 12-week roadmap. This table covers weeks 1 to 9 and most of the
+The plan is the 12-week roadmap. This table covers weeks 1 to 10 and most of the
 list of what the repository must contain.
 
 | Planned | In the repository on 2026-12-05 |
@@ -783,28 +811,30 @@ list of what the repository must contain.
 | Week 2: does `prompt_tokens` track the reference count | Answered: too loose to be a check. Not built in |
 | Week 3: replay triage on Ollama using raw mode | Built, then made the second kind of evidence. Replay has never met a real fault. On Ollama the reasoning matched on 3 of 10 fixtures (docs/week3-findings.md), so replay would mostly be `skipped` there |
 | Week 3: Qwen 3.5 27B running locally | Not done. Qwen 3.5 4B was used everywhere |
-| Models: Qwen 3.5 27B, gpt-oss-20b, a Gemma 4 build | Not done for any of the three. Used: Qwen 3.5 4B, one Mistral 7B Instruct v0.3 GGUF file, and a random-weight stand-in for old Ollama releases |
+| Models: Qwen 3.5 27B, gpt-oss-20b, a Gemma 4 build | gpt-oss-20b done on llama.cpp only, one GGUF file, one build, one day (docs/week10-findings.md). Qwen 3.5 27B and Gemma 4: not done. Also used: Qwen 3.5 4B, one Mistral 7B Instruct v0.3 GGUF file, and a random-weight stand-in for old Ollama releases |
 | Week 4 and acceptance test 1: Ollama #14493 reproduced or refuted on 27B, on the issue's release and the current one | Done on 4B and on the stand-in, releases 0.17.4, 0.17.5, 0.17.6, 0.17.7 and 0.40.19. The penalties claim was tested only on 0.40.19's runners, not the runner the issue blames |
 | Week 4: diff explainer | Done |
 | Week 5: first public result, with an upstream comment or issue if new | docs/week5-writeup.md is a draft in this repository; it was not posted anywhere else. No upstream comment or issue was posted |
 | Week 5: upstream watch running (a scheduled workflow for llama.cpp and Ollama) | tools/watch.py exists and is run by hand. macOS only, Ollama only, prompt parity only. 6 rows, all checked on 2026-12-02 as a backfill. Nothing is scheduled |
 | Week 6: stream state machine with two severities | Done: 9 spec rules, 10 compat rules, 19 client sources |
-| Week 7: property tests, zoo injections, mistral-common adapter | Done: 14 properties, 31 faults, `--reference mistral:...` |
+| Week 7: property tests, zoo injections, mistral-common adapter | Done: 14 properties, 31 faults (32 since week 10), `--reference mistral:...` |
 | Week 8: DESIGN.md with measured numbers | This file |
 | Week 8: limitations | [LIMITATIONS.md](LIMITATIONS.md) |
-| Week 8: v0.1.0 release | Released as 0.1.0; the version is now 0.2.0. A wheel builds, and the repository is public with a `v0.1.0` tag. Not on PyPI. The wheel does not contain the zoo transcripts, so the zoo demo needs a clone |
+| Week 8: v0.1.0 release | Released as 0.1.0; the version is now 0.3.0. A wheel builds, and the repository is public with a `v0.1.0` tag. Not on PyPI. The wheel does not contain the zoo transcripts, so the zoo demo needs a clone |
 | Acceptance: zero spec-violation alarms in 5 A/A runs | Met on llama.cpp with Qwen 3.5 4B: 0 in 10. Not run on Ollama |
 | Acceptance 2: a planted template fault caught by token parity on llama.cpp with real weights | The planted newline fault was caught on 13 of 13 fixtures by the text comparison. The token-id step did not run, because text is compared first, so "caught by token parity" is met only at the text level (section 7) |
-| Acceptance 3: zoo streaming faults all caught, legal streams warn only | Done: 906 of 906 |
+| Acceptance 3: zoo streaming faults all caught, legal streams warn only | Done: 906 of 906 at 0.2.0, 1193 of 1193 at 0.3.0 |
 | Triage measured on the zoo: share of injected serving bugs called "serving" | Not measured. The zoo matrix runs without a reference |
 | Measured: A/A alarm counts over 20 runs | For `parity check`: 10 runs, one server, one model, 0 alarms. For the rate test: 12 runs in each of two arms, one server, one model. With run 0 as the fixed baseline, 0 of 11 comparisons alarm in both arms; over every ordered pair, 2 and 4 of 132 (section 6, "Measured false-alarm behaviour") |
 | Measured: zoo detection per bug class, requests and wall time, chunk throughput | Done (section 7) |
 | Measured: the watch's time to detect | Not measurable (section 7) |
-| User can copy a workflow YAML example | An example is in README.md. It has not been run on a hosted runner |
+| User can copy a workflow YAML example | Done as a GitHub Action (`action.yml`), with the usage in README.md. A self-test workflow runs it against the bug zoo; that workflow has not run on GitHub yet; its first run will be on the push of this version. Its pull-request comment has run only against mock servers. Never run with a real model server |
 | Tests: unit tests for oracles, property tests, the zoo as an integration suite | Present: tests/test_parity.py, tests/test_properties.py; the zoo table is compared with docs/week7-findings.md by a test |
 | Tests: acceptance tests pinned by version and template hash | Partly. Recorded answers from pinned server versions are replayed by the tests. Tests with real tokenizer files skip without `PARITY_REFERENCE_DIR`. No template hash is pinned |
 | CI on Linux and macOS | .github/workflows/ci.yml exists (Linux and macOS, Python 3.10 and 3.14). It runs the test suite on each push, without tokenizer files. Its first run failed on Python 3.14.4, where two tests assumed a parser limit that version does not have (INCIDENTS.md). Nothing was run against a real server on Linux |
 | README section on how this differs from Minefield, with the trap ids the tool emits | The section exists. No trap ids |
 | KNOWN-BUGS.md, WATCH.md, INCIDENTS.md | Present |
-| vLLM, GLM-5.1, Kimi, gpt-oss with harmony, Gemma | Not done |
+| vLLM, GLM-5.1, Kimi, gpt-oss with harmony, Gemma | gpt-oss with harmony: done on llama.cpp (`--reference harmony`); not run on Ollama or vLLM. vLLM, GLM-5.1, Kimi, Gemma: not done |
 | Statistics layer and `compare` (weeks 9 and 10) | Built in week 9: `parity sample`, `parity compare`, an exact stratified test per check class at 0.05 / 5, a simulation of false alarms and power (tools/rate_sim.py) and a repeat-run protocol on a freshly started server (tools/aa_rate.py), measured on llama.cpp with Qwen 3.5 4B (section 6). The plan's 40 fixtures x 5 paraphrases became 13 fixtures x seeds: no paraphrases were written, and each request gets its own seed at a temperature above 0. The plan's pooled Fisher test was replaced by the stratified test (section 6) |
+| Week 10 work outside the plan | A GitHub Action that comments on the pull request (`action.yml`, `src/endpoint_parity/comment.py`); the zoo fault `harmony-in-content`; recorded gpt-oss answers |
+| Still not done after week 10 | Qwen 3.5 27B and Gemma 4; vLLM and SGLang; gpt-oss on Ollama; about 60 fixtures; results in SQLite and trap ids; a scheduled watch; triage of a gpt-oss call left as text; a PyPI release; a `v0.3.0` tag: it does not exist until the self-test's first green run on GitHub, and until then the README says to use the commit SHA |

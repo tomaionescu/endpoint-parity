@@ -1,0 +1,336 @@
+{
+ "tool_version": "0.2.0",
+ "base_url": "http://127.0.0.1:8081/v1",
+ "model": "gpt-oss-20b",
+ "verdicts": [
+  {
+   "fixture": "plain-chat",
+   "mode": "nonstream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "stream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "nonstream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "stream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "nonstream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "stream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "nonstream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "stream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "nonstream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "stream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "nonstream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "stream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "nonstream",
+   "check": "tool.wrong_name",
+   "outcome": "fail",
+   "detail": "expected a call to 'get_time', got ['get_weather']"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "stream",
+   "check": "tool.wrong_name",
+   "outcome": "fail",
+   "detail": "expected a call to 'get_time', got ['get_weather']"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "nonstream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "stream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "nonstream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "stream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "nonstream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "stream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "nonstream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "stream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "nonstream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "stream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "nonstream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "stream",
+   "check": "ok",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "whitespace differs; first on line 9: reference has '', server has '\\n\\n'"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "<|constrain|> appears 1 times in the reference and 0 in the server's prompt; the content of message 3 (tool) is in the reference prompt but not, as written, in the server's; line 18: reference has '    unit?: \"celsius\" | \"fahrenheit\",\\n    wind?: boolean,\\n   ...', server has 'unit?: \\n                \"celsius\" | \"fahrenheit\", wind?: \\n  ...'; line 23: reference has '<|constrain|>', server has ''; line 23: reference has '{\"temperature_c\": 22, \"wind_kmh\": 9}', server has '\"{\\\\\"temperature_c\\\\\": 22, \\\\\"wind_kmh\\\\\": 9}\"'"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "<|constrain|> appears 1 times in the reference and 0 in the server's prompt; the content of message 3 (tool) is in the reference prompt but not, as written, in the server's; line 19: reference has '<|constrain|>', server has ''; line 19: reference has '{\"temperature_c\": 22}', server has '\"{\\\\\"temperature_c\\\\\": 22}\"'"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "line 18: reference has '    // YYYY-MM-DD\\n    date: string,\\n    // HH:MM\\n    time: s...', server has 'date: \\n                string, time: \\n                string...'"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "<|constrain|> appears 1 times in the reference and 0 in the server's prompt; the content of message 3 (tool) is in the reference prompt but not, as written, in the server's; line 21: reference has '<|constrain|>', server has ''; line 21: reference has '{\"temperature_c\": 22, \"sky\": \"clear\"}', server has '\"{\\\\\"temperature_c\\\\\": 22, \\\\\"sky\\\\\": \\\\\"clear\\\\\"}\"'"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "<|constrain|> appears 1 times in the reference and 0 in the server's prompt; the content of message 3 (tool) is in the reference prompt but not, as written, in the server's; line 21: reference has '<|constrain|>', server has ''; line 21: reference has '{\"temperature_c\": 22, \"sky\": \"clear\"}', server has '\"{\\\\\"temperature_c\\\\\": 22, \\\\\"sky\\\\\": \\\\\"clear\\\\\"}\"'"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "(all)",
+   "mode": "render",
+   "check": "parity.date_adopted",
+   "outcome": "skipped",
+   "detail": "the server's prompts carry 'Current date: 2026-12-05'; openai-harmony prints no date unless given one, so the reference was rendered with the same date and the date itself was not compared"
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 # Limitations
 
-What a run of version 0.2.0 cannot tell you, and what was not built or not measured.
+What a run of version 0.3.0 cannot tell you, and what was not built or not measured.
 Most lines name the file where the behaviour is, or the findings document where the measurement is.
 
 ## What a pass does not mean
@@ -11,12 +11,12 @@ Most lines name the file where the behaviour is, or the findings document where 
 - `inconclusive` means the tool cannot tell a server fault from a model choice. It is not a pass.
 - The tool does not measure answer quality and does not detect quantized or swapped weights.
 - Whether a prompt difference changes what the model answers was measured in two Qwen cases and on three Mistral prompts, with no rate ([KNOWN-BUGS.md](KNOWN-BUGS.md)).
-- Nothing was tested under load or on more than one GPU. Every measurement ran on one Apple Silicon Mac. A load bug such as vLLM issue 42696 (the end of one tool call streamed under the next index) is only simulated, by the zoo fault `tail-leaked` (`src/endpoint_parity/zoo.py`).
+- Nothing was tested under load or on more than one GPU. Every measurement ran on one Mac with Apple Silicon. A load bug such as vLLM issue 42696 (the end of one tool call streamed under the next index) is only simulated, by the zoo fault `tail-leaked` (`src/endpoint_parity/zoo.py`).
 
 ## Servers and models covered
 
 - Measured servers: llama.cpp 1.1.0 and Ollama 0.40.19, plus older Ollama releases in the watch. vLLM, SGLang, LM Studio and hosted providers were not measured. The vLLM render route was read in source, not run ([docs/week2-findings.md](docs/week2-findings.md)).
-- Measured models: Qwen 3.5 4B, one Mistral 7B Instruct v0.3 GGUF file, and a random-weight stand-in for the watch. Qwen 3.5 27B, gpt-oss and Gemma: not done.
+- Measured models: Qwen 3.5 4B, one Mistral 7B Instruct v0.3 GGUF file, one gpt-oss-20b GGUF file (on llama.cpp only), and a random-weight stand-in for the watch. Qwen 3.5 27B and Gemma: not done.
 - A finding is about one model file on one machine. Do not read it as a claim about other files, sizes or families ([KNOWN-BUGS.md](KNOWN-BUGS.md)).
 - Mistral was not tested on Ollama, and only the `v3` tokenizer name was run against a server ([docs/week7-findings.md](docs/week7-findings.md)).
 - The core set has 13 fixtures; the plan asked for about 60. Fixtures that end with an assistant tool call are in `src/endpoint_parity/fixtures/edge`, because servers disagree on the right answer, and they need `--reference`.
@@ -30,7 +30,7 @@ Most lines name the file where the behaviour is, or the findings document where 
 - `--reference-options` changes the reference and the render route, not the chat requests.
 - Servers other than llama.cpp and Ollama get one `parity.no_render_route` line, outcome `skipped`.
 - The token-count proxy (`usage.prompt_tokens`) is not used: on 8 prompts that differed only in JSON key order, 6 had the same count. It was not measured on other kinds of difference ([docs/week2-findings.md](docs/week2-findings.md)).
-- The template that llama.cpp reports in `/props` is not compared by code, only its presence is used to detect the server.
+- The template that llama.cpp reports in `/props` is not compared by code, only its presence is used to detect the server. For gpt-oss it differs from the Hugging Face file in one line, which llama.cpp patches on purpose ([docs/week10-findings.md](docs/week10-findings.md#the-template-llamacpp-reports)).
 - A `warn` (JSON key order only) gets no token-id comparison.
 - With `mistral:` references only token ids are compared, there is no text diff, and 4 of the 13 core fixtures are refused by mistral-common and reported `skipped`.
 - The diff explanation compares text. It does not know JSON or the template's structure, and above a size bound it reports only the first difference (`src/endpoint_parity/explain.py`).
@@ -38,7 +38,7 @@ Most lines name the file where the behaviour is, or the findings document where 
 ## Triage
 
 - Triage runs only with `--reference` and only on fixtures that expect a tool call (`src/endpoint_parity/triage.py`).
-- Only the two `<tool_call>` layouts used by Qwen and Hermes-style templates are parsed. Other formats, including Mistral's `[TOOL_CALLS]`, get `skipped`.
+- Only the two `<tool_call>` layouts used by Qwen and Hermes-style templates are parsed. Other formats, including Mistral's `[TOOL_CALLS]` and a gpt-oss call left as text, get `skipped`.
 - Not triaged: an ignored forced `tool_choice`, a call to another offered tool, and an answer cut off at `max_tokens`.
 - Replay needs a raw completion route. Only llama.cpp `/completion` and Ollama `/api/generate` with `raw: true` are known; other servers get `skipped`.
 - Replay also needs reasoning text in the non-streamed answer, identical in the raw run. A model that does not return reasoning text cannot be replayed. On Ollama the reasoning matched on 3 of 10 fixtures, on llama.cpp on 10 of 10, one request at a time. With concurrent requests, as the tool sends them, it differed on 1 of 12 fixtures on llama.cpp ([docs/week3-findings.md](docs/week3-findings.md)).
@@ -48,6 +48,32 @@ Most lines name the file where the behaviour is, or the findings document where 
 - On llama.cpp the chat route constrains calls with a grammar and the raw route does not, so the two can differ after identical reasoning.
 - The arguments of a call the server did return are not compared with what the model wrote.
 - Text over 20,000 characters is not parsed, and the schema check covers only type, required, properties, items and enum (`src/endpoint_parity/reference.py`, `src/endpoint_parity/checks.py`).
+
+## gpt-oss and the harmony reference
+
+- An answer that quotes harmony syntax, for example in a code block, is reported as tool-call markup.
+- Measured on one model file (`gpt-oss-20b-MXFP4.gguf`), one server (llama.cpp build b12774) and one day ([docs/week10-findings.md](docs/week10-findings.md)).
+- As this tool drives them, OpenAI's harmony library and OpenAI's chat template differ in four ways ([KNOWN-BUGS.md](KNOWN-BUGS.md#openai-references-for-gpt-oss)). Part of each difference may come from this tool's mapping or from transformers. A server that follows the template fails `--reference harmony` on those lines; that is a difference between the references, not a server fault. Which reference a server should follow is not decided here.
+- The `Current date:` line is adopted from the server's prompt, not compared. A stale date gives a `warn`; a date written in another form is not read as a date and shows as a difference.
+- Triage cannot read a gpt-oss call left as text. Such a fixture gets `tool.markup_in_content` and a `skipped` triage line.
+- No prefill: harmony cannot continue a final assistant message, so such a fixture gets `parity.reference_error`.
+- Harmony's built-in tools (browser, python), model identity and knowledge cutoff options are not used; no fixture needs them.
+- Ollama with gpt-oss was not run. Its template layer writes tool calls in a third form (read in its source, not run).
+- PyPI has no `openai-harmony` wheel for Intel Macs; there it is built from source, which needs Rust. Not tried.
+- The library downloads a 3.6 MB vocabulary on first use. Without the network and without a cached copy or `TIKTOKEN_ENCODINGS_BASE`, the harmony tests skip and `--reference harmony` exits 2. A network that drops packets without an answer was not tried.
+- The finding that llama.cpp ignores a named `tool_choice` for gpt-oss is from one request, one model file and one build; a later build was read in source, not run.
+
+## The GitHub Action
+
+- The comment path has run only against mock servers (`tests/test_action.py`, `tests/test_comment.py`). It runs for real only when the self-test runs on a pull request from a branch of this repository.
+- On a pull request from a fork, and from Dependabot, the token is read-only: the report goes to the job summary only, with a warning.
+- The repository's code is pinned by a SHA, but its dependencies still resolve when the job runs, in a step that holds the API key. Two runs can get different library versions.
+- The self-test checks the job summary by reading runner internals (`$RUNNER_TEMP/_runner_file_commands`), which GitHub does not document and can change.
+- The self-test (`uses: ./`) has not run on GitHub yet.
+- Never run on Windows runners, and never run against a real model server.
+- One comment per pull request. Several jobs or matrix legs that use the Action on one pull request overwrite each other's comment.
+- Only a comment by the bot named in `comment-author` is updated. With a personal access token the author is not a bot, so each run posts a new comment.
+- The comment is cut at 60,000 characters. GitHub's own limit was not found in its documentation.
 
 ## Stream rules
 
@@ -59,7 +85,7 @@ Most lines name the file where the behaviour is, or the findings document where 
 - C005 (no `type`) and C007 (no id) only warn, although the streamed call lacks a field that the non-streamed form has.
 - `id`, `created` and `model` on each chunk are not checked, and choices with an index other than 0 are ignored.
 - Only one call per answer can count as cut off by `max_tokens`. A number of more than 4,300 digits or very deep nesting makes arguments `inconclusive` and a chunk or body a `fail`.
-- The recorded streams trigger no warning, but they are 38 streams from one model on one machine.
+- The recorded streams trigger no warning, but they are 51 streams from two models (Qwen 3.5 4B, gpt-oss-20b) on one machine.
 - Property tests are not proofs. They generate one choice per chunk, and the byte-split property covers httpx only.
 
 ## The zoo
@@ -105,10 +131,10 @@ Most lines name the file where the behaviour is, or the findings document where 
 
 ## Platforms and release
 
-- Every measurement, and every run against a real server, was on macOS on Apple Silicon. On Linux only the test suite has run, in CI.
-- `.github/workflows/ci.yml` (Linux and macOS, Python 3.10 and 3.14) runs the test suite without a model's tokenizer files, so the tests that need them are skipped there. Locally without them, 18 of 812 are skipped. Version 0.2.0 had not been run in CI when this was written. On Python 3.10.4, 4 more tests are skipped: they need the limit on the length of a number that Python added in 3.10.7. Without that limit a number of any length is read, and nothing crashes.
-- Version 0.2.0 is not a PyPI package. Install it from a clone.
-- The README's GitHub Actions example has not been run.
+- Every measurement, and every run against a real server, was on one Mac with Apple Silicon. On Linux only the test suite has run, in CI.
+- `.github/workflows/ci.yml` (Linux and macOS, Python 3.10 and 3.14) runs the test suite without a model's tokenizer files, so the tests that need them are skipped there. Locally without them, 18 of 949 are skipped. CI ran version 0.2.0 green on its four jobs, each with 794 passed and 18 skipped. Version 0.3.0 has not run in CI. On Python 3.10.4, 4 more tests are skipped: they need the limit on the length of a number that Python added in 3.10.7. Without that limit a number of any length is read, and nothing crashes.
+- Version 0.3.0 is not a PyPI package. Install it from a clone, or use it as a GitHub Action.
+- The tag `v0.3.0` does not exist until the self-test's first green run on GitHub. Until then, use the commit SHA.
 
 ## Terms of service
 

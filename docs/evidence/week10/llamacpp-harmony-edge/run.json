@@ -1,0 +1,14 @@
+{
+ "tool_version": "0.2.0",
+ "base_url": "http://127.0.0.1:8081/v1",
+ "model": "gpt-oss-20b",
+ "verdicts": [
+  {
+   "fixture": "tool-call-last",
+   "mode": "render",
+   "check": "parity.render_failed",
+   "outcome": "skipped",
+   "detail": "llamacpp render route: HTTP 400: {\"error\":{\"code\":400,\"message\":\"Cannot continue an assistant message that contains tool calls.\",\"type\":\"invalid_request_error\"}}"
+  }
+ ]
+}

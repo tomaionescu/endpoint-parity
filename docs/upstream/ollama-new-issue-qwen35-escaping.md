@@ -86,7 +86,7 @@ None.
 
 ### OS / GPU / CPU
 
-macOS, Apple M5 Pro.
+macOS, one Mac with Apple Silicon.
 
 ### Ollama version
 

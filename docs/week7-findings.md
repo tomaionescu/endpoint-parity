@@ -1,13 +1,13 @@
 # Week 7 findings: property tests, zoo faults, a Mistral reference
 
-Measured on 2026-12-03 on a MacBook Pro (Apple M5 Pro, 48 GB).
+Measured on 2026-12-03 on one Mac with Apple Silicon.
 
 ## 1. Result
 
 | Part | Result |
 |---|---|
 | Property tests for the stream checker | 14 properties. They found 1 bug in the checker; the review found 2 more in the same function (section 2). |
-| Zoo faults | 31, was 16. Applied to every saved transcript: the checker reacts as it should in 906 of 906 cases (section 3). |
+| Zoo faults | 31 at that time, was 16. Applied to every saved transcript of that time (51): the checker reacted as it should in 906 of 906 cases. The table in section 3 is regenerated and now shows 32 faults on 64 transcripts (week 10). |
 | Reference from Mistral's own tokenizer | `--reference mistral:v3` compares token ids with mistral-common (section 4). |
 | First run of it: llama.cpp with a 2024 GGUF file of Mistral 7B Instruct v0.3 | With Mistral's chat template, the server's prompt has 1 to 6 extra tokens on each of the 11 conversations compared. llama.cpp's tokenizer acts on the setting that removes them since 2026-11-25, but reads it from the model file, and this file is too old to have it. With the setting given by hand, 11 of 11 are equal. A twelfth, with a prefilled answer, differs either way (sections 5 to 7). |
 
@@ -19,9 +19,9 @@ must hold for every input the library generates, not for one example.
 | Property | What is generated |
 |---|---|
 | A message reassembles the same however it is cut into deltas | content, 0 to 3 tool calls, every cut position, and four layouts: text on the role chunk, text and a call in one delta, two calls in one delta, the finish on the last delta |
-| A recorded stream reassembles the same when its deltas are cut again | each of the 51 saved streams, cut at random places |
+| A recorded stream reassembles the same when its deltas are cut again | each saved stream (51 at that time), cut at random places |
 | Framing does not change the result | CRLF, CR, a byte order mark, comment lines, other fields, `data:` without the space, data split over lines |
-| The runner reads the same stream however the bytes arrive | each of the 51 saved streams, split at random byte positions; in the 15 streams that have characters of several bytes, always also inside one |
+| The runner reads the same stream however the bytes arrive | each saved stream (51 at that time), split at random byte positions; in the 15 streams (at that time) that have characters of several bytes, always also inside one |
 | No text crashes the checker | any text |
 | No JSON crashes the checker | any JSON values as events |
 | One wrong value anywhere does not crash the checker | a valid stream with one value replaced by any JSON value |
@@ -48,7 +48,7 @@ No recorded stream of Ollama or llama.cpp has any of the three shapes.
 
 ## 3. Zoo faults
 
-The zoo can now change a saved answer in 31 ways, in four groups:
+In week 7 the zoo could change a saved answer in 31 ways, in four groups (week 10 added a seventh other fault, `harmony-in-content`):
 
 | Group | Count | The checker must |
 |---|---|---|
@@ -63,47 +63,52 @@ variations are CRLF line ends, `data:` without a space, comment lines between
 events, one character per delta, a whole tool call in one delta, and a final
 chunk with `usage` and empty `choices`.
 
-`tools/zoo_matrix.py` applies every fault to every saved transcript (51: the
-hand-made set and the recorded Ollama and llama.cpp sets) and checks the
+`tools/zoo_matrix.py` applies every fault to every saved transcript (51 at that
+time: the hand-made set and the recorded Ollama and llama.cpp sets) and checks the
 reaction. Two rules decide what is counted:
 
 - A fault that leaves the events of a transcript as they were is not counted for it. A tool-call fault does nothing to a plain chat answer. The three variations that only change how events are written (`crlf`, `no-space`, `pings`) are counted when the text changes; they never change an event.
 - `wrong-finish-reason` is not counted for the two transcripts of a named `tool_choice`: there `stop` is what OpenAI itself sends.
 
+The table is the tool's output of today, so it is not the week-7 count. Week 10
+added the fault `harmony-in-content` and 13 recorded gpt-oss answers: 32 faults
+on 64 transcripts. In week 7 it was 31 faults on 51 transcripts, 906 of 906.
+
 | Fault | The checker must | Transcripts it changes | Reacts as it should |
 |---|---|---|---|
-| `args-as-object` | add `tool.arguments_not_string` as a fail | 20 | 20 |
-| `args-object-stream` | fail with its rule | 20 | 20 |
-| `args-truncated` | add `tool.arguments_invalid_json` as a fail | 20 | 20 |
-| `bad-json` | fail with its rule | 51 | 51 |
+| `args-as-object` | add `tool.arguments_not_string` as a fail | 27 | 27 |
+| `args-object-stream` | fail with its rule | 27 | 27 |
+| `args-truncated` | add `tool.arguments_invalid_json` as a fail | 27 | 27 |
+| `bad-json` | fail with its rule | 64 | 64 |
 | `calls-glued` | add `tool.arguments_invalid_json` as a fail | 4 | 4 |
-| `content-after-finish` | fail with its rule | 51 | 51 |
-| `crlf` | say nothing new | 51 | 51 |
-| `data-after-done` | fail with its rule | 51 | 51 |
-| `id-late` | warn, not fail | 20 | 20 |
-| `id-repeated` | warn, not fail | 14 | 14 |
-| `index-from-one` | warn, not fail | 20 | 20 |
+| `content-after-finish` | fail with its rule | 64 | 64 |
+| `crlf` | say nothing new | 64 | 64 |
+| `data-after-done` | fail with its rule | 64 | 64 |
+| `harmony-in-content` | add `tool.markup_in_content` as a fail | 27 | 27 |
+| `id-late` | warn, not fail | 27 | 27 |
+| `id-repeated` | warn, not fail | 21 | 21 |
+| `index-from-one` | warn, not fail | 27 | 27 |
 | `interleaved` | warn, not fail | 3 | 3 |
-| `markup-in-content` | add `tool.markup_in_content` as a fail | 20 | 20 |
+| `markup-in-content` | add `tool.markup_in_content` as a fail | 27 | 27 |
 | `merged-calls` | fail with its rule | 4 | 4 |
-| `name-late` | warn, not fail | 20 | 20 |
-| `name-repeated` | warn, not fail | 14 | 14 |
-| `no-done` | fail with its rule | 51 | 51 |
-| `no-finish` | fail with its rule | 51 | 51 |
-| `no-function-key` | warn, not fail | 20 | 20 |
-| `no-id` | warn, not fail | 20 | 20 |
-| `no-index` | fail with its rule | 20 | 20 |
-| `no-role` | warn, not fail | 51 | 51 |
-| `no-space` | say nothing new | 51 | 51 |
-| `no-type` | warn, not fail | 20 | 20 |
-| `one-character-deltas` | say nothing new | 50 | 50 |
-| `pings` | say nothing new | 51 | 51 |
+| `name-late` | warn, not fail | 27 | 27 |
+| `name-repeated` | warn, not fail | 21 | 21 |
+| `no-done` | fail with its rule | 64 | 64 |
+| `no-finish` | fail with its rule | 64 | 64 |
+| `no-function-key` | warn, not fail | 27 | 27 |
+| `no-id` | warn, not fail | 27 | 27 |
+| `no-index` | fail with its rule | 27 | 27 |
+| `no-role` | warn, not fail | 64 | 64 |
+| `no-space` | say nothing new | 64 | 64 |
+| `no-type` | warn, not fail | 27 | 27 |
+| `one-character-deltas` | say nothing new | 63 | 63 |
+| `pings` | say nothing new | 64 | 64 |
 | `tail-leaked` | add `tool.arguments_invalid_json` as a fail | 4 | 4 |
-| `usage-chunk` | say nothing new | 51 | 51 |
-| `whole-calls` | say nothing new | 14 | 14 |
-| `wrong-finish-reason` | add `finish_reason.mismatch` as a warn | 18 | 18 |
-| `wrong-object` | fail with its rule | 51 | 51 |
-| **Total** | | **906** | **906** |
+| `usage-chunk` | say nothing new | 64 | 64 |
+| `whole-calls` | say nothing new | 21 | 21 |
+| `wrong-finish-reason` | add `finish_reason.mismatch` as a warn | 24 | 24 |
+| `wrong-object` | fail with its rule | 64 | 64 |
+| **Total** | | **1193** | **1193** |
 
 The test suite compares this table with the tool's output, so it cannot go
 stale without a test failing.
@@ -318,7 +323,7 @@ reviewers), 1 more added by a second reviewer. What changed:
 - The event reader accepted an event with no blank line after it, and ignored a bare `data` line (section 2).
 - `calls-glued` did not fail a run when the answer ended with `finish_reason: length`. Fixed in the arguments check.
 - Seven zoo faults crashed on legal streams in which the id, the name or the arguments arrive on a later delta. `bad-json` did nothing on a stream of one chunk and could also remove the finish. `crlf` broke a stream that already used CRLF. `whole-calls` dropped an id that arrived late. All fixed, with a test over every fault and four unusual layouts.
-- The detection table counted a transcript as changed when only the spacing of its JSON changed (934 then; 902 for the 30 faults of that moment, 906 now for 31), accepted any new failure as the right reaction, and was not compared with this document. Fixed.
+- The detection table counted a transcript as changed when only the spacing of its JSON changed (934 then; 902 for the 30 faults of that moment, 906 for 31 when this document was written), accepted any new failure as the right reaction, and was not compared with this document. Fixed.
 - The byte-split property never cut inside a character, in 3,000 examples. It now always does where the stream has one. I checked it by making the reader decode each piece on its own: the property fails.
 - The default run did not reach every saved stream or every fault. Those properties now run once for each.
 - The generated streams had one layout. Four layouts were added, and single tests for the shapes they still cannot show (tool-call data after the finish, two names under one index, a second choice).

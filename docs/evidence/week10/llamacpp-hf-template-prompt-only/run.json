@@ -1,0 +1,182 @@
+{
+ "tool_version": "0.2.0",
+ "base_url": "http://127.0.0.1:8081/v1",
+ "model": "gpt-oss-20b",
+ "verdicts": [
+  {
+   "fixture": "plain-chat",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "line 21: reference has '[{\"type\": \"text\", \"text\": ', server has ''; line 21: reference has '}]', server has ''"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 # Week 3 findings: triage
 
-Measured on 2026-12-02 on a MacBook Pro (Apple M5 Pro, 48 GB).
+Measured on 2026-12-02 on one Mac with Apple Silicon.
 
 - Model: Qwen 3.5 4B. The plan named the 27B model; it was not downloaded, so nothing here is about it.
 - Servers: llama.cpp 1.1.0 (Homebrew) with `Qwen3.5-4B-Q4_K_M.gguf`; Ollama 0.40.19 with `qwen3.5:4b`.

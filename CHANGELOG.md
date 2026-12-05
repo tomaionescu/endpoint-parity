@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0 (2026-12-05)
+
+New:
+
+- `--reference harmony` (after `uv sync --extra harmony`): OpenAI's harmony library, `openai-harmony`, as the prompt reference for gpt-oss. Text, then token ids on llama.cpp. Its only option is `reasoning_effort` (`low`, `medium` or `high`). It downloads a 3.6 MB vocabulary on first use, or reads it from `TIKTOKEN_ENCODINGS_BASE`.
+- `parity.date_adopted`: when the server's prompt has a `Current date:` line, the harmony reference is rendered with the same date, and one `(all)` line says so. `skipped`, or `warn` when the date is more than one day from today.
+- `tool.markup_in_content` also fires on gpt-oss markup: `<|channel|>`, `<|message|>`, `<|call|>`, `<|constrain|>`, and `to=functions.` at the start of the text or after whitespace.
+- A zoo fault `harmony-in-content` that writes each call into `content` the way gpt-oss writes it. 32 faults now.
+- Recorded answers of gpt-oss-20b on llama.cpp build b12774, in `zoo/transcripts/llamacpp-b12774-gpt-oss-20b-mxfp4`.
+- A GitHub Action (`action.yml` at the repository root): runs `parity check` against an endpoint started in the job, writes the report to the job summary, and posts or updates one comment on the pull request; only a comment by the bot named in `comment-author` is updated. See [README.md, Run it in CI](README.md#run-it-in-ci).
+  Not yet run on GitHub; tested against mock servers. The tag `v0.3.0` does not exist until the self-test's first green run on GitHub; until then, use the commit SHA.
+- `tools/harmony_vs_template.py`: compares the harmony library with the gpt-oss chat template, no server.
+- Measured on llama.cpp with gpt-oss-20b: 7 of 13 prompts equal with `--reference harmony`, 12 of 13 with the chat template, and a named `tool_choice` not applied. See [docs/week10-findings.md](docs/week10-findings.md).
+
+Changes that affect existing users:
+
+- A `content` that contains `to=functions.` (at the start or after whitespace) or one of the four gpt-oss markers is now a `tool.markup_in_content` failure.
+- `--reference harmony` means the harmony library. A tokenizer folder named `harmony` must be given as `./harmony`.
+
 ## 0.2.0 (2026-12-05)
 
 New:

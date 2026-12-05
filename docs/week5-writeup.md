@@ -1,7 +1,7 @@
 # Ollama's Qwen 3.5 prompt, compared with the model's own template
 
 Status: draft. It is in this repository only and was not posted anywhere else. Measured on 2026-12-02 and 2026-12-03 on Ollama
-0.40.19, one MacBook Pro (Apple M5 Pro, 48 GB). Ollama's `main` branch at
+0.40.19, one Mac with Apple Silicon. Ollama's `main` branch at
 commit `a80c70c30` (2026-12-02) was read, not run; the code in question is the
 same there.
 

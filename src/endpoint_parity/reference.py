@@ -10,6 +10,7 @@ import copy
 import json
 import re
 from dataclasses import dataclass
+from datetime import date as _date
 from pathlib import Path
 
 from .fixture import Fixture
@@ -220,6 +221,123 @@ class MistralReference:
             try:
                 return repr(self.tokenizer.instruct_tokenizer.tokenizer.id_to_piece(token))
             except Exception:  # a server id the reference vocabulary does not have (another model's tokenizer)
+                return f"<id {token}>"
+        return " ".join(piece(token) for token in tokens)
+
+
+def _harmony_text(content) -> str:
+    """A message's content as harmony takes it: text only."""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list) and all(isinstance(p, dict) and p.get("type") == "text" and isinstance(p.get("text"), str)
+                                         for p in content):
+        return "".join(p["text"] for p in content)
+    raise ValueError("harmony takes text content only")
+
+
+class HarmonyReference:
+    """OpenAI's harmony renderer (openai-harmony) as the reference for gpt-oss. Text first, then token ids."""
+
+    # shortcut: triage cannot read a harmony call left as text, add it when a server is seen doing that.
+    call_layout = None
+    EFFORTS = ("low", "medium", "high")
+    _DATE = re.compile(r"\nCurrent date: (\d{4}-\d{2}-\d{2})\n")
+
+    def __init__(self, reasoning_effort: str = "medium"):
+        try:
+            import openai_harmony
+        except ImportError as err:
+            raise ValueError("a harmony reference needs the harmony extra: pip install 'endpoint-parity[harmony]'") from err
+        if reasoning_effort not in self.EFFORTS:
+            raise ValueError(f"reasoning_effort must be one of {', '.join(self.EFFORTS)}, not {reasoning_effort!r}")
+        self.h = openai_harmony
+        self.effort = reasoning_effort
+        self._ids = {}  # rendered text -> the ids harmony rendered it as
+        # Sent to llama.cpp's render route as chat_template_kwargs; medium is both sides' default.
+        self.template_options = {} if reasoning_effort == "medium" else {"reasoning_effort": reasoning_effort}
+        try:
+            self.encoding = openai_harmony.load_harmony_encoding(openai_harmony.HarmonyEncodingName.HARMONY_GPT_OSS)
+        except Exception as err:  # HarmonyError when the vocabulary cannot be downloaded or read
+            raise ValueError("harmony: cannot load the o200k vocabulary (downloaded once, 3.6 MB, or read from "
+                             f"$TIKTOKEN_ENCODINGS_BASE): {err}") from err
+
+    def prompt(self, fx: Fixture, date: str | None = None) -> str:
+        h = self.h
+        system = h.SystemContent.new().with_reasoning_effort(h.ReasoningEffort(self.effort.capitalize()))
+        if date:
+            system = system.with_conversation_start_date(date)
+        out = [h.Message.from_role_and_content(h.Role.SYSTEM, system)]
+        messages = fx.messages
+        developer, instructions = h.DeveloperContent.new(), messages[0].get("role") in ("system", "developer")
+        if instructions:  # what harmony calls the developer message is the API's system prompt
+            developer = developer.with_instructions(_harmony_text(messages[0].get("content")))
+            messages = messages[1:]
+        if fx.tools:
+            developer = developer.with_function_tools([
+                h.ToolDescription.new(t["function"]["name"], t["function"].get("description") or "", t["function"].get("parameters"))
+                for t in fx.tools])
+        if instructions or fx.tools:
+            out.append(h.Message.from_role_and_content(h.Role.DEVELOPER, developer))
+        names, last = {}, None  # tool_call_id -> function name; the last call's name
+        for at, message in enumerate(messages):
+            role, text = message.get("role"), _harmony_text(message.get("content"))
+            if role == "user":
+                out.append(h.Message.from_role_and_content(h.Role.USER, text))
+            elif role == "assistant":
+                calls = message.get("tool_calls") or []
+                if text and calls:
+                    raise ValueError("an assistant message with both text and tool calls has no single harmony channel")
+                if not calls and at == len(messages) - 1:
+                    raise ValueError("harmony cannot continue a final assistant message (a prefill)")
+                reasoning = message.get("reasoning_content") or message.get("reasoning") or message.get("thinking")
+                if reasoning:
+                    out.append(h.Message.from_role_and_content(h.Role.ASSISTANT, reasoning).with_channel("analysis"))
+                for call in calls:
+                    last, arguments = call["function"]["name"], call["function"]["arguments"]
+                    names[call.get("id")] = last
+                    if not isinstance(arguments, str):
+                        arguments = json.dumps(arguments, ensure_ascii=False)
+                    # The arguments as sent: harmony's content is text. <|constrain|>json as in the cookbook's rendered calls.
+                    out.append(h.Message.from_role_and_content(h.Role.ASSISTANT, arguments).with_channel("commentary")
+                               .with_recipient("functions." + last).with_content_type("<|constrain|>json"))
+                if not calls:
+                    out.append(h.Message.from_role_and_content(h.Role.ASSISTANT, text).with_channel("final"))
+            elif role == "tool":
+                call_id = message.get("tool_call_id")
+                name = last if call_id is None else names.get(call_id)
+                if name is None:
+                    raise ValueError("a tool message with no earlier tool call" + ("" if call_id is None else f" of id {call_id!r}"))
+                out.append(h.Message.from_author_and_content(h.Author.new(h.Role.TOOL, "functions." + name), text)
+                           .with_channel("commentary").with_recipient("assistant"))
+            else:
+                raise ValueError(f"a {role!r} message after the first message has no place in harmony")
+        ids = self.encoding.render_conversation_for_completion(h.Conversation.from_messages(out), h.Role.ASSISTANT)
+        text = self.encoding.decode_utf8(ids)
+        self._ids[text] = ids
+        return text
+
+    def server_date(self, prompt: str) -> str | None:
+        """The date in the server's system message, if it is a real date."""
+        found = self._DATE.search(prompt.split("<|end|>", 1)[0])
+        try:
+            return found and _date.fromisoformat(found[1]).isoformat()
+        except ValueError:
+            return None
+
+    def context(self, fx: Fixture) -> dict:
+        return {"markers": sorted(self.encoding.special_tokens_set), "bos": None, "generation_prompt": "<|start|>assistant"}
+
+    def tokens(self, text: str) -> list[int]:
+        # The rendered ids, not the text encoded again: a user who types "<|end|>" gets it as text, not as the marker.
+        return self._ids.get(text) or self.encoding.encode(text, allowed_special="all")
+
+    def show(self, tokens: list[int]) -> str:
+        def piece(token: int) -> str:
+            try:
+                return repr(self.encoding.decode([token]))
+            except Exception:  # an id outside the vocabulary
                 return f"<id {token}>"
         return " ".join(piece(token) for token in tokens)
 

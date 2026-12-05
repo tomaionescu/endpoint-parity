@@ -8,7 +8,7 @@ model. They build the prompt and parse the model's output back into structured
 `tool_calls`. When that goes wrong the request still returns HTTP 200. The only
 symptom is an agent that loops, or a tool call printed as text.
 
-**Status: version 0.2.0, week 9 of a 12-week plan. Early and incomplete.** See [What works today](#what-works-today), [DESIGN.md](DESIGN.md) for how it decides and what was measured, and [LIMITATIONS.md](LIMITATIONS.md) for what it cannot tell you.
+**Status: version 0.3.0, week 10 of a 12-week plan. Early and incomplete.** See [What works today](#what-works-today), [DESIGN.md](DESIGN.md) for how it decides and what was measured, and [LIMITATIONS.md](LIMITATIONS.md) for what it cannot tell you.
 
 ## Try it in one minute, without a model
 
@@ -153,6 +153,25 @@ servers disagree about so far: one that ends with a tool call. It is not in the
 default set because no answer is agreed to be right. It sends no chat request,
 so it needs `--reference`.
 
+### gpt-oss
+
+gpt-oss has two references, both from OpenAI. As this tool feeds a chat request to each, they render 7 of 14 fixtures differently:
+
+```bash
+uv sync --extra harmony
+uv run parity check --base-url http://localhost:8080/v1 --model gpt-oss-20b --reference harmony
+uv run --extra reference parity check --base-url http://localhost:8080/v1 --model gpt-oss-20b --reference path/to/gpt-oss-tokenizer-files
+```
+
+- `--reference harmony` renders with OpenAI's harmony library, `openai-harmony`. Its only option is `--reference-options '{"reasoning_effort": "low"}'` (`low`, `medium` or `high`; default `medium`).
+- `--reference path/to/gpt-oss-tokenizer-files` renders with the chat template OpenAI publishes on Hugging Face, as for any other model.
+- The two differ in four ways: the developer message ending, past tool calls, tool results, and nested tool parameters ([KNOWN-BUGS.md](KNOWN-BUGS.md#openai-references-for-gpt-oss)). With the GGUF file measured, llama.cpp's prompt equals the template's on 12 of 13 fixtures. So with `--reference harmony` a `fail` on these lines is a difference between the two references, not shown to be a server fault.
+- The library downloads a 3.6 MB vocabulary on first use and caches it. To work offline, put `o200k_base.tiktoken` in a folder and set `TIKTOKEN_ENCODINGS_BASE` to that folder.
+- PyPI has no `openai-harmony` wheel for Intel Macs; there it is built from source, which needs Rust.
+- Harmony writes no date unless given one; the template writes today's. When the server's prompt has a `Current date:` line, the reference is rendered with the same date and one `parity.date_adopted` line says so (`skipped`, or `warn` when the date is more than one day from today). The date itself is not compared.
+
+Measured once, on llama.cpp build b12774 with gpt-oss-20b: 7 of 13 prompts equal with `--reference harmony`, 12 of 13 with the template ([docs/week10-findings.md](docs/week10-findings.md)).
+
 ## Serving fault or model fault
 
 With `--reference`, a fixture that expects a tool call and whose answer has no
@@ -179,7 +198,7 @@ text, `serving:` or `model:`; it is not an outcome of its own.
 Not triaged: an ignored forced `tool_choice`, a call to another offered tool, and
 an answer cut off at `max_tokens` ([src/endpoint_parity/triage.py](src/endpoint_parity/triage.py)).
 Only the `<tool_call>` formats of Qwen and Hermes-style templates are parsed so
-far; other formats get `skipped`.
+far; other formats get `skipped`, a gpt-oss call left as text included.
 
 ## What the outcomes mean
 
@@ -199,9 +218,11 @@ adds who caused a missing tool call, when that can be shown: its text starts wit
 - 13 fixtures: plain chat, a system prompt, tool calls (auto, required, named, nested arguments, non-ASCII arguments, parallel), tool results sent back as a string and as content parts, a tool description with `<`, `>` and `&`, a past tool call with nested arguments, and a past tool call with reasoning before it.
 - Each fixture runs non-streamed and streamed. The raw stream is read chunk by chunk, not through an SDK.
 - 9 stream rules that fail a run (`S001` to `S004` and `S007` to `S011`) and 10 client-compat warnings (`C001` to `C010`), each with its source: [docs/stream-rules.md](docs/stream-rules.md).
-- The bug zoo with 31 injectable changes: 9 that break a stream rule, 10 that trigger a client warning, 6 that are legal and must change nothing, 6 others. Each is applied to every saved answer as a test ([table](docs/week7-findings.md#3-zoo-faults)).
+- The bug zoo with 32 injectable changes: 9 that break a stream rule, 10 that trigger a client warning, 6 that are legal and must change nothing, 7 others. Each is applied to every saved answer as a test ([table](docs/week7-findings.md#3-zoo-faults)).
 - Property tests for the stream checker: a message must come out the same however the stream is cut ([week 7](docs/week7-findings.md#2-property-tests)).
-- Prompt parity against the reference template, for llama.cpp and Ollama, and against mistral-common for llama.cpp.
+- Prompt parity against the reference template, for llama.cpp and Ollama, against mistral-common for llama.cpp, and against OpenAI's harmony library for gpt-oss ([gpt-oss](#gpt-oss)).
+- Tool-call markup in `content` is also found in the gpt-oss form (`<|channel|>`, `<|message|>`, `<|call|>`, `<|constrain|>`, `to=functions.`).
+- A GitHub Action that runs the check and posts the report on the pull request; not yet run on GitHub ([Run it in CI](#run-it-in-ci)).
 - Triage of a missing tool call into serving fault or model fault.
 - A prompt difference explained in words.
 - A per-release log of prompt parity for Ollama ([WATCH.md](WATCH.md)).
@@ -267,7 +288,7 @@ Details in [docs/week6-findings.md](docs/week6-findings.md).
 - A spec rule fails the run: the stream breaks the OpenAI API description or cannot be put back together.
 - A compat rule only warns: the stream is allowed, but a named client mishandles it. The warning names the client and its version and links the source lines, for example `stream.C001` for a function name sent twice, which openai-python 3.62.2 joins into `get_weatherget_weather`.
 - Clients examined: openai-python, openai-node, the Vercel AI SDK, LangChain, LiteLLM (seven packages; six are behind a rule). `tools/client_check.py` reruns 18 of the 19 claims against the real library, on its plain streaming helper; the findings say what that leaves out.
-- Validating 10,000 chunks takes 25.7 to 28.5 ms (recorded and hand-made streams) on an Apple Silicon Mac with Python 3.14 (`uv run python tools/bench_stream.py`, 2026-12-05).
+- Validating 10,000 chunks takes 25.7 to 28.5 ms (recorded and hand-made streams) on one Mac with Apple Silicon, with Python 3.14 (`uv run python tools/bench_stream.py`, 2026-12-05).
 - The recorded Ollama 0.40.19 and llama.cpp 1.1.0 streams trigger no compat warning.
 
 ## Watching upstream releases
@@ -290,36 +311,29 @@ uv run --extra reference python tools/watch.py --reference path/to/tokenizer-fil
 
 ## Run it in CI
 
-A GitHub Actions job that starts your server, checks it and keeps the report.
-Version 0.2.0 is not on PyPI, so the job installs from a checkout of this repository: replace the
-two `your-...` placeholders with your server command and model name. This
-example has not been run on a hosted runner.
+The repository is also a GitHub Action. It runs `parity check` against an
+endpoint you started earlier in the same job, writes the report to the job
+summary, and posts it as a comment on the pull request.
 
 ```yaml
 name: endpoint parity
-
-on: [push, workflow_dispatch]
-
+on: [pull_request, workflow_dispatch]
 permissions:
   contents: read
-
+  pull-requests: write
 jobs:
   parity:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-        with:
-          repository: tomaionescu/endpoint-parity
-          path: endpoint-parity
-      - uses: astral-sh/setup-uv@v10.4.2
       - name: Start the endpoint
         run: |
           your-server-command --port 8080 &
           for i in $(seq 90); do curl -sf http://127.0.0.1:8080/v1/models && break; sleep 2; done
-      - name: Check the endpoint
-        env:
-          PARITY_API_KEY: ${{ secrets.PARITY_API_KEY }}
-        run: uv run --project endpoint-parity parity check --base-url http://127.0.0.1:8080/v1 --model your-model --out parity-out
+      - uses: tomaionescu/endpoint-parity@v0.3.0
+        with:
+          base-url: http://127.0.0.1:8080/v1
+          model: your-model
+          api-key: ${{ secrets.PARITY_API_KEY }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -327,12 +341,34 @@ jobs:
           path: parity-out
 ```
 
-The check step fails the job on exit code 1 (a failure) or 2 (bad arguments, no
-answer, or the endpoint rejected every request). The report is uploaded when one
-was written: a run that exits 2 because of bad arguments or because every
-request was rejected leaves no report. Add `--extra reference` after
-`uv run` and `--reference path/to/tokenizer-files` to the command for prompt
-parity; the tokenizer files must then be in the job.
+The `v0.3.0` tag is created after the self-test's first green run on GitHub. Until it exists, use the commit SHA in its place.
+
+Replace the two `your-...` placeholders with your server command and model name.
+
+| Input | Required | Default | What it does |
+|---|---|---|---|
+| `base-url` | yes | | The endpoint, for example `http://127.0.0.1:8080/v1` |
+| `model` | yes | | The model name the endpoint expects |
+| `api-key` | no | `""` | API key, if the endpoint needs one. Only the check step gets it, as `PARITY_API_KEY` |
+| `reference` | no | `""` | Passed as `--reference` (a tokenizer directory, `mistral:VERSION` or `harmony`); turns on prompt parity |
+| `reference-options` | no | `""` | Passed as `--reference-options` (a JSON object) |
+| `extras` | no | `""` | Optional dependencies to install, separated by spaces: `reference`, `mistral`, `harmony` |
+| `out` | no | `parity-out` | Report directory, relative to the workspace |
+| `comment` | no | `"true"` | `"true"` to post or update the pull-request comment |
+| `github-token` | no | `${{ github.token }}` | Used only for the comment |
+| `comment-author` | no | `github-actions[bot]` | Login of the bot that posts the comment with `github-token`; only its own comment is updated |
+
+Outputs: `exit-code` (0, 1 or 2, as for `parity check`) and `report` (the path of `report.md`).
+
+- The step posts one comment per pull request and updates it on later runs. The job fails on exit code 1 or 2, after the comment is posted.
+- Only a comment whose author is the bot named in `comment-author` is updated. A comment that someone else starts with the same hidden marker, `<!-- endpoint-parity -->`, is left alone. With a GitHub App token, set `comment-author` to the app's bot login. With a personal access token the author is not a bot, so each run posts a new comment.
+- On a pull request from a fork the token is read-only. The report is then in the job summary only, and a warning says so. The same holds for Dependabot.
+- Do not switch the workflow to `pull_request_target` to get the comment on forks: the job would start a server from the fork's code with a write token and your secrets.
+- A problem with the comment or the job summary never changes the job result. It shows as a warning, and the job result is still the check's exit code.
+- Pin a commit SHA instead of the tag if you want this repository's code not to move. Its dependencies still move: they are resolved when the job runs, in a step that holds your API key.
+- For prompt parity, add `reference: path/to/tokenizer-files` and `extras: reference`; the tokenizer files must then be in the job. For gpt-oss, `reference: harmony` and `extras: harmony`.
+
+What was run: nothing on GitHub yet. The self-test in `.github/workflows/action-selftest.yml` starts the bug zoo and runs the Action from this repository (`uses: ./`), once clean and once with a fault; its first run will be on the push of this version. The comment path is tested here against mock servers only (`tests/test_action.py`, `tests/test_comment.py`). The Action has not been run against a real model server.
 
 ## How this differs from Model Serving Minefield
 
@@ -346,11 +382,12 @@ tool calls, and attribution of a failure to the server or the model.
 ## Development
 
 ```bash
-uv run --extra reference --extra mistral pytest
-HYPOTHESIS_PROFILE=explore uv run --extra reference --extra mistral pytest tests/test_properties.py   # 3,000 random examples per property, 60 per saved stream or fault
+uv run --extra reference --extra mistral --extra harmony pytest
+HYPOTHESIS_PROFILE=explore uv run --extra reference --extra mistral --extra harmony pytest tests/test_properties.py   # 3,000 random examples per property, 60 per saved stream or fault
 uv run python tools/zoo_matrix.py   # every zoo fault on every saved answer
 uv run --extra mistral python tools/mistral_effect.py URL URL_WITH_OVERRIDE docs/evidence/mistral   # the Mistral output and prefill measurements; needs two running llama.cpp servers
 python tools/synth_transcripts.py   # regenerate the hand-made transcripts
+uv run --extra reference --extra harmony python tools/harmony_vs_template.py path/to/gpt-oss-tokenizer-files OUT.json   # harmony against the gpt-oss chat template, no server
 uv run --extra reference python tools/aa_runs.py URL MODEL 5 [path/to/tokenizer-files]   # run the core fixtures 5 times against one endpoint; prints requests, wall time and whether the verdicts agree (the detail text is not compared)
 uv run python tools/power.py   # the pooled Fisher exact test arithmetic the roadmap planned; nothing is measured
 uv run python tools/rate_sim.py   # simulated false-alarm rate and power of `parity compare`; no network, about 30 seconds
@@ -359,7 +396,7 @@ uv run python tools/aa_rate.py --server-cmd "llama-server -m FILE --port 8081 --
 
 The tests that compare with a real tokenizer run only when `PARITY_REFERENCE_DIR` names a directory with a model's
 tokenizer files (they were written for Qwen 3.5); without it they are skipped. The Mistral tests are skipped without
-the `mistral` extra.
+the `mistral` extra, and the harmony tests without the `harmony` extra or without the vocabulary download.
 
 `tools/power.py`, `tools/rate_sim.py` and `tools/aa_rate.py` import the package, so run them with `uv run python`, not a bare `python`.
 

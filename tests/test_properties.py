@@ -459,7 +459,7 @@ def test_every_zoo_fault_changes_a_saved_transcript_and_the_checker_reacts_as_it
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     rows = module.matrix()
-    assert sorted(fault for fault, *_ in rows) == sorted(zoo.FAULTS) and len(rows) == 31
+    assert sorted(fault for fault, *_ in rows) == sorted(zoo.FAULTS) and len(rows) == 32
     assert [(fault, changed, right) for fault, _, changed, right in rows if changed == 0 or right != changed] == []
     findings = (Path(__file__).parent.parent / "docs" / "week7-findings.md").read_text(encoding="utf-8")
     assert module.table(rows) in findings  # the document shows these numbers, so it cannot go stale

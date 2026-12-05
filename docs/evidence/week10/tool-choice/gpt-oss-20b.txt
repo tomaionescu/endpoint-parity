@@ -1,0 +1,28 @@
+| tool_choice | seed | finish_reason | calls | content | last sentence of the reasoning |
+|---|---|---|---|---|---|
+| absent | 0 | stop | none | text | No function needed. |
+| absent | 1 | stop | none | text | No function needed. |
+| absent | 2 | stop | none | text | No function needed. |
+| auto | 0 | stop | none | text | No function needed. |
+| auto | 1 | stop | none | text | No function needed. |
+| auto | 2 | stop | none | text | No function needed. |
+| none | 0 | stop | none | text | No function needed. |
+| none | 1 | stop | none | text | No function needed. |
+| none | 2 | stop | none | text | No function needed. |
+| required | 0 | tool_calls | get_weather | empty | No function needed. |
+| required | 1 | tool_calls | get_weather | empty | No function needed. |
+| required | 2 | tool_calls | get_weather | empty | No function needed. |
+| named get_time | 0 | tool_calls | get_weather | empty | No function needed. |
+| named get_time | 1 | tool_calls | get_weather | empty | No function needed. |
+| named get_time | 2 | tool_calls | get_weather | empty | No function needed. |
+| named get_weather | 0 | tool_calls | get_weather | empty | No function needed. |
+| named get_weather | 1 | tool_calls | get_weather | empty | No function needed. |
+| named get_weather | 2 | tool_calls | get_weather | empty | No function needed. |
+
+apply-template, auto: 724 characters, sha256 dd30e28fc0fb223b79570a9b01567a29521549330e98eee517136e92c871fc49
+apply-template, required: 724 characters, sha256 dd30e28fc0fb223b79570a9b01567a29521549330e98eee517136e92c871fc49
+apply-template, named get_time: 724 characters, sha256 dd30e28fc0fb223b79570a9b01567a29521549330e98eee517136e92c871fc49
+All three prompts identical: True
+
+The prompt for `auto`:
+"<|start|>system<|message|>You are ChatGPT, a large language model trained by OpenAI.\nKnowledge cutoff: 2024-06\nCurrent date: 2026-12-05\n\nReasoning: medium\n\n# Valid channels: analysis, commentary, final. Channel must be included for every message.\nCalls to these tools must go to the commentary channel: 'functions'.<|end|><|start|>developer<|message|># Tools\n\n## functions\n\nnamespace functions {\n\n// Get the current weather for a city.\ntype get_weather = (_: {\n// City name\ncity: string,\nunit?: \"celsius\" | \"fahrenheit\",\n}) => any;\n\n// Get the current local time for a city.\ntype get_time = (_: {\ncity: string,\n}) => any;\n\n} // namespace functions<|end|><|start|>user<|message|>Tell me about Lisbon.<|end|><|start|>assistant"

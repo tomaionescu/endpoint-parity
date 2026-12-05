@@ -1,11 +1,11 @@
 # Known differences and bugs
 
 What this tool has shown so far, each with the fixture that shows it and the
-upstream report if there is one. Checked on 2026-12-03. "Open" and "closed"
-are the upstream issue's state on that day.
+upstream report if there is one. Checked on 2026-12-03; the gpt-oss rows on 2026-12-05. "Open" and
+"closed" are the upstream issue's state on that day.
 
 A row here is something measured on one model on one machine: Qwen 3.5 4B,
-or where the row says so, one GGUF file of Mistral 7B Instruct v0.3. It is not
+or where the row says so, one GGUF file of Mistral 7B Instruct v0.3 or of gpt-oss-20b. It is not
 a claim about other models or other files.
 
 ## Ollama
@@ -34,9 +34,34 @@ a claim about other models or other files.
 | The same file as downloaded: its built-in template has user and assistant turns only. Tool definitions are left out of the prompt without an error; a conversation with a tool result gets HTTP 400 | `--reference mistral:v3`, 0 of 9 core fixtures | 1.1.0 | not a llama.cpp bug: the template comes from the file. A question about function calling on the file's page (2025-03-31) has no answer |
 | Mistral 7B Instruct v0.3, prefilled answer: the start of the assistant's answer is appended to the prompt with no space (`[/INST]The`); Mistral's tokenizer and template put one (`[/INST] The`). With the `prepend_scheme` override one token differs (`The` for `▁The`); without it that token is equal (the added space hides the difference) and the fixture fails on the extra space token after `[INST]` instead. The chat route runs the same prompt | fixture `mistral/mistral-prefill`; [prefill.json](docs/evidence/mistral/prefill.json) | 1.1.0 | no report found (title searches for "prefill" in issues and pull requests). Not measured: whether the answer changes. One fixture on one model |
 | With `--skip-chat-parsing` the tool call comes back as text in `content` | triage, [week 3](docs/week3-findings.md) | 1.1.0 | not a bug: the flag turns the output parser off |
+| gpt-oss-20b (`ggml-org/gpt-oss-20b-GGUF`, MXFP4): a `tool_choice` that names a function is not applied. A call is forced, but to any offered tool: every answer to the one `tool-named` request called `get_weather` when `get_time` was named (one request at `temperature: 0`, repeated; 5 answers saved). The prompt is the same as with `auto`. In the source, the gpt-oss parser builds its grammar from every tool and does not read the named one | fixture `tool-named`, chat checks; [week 10](docs/week10-findings.md#why-tool-named-gets-the-wrong-tool) | 1.1.0 (build 12774); the parser file is unchanged on `master` on 2026-12-05 | no issue of its own found. [33134](https://github.com/ggml-org/llama.cpp/issues/33134) (closed) is the same fault for Qwen 3.5, fixed in the qwen3-coder parser by PR [33701](https://github.com/ggml-org/llama.cpp/pull/33701), whose description names gpt-oss among the parsers that "use the same `foreach_function` loop". Not reported by this project. Qwen 3.5 4B on this build also ignored the name ([saved](docs/evidence/week10/tool-choice/qwen3.5-4b.txt)) |
+| gpt-oss-20b: a tool result sent as a list of text parts is written as their joined text, as a JSON string; the chat template, rendered through transformers, writes the list as JSON | fixture `tool-result-parts`, `--reference` the template; [week 10](docs/week10-findings.md#prompt-parity-both-references) | 1.1.0 (build 12774) | not reported. Not shown to be a fault: OpenAI's harmony library also writes the joined text, without quotes |
+
+## OpenAI references for gpt-oss
+
+OpenAI's harmony library (`openai-harmony` 0.0.8), given the messages this tool's adapter builds from
+a chat request, and the gpt-oss chat template on Hugging Face (`openai/gpt-oss-20b`, sha256
+`a4c9919c...8146`), rendered through transformers 5.25.0, give different text for the same
+conversation. Both come from OpenAI. No server is involved: `tools/harmony_vs_template.py` compares the two directly, on 7 of
+the 14 core and edge fixtures they differ ([week 10](docs/week10-findings.md#3-harmony-against-the-hugging-face-template)).
+With the GGUF file measured, llama.cpp's prompt equals the template's on 12 of 13 fixtures, so
+`--reference harmony` reports these as `fail` on 6 core fixtures.
+They are not shown to be a server bug.
+
+| What | First line that differs, harmony then the template | Fixtures |
+|---|---|---|
+| The developer message: the template writes `\n\n` before `<\|end\|>` | line 9 of `system-prompt`: `...at most five words.<\|end\|><\|start\|>user...`; `...at most five words.` | 1 |
+| Past tool calls: the template writes the content type `json`. The adapter gives harmony the content type `<\|constrain\|>json`, as the cookbook's rendered examples show it; the library writes whatever type it is given, so this row is a difference between the template and the cookbook, not the library's own choice | line 19 of `tool-history-reasoning`: `...commentary <\|constrain\|>json<\|message\|>...`; `...commentary json<\|message\|>...` | 5 |
+| Tool results: the template writes them through `tojson`, so a string result gets quotes and escaped inner quotes, and a list of parts is written as JSON | line 21 of `tool-result-string`: `...<\|message\|>{"temperature_c": 22, "sky": "clear"}<\|end\|>...`; `...<\|message\|>"{\"temperature_c\": 22, ...}"<\|end\|>...` | 4 |
+| Nested tool parameters: the template leaves out the field descriptions and runs the fields together; harmony writes each field on its own line | line 18 of `tool-nested-args`: `    // YYYY-MM-DD`; `date: ` | 2 |
+
+The fixture counts overlap: a fixture can show more than one difference. Not reported to OpenAI.
+
+One library version, one template file, 14 fixtures. Part of each difference may come from this tool's mapping or from transformers, not from OpenAI's files.
 
 ## Not measured
 
 - Whether any prompt difference above changes what the model answers, beyond the two cases in [the week 5 write-up](docs/week5-writeup.md) and the three Mistral prompts of [week 7](docs/week7-findings.md).
 - vLLM, SGLang, any hosted provider.
+- gpt-oss on Ollama, and any gpt-oss file other than the one above.
 - Mistral models on Ollama, and any Mistral GGUF file other than the one above.

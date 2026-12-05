@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from datetime import date
 
 import httpx
 
@@ -138,7 +139,7 @@ async def check(client: httpx.AsyncClient, base_url: str, model: str, fixtures: 
     if kind is None:
         return [Verdict("(all)", "render", "parity.no_render_route", "skipped",
                         "the server has no known route that returns the prompt it builds")]
-    verdicts = []
+    verdicts, days = [], set()
     for fx in fixtures:
         if hasattr(reference, "ids"):
             verdicts.append(await _by_ids(client, root, kind, model, fx, reference))
@@ -156,6 +157,11 @@ async def check(client: httpx.AsyncClient, base_url: str, model: str, fixtures: 
             said = f"HTTP {err.response.status_code}: {err.response.text[:200]}" if isinstance(err, httpx.HTTPStatusError) else f"{type(err).__name__}: {err}"
             verdicts.append(Verdict(fx.id, "render", "parity.render_failed", "skipped", f"{kind} render route: {said}"))
             continue
+        # A reference that prints no date unless given one takes the server's, so only its place and spelling are compared.
+        day = reference.server_date(got) if hasattr(reference, "server_date") else None
+        if day:
+            want = reference.prompt(fx, date=day)
+            days.add(day)
         outcome, detail = compare_prompts(want, got, messages=fx.messages, **reference.context(fx))
         verdicts.append(Verdict(fx.id, "render", "parity.prompt", outcome, detail))
         if outcome != "pass" or kind != "llamacpp":
@@ -169,4 +175,12 @@ async def check(client: httpx.AsyncClient, base_url: str, model: str, fixtures: 
         difference = first_difference(reference.tokens(want), server_tokens, context=8, show=reference.show)
         verdicts.append(Verdict(fx.id, "render", "parity.tokens", "fail" if difference else "pass",
                                 str(difference) if difference else ""))
+    if days:
+        today = date.today()
+        stale = [d for d in sorted(days) if abs((date.fromisoformat(d) - today).days) > 1]
+        detail = (f"the server's prompts carry {', '.join(repr('Current date: ' + d) for d in sorted(days))}; openai-harmony prints "
+                  "no date unless given one, so the reference was rendered with the same date and the date itself was not compared")
+        if stale:
+            detail += f"; {', '.join(stale)} is more than one day from today, {today.isoformat()}"
+        verdicts.append(Verdict("(all)", "render", "parity.date_adopted", "warn" if stale else "skipped", detail))
     return verdicts

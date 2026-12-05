@@ -54,17 +54,25 @@ def _call_deltas(chunk) -> list[dict]:
     return [tc for choice in chunk.get("choices") or [] for tc in (choice.get("delta") or {}).get("tool_calls") or []]
 
 
-def _markup_in_content(t: dict) -> dict:
-    """The parser fails and the model's raw call stays in content (vLLM #22975 class)."""
-    choice = t["nonstream"]["choices"][0]
-    calls = choice["message"].pop("tool_calls", None)
-    if calls:
-        choice["message"]["content"] = "\n".join(
-            "<tool_call>\n" + json.dumps({"name": c["function"]["name"], "arguments": json.loads(c["function"]["arguments"])})
-            + "\n</tool_call>" for c in calls)
-        choice["finish_reason"] = "stop"
-        t["stream"] = to_stream(t["nonstream"])
-    return t
+def _calls_in_content(write):
+    """The parser fails and the model's raw calls stay in content; `write(name, arguments)` gives one call's text."""
+    def fault(t: dict) -> dict:
+        choice = t["nonstream"]["choices"][0]
+        calls = choice["message"].pop("tool_calls", None)
+        if calls:
+            choice["message"]["content"] = "\n".join(write(c["function"]["name"], c["function"]["arguments"]) for c in calls)
+            choice["finish_reason"] = "stop"
+            t["stream"] = to_stream(t["nonstream"])
+        return t
+    return fault
+
+
+# vLLM #22975 class: a Hermes-style block.
+_markup_in_content = _calls_in_content(
+    lambda name, arguments: "<tool_call>\n" + json.dumps({"name": name, "arguments": json.loads(arguments)}) + "\n</tool_call>")
+# gpt-oss: a harmony call as the model writes it.
+_harmony_in_content = _calls_in_content(
+    lambda name, arguments: f"<|channel|>commentary to=functions.{name} <|constrain|>json<|message|>{arguments}<|call|>")
 
 
 def _args_truncated(t: dict) -> dict:
@@ -389,6 +397,7 @@ FAULTS = {
     **{name: fault for name, (_, fault) in SPEC_FAULTS.items()},
     **LEGAL,
     "markup-in-content": _markup_in_content,
+    "harmony-in-content": _harmony_in_content,
     "args-truncated": _args_truncated,
     "args-as-object": _args_as_object,
     "wrong-finish-reason": _wrong_finish_reason,

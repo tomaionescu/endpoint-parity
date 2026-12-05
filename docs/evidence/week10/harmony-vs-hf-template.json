@@ -1,0 +1,128 @@
+{
+ "what": "harmony (reference) against the Hugging Face chat template of gpt-oss-20b (in the place of a server); two references from the same vendor, no server involved",
+ "openai_harmony": "0.0.8",
+ "transformers": "5.25.0",
+ "chat_template_sha256": "a4c9919cbbd4acdd51ccffe22da049264b1b73e59055fa58811a99efbd7c8146",
+ "fixtures": {
+  "plain-chat": {
+   "outcome": "pass",
+   "explain": []
+  },
+  "system-prompt": {
+   "outcome": "fail",
+   "explain": [
+    "whitespace differs",
+    "first on line 9: reference has '', server has '\\n\\n'"
+   ],
+   "first_differing_line": {
+    "line": 9,
+    "harmony": "You are a terse assistant. Answer in at most five words.<|end|><|start|>user<|message|>What is the capital of France?<|end|><|start|>assistant",
+    "hf_template": "You are a terse assistant. Answer in at most five words."
+   }
+  },
+  "tool-auto": {
+   "outcome": "pass",
+   "explain": []
+  },
+  "tool-description-html-chars": {
+   "outcome": "pass",
+   "explain": []
+  },
+  "tool-history-nested-args": {
+   "outcome": "fail",
+   "explain": [
+    "<|constrain|> appears 1 times in the reference and 0 in the server's prompt",
+    "the content of message 3 (tool) is in the reference prompt but not, as written, in the server's",
+    "line 18: reference has '    unit?: \"celsius\" | \"fahrenheit\",\\n    wind?: boolean,\\n   ...', server has 'unit?: \\n                \"celsius\" | \"fahrenheit\", wind?: \\n  ...'",
+    "line 23: reference has '<|constrain|>', server has ''",
+    "line 23: reference has '{\"temperature_c\": 22, \"wind_kmh\": 9}', server has '\"{\\\\\"temperature_c\\\\\": 22, \\\\\"wind_kmh\\\\\": 9}\"'"
+   ],
+   "first_differing_line": {
+    "line": 18,
+    "harmony": "    unit?: \"celsius\" | \"fahrenheit\",",
+    "hf_template": "unit?: "
+   }
+  },
+  "tool-history-reasoning": {
+   "outcome": "fail",
+   "explain": [
+    "<|constrain|> appears 1 times in the reference and 0 in the server's prompt",
+    "the content of message 3 (tool) is in the reference prompt but not, as written, in the server's",
+    "line 19: reference has '<|constrain|>', server has ''",
+    "line 19: reference has '{\"temperature_c\": 22}', server has '\"{\\\\\"temperature_c\\\\\": 22}\"'"
+   ],
+   "first_differing_line": {
+    "line": 19,
+    "harmony": "} // namespace functions<|end|><|start|>user<|message|>What is the weather in Paris?<|end|><|start|>assistant<|channel|>analysis<|message|>The user wants the weather in Paris. I should call get_forecast.<|end|><|start|>assistant to=functions.get_forecast<|channel|>commentary <|constrain|>json<|message|>{\"city\": \"Paris\"}<|call|><|start|>functions.get_forecast to=assistant<|channel|>commentary<|message|>{\"temperature_c\": 22}<|end|><|start|>assistant",
+    "hf_template": "} // namespace functions<|end|><|start|>user<|message|>What is the weather in Paris?<|end|><|start|>assistant<|channel|>analysis<|message|>The user wants the weather in Paris. I should call get_forecast.<|end|><|start|>assistant to=functions.get_forecast<|channel|>commentary json<|message|>{\"city\": \"Paris\"}<|call|><|start|>functions.get_forecast to=assistant<|channel|>commentary<|message|>\"{\\\"temperature_c\\\": 22}\"<|end|><|start|>assistant"
+   }
+  },
+  "tool-named": {
+   "outcome": "pass",
+   "explain": []
+  },
+  "tool-nested-args": {
+   "outcome": "fail",
+   "explain": [
+    "line 18: reference has '    // YYYY-MM-DD\\n    date: string,\\n    // HH:MM\\n    time: s...', server has 'date: \\n                string, time: \\n                string...'"
+   ],
+   "first_differing_line": {
+    "line": 18,
+    "harmony": "    // YYYY-MM-DD",
+    "hf_template": "date: "
+   }
+  },
+  "tool-parallel": {
+   "outcome": "pass",
+   "explain": []
+  },
+  "tool-required": {
+   "outcome": "pass",
+   "explain": []
+  },
+  "tool-result-parts": {
+   "outcome": "fail",
+   "explain": [
+    "<|constrain|> appears 1 times in the reference and 0 in the server's prompt",
+    "the content of message 3 (tool) is in the reference prompt but not, as written, in the server's",
+    "line 21: reference has '<|constrain|>', server has ''",
+    "line 21: reference has '{\"temperature_c\": 22, \"sky\": \"clear\"}', server has '[{\"type\": \"text\", \"text\": \"{\\\\\"temperature_c\\\\\": 22, \\\\\"sky\\\\\": ...'"
+   ],
+   "first_differing_line": {
+    "line": 21,
+    "harmony": "} // namespace functions<|end|><|start|>user<|message|>What is the weather in Paris?<|end|><|start|>assistant to=functions.get_weather<|channel|>commentary <|constrain|>json<|message|>{\"city\": \"Paris\"}<|call|><|start|>functions.get_weather to=assistant<|channel|>commentary<|message|>{\"temperature_c\": 22, \"sky\": \"clear\"}<|end|><|start|>assistant",
+    "hf_template": "} // namespace functions<|end|><|start|>user<|message|>What is the weather in Paris?<|end|><|start|>assistant to=functions.get_weather<|channel|>commentary json<|message|>{\"city\": \"Paris\"}<|call|><|start|>functions.get_weather to=assistant<|channel|>commentary<|message|>[{\"type\": \"text\", \"text\": \"{\\\"temperature_c\\\": 22, \\\"sky\\\": \\\"clear\\\"}\"}]<|end|><|start|>assistant"
+   }
+  },
+  "tool-result-string": {
+   "outcome": "fail",
+   "explain": [
+    "<|constrain|> appears 1 times in the reference and 0 in the server's prompt",
+    "the content of message 3 (tool) is in the reference prompt but not, as written, in the server's",
+    "line 21: reference has '<|constrain|>', server has ''",
+    "line 21: reference has '{\"temperature_c\": 22, \"sky\": \"clear\"}', server has '\"{\\\\\"temperature_c\\\\\": 22, \\\\\"sky\\\\\": \\\\\"clear\\\\\"}\"'"
+   ],
+   "first_differing_line": {
+    "line": 21,
+    "harmony": "} // namespace functions<|end|><|start|>user<|message|>What is the weather in Paris?<|end|><|start|>assistant to=functions.get_weather<|channel|>commentary <|constrain|>json<|message|>{\"city\": \"Paris\"}<|call|><|start|>functions.get_weather to=assistant<|channel|>commentary<|message|>{\"temperature_c\": 22, \"sky\": \"clear\"}<|end|><|start|>assistant",
+    "hf_template": "} // namespace functions<|end|><|start|>user<|message|>What is the weather in Paris?<|end|><|start|>assistant to=functions.get_weather<|channel|>commentary json<|message|>{\"city\": \"Paris\"}<|call|><|start|>functions.get_weather to=assistant<|channel|>commentary<|message|>\"{\\\"temperature_c\\\": 22, \\\"sky\\\": \\\"clear\\\"}\"<|end|><|start|>assistant"
+   }
+  },
+  "tool-unicode-args": {
+   "outcome": "pass",
+   "explain": []
+  },
+  "tool-call-last": {
+   "outcome": "fail",
+   "explain": [
+    "<|constrain|> appears 1 times in the reference and 0 in the server's prompt",
+    "line 19: reference has '<|constrain|>', server has ''"
+   ],
+   "first_differing_line": {
+    "line": 19,
+    "harmony": "} // namespace functions<|end|><|start|>user<|message|>What is the weather in Paris?<|end|><|start|>assistant to=functions.get_forecast<|channel|>commentary <|constrain|>json<|message|>{\"city\": \"Paris\"}<|call|><|start|>assistant",
+    "hf_template": "} // namespace functions<|end|><|start|>user<|message|>What is the weather in Paris?<|end|><|start|>assistant to=functions.get_forecast<|channel|>commentary json<|message|>{\"city\": \"Paris\"}<|call|><|start|>assistant"
+   }
+  }
+ }
+}
