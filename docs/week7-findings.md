@@ -357,7 +357,7 @@ the Mistral numbers. What changed:
 - In this document: the property count (14, not 13), a stale total, `v1` (it refuses 2 of the 12 conversations and differs on 10), a limit that contradicted section 4, the limit of `whole-calls`, and the prefill paragraph, which held only for the server with the override. The same error was in the prefill row of KNOWN-BUGS.md.
 - The evidence files for the effect on output and for the prefill check did not record their settings. Both were measured again with `tools/mistral_effect.py`, which writes the settings; every value came out the same.
 - Four changes to the code that no test noticed got a test each.
-- One saved transcript (`llamacpp-1.1.0-qwen3.5-4b-q4_k_m/tool-history-reasoning`) held the full path of the model file on my machine as its model name, 49 times. It now has the relative path the other 12 have; nothing else in it changed. Three older commits still hold the full path, so the history has to be rewritten before the repository is made public.
+- One saved transcript (`llamacpp-1.1.0-qwen3.5-4b-q4_k_m/tool-history-reasoning`) held the full path of the model file on my machine as its model name, 49 times. It now has the relative path the other 12 have; nothing else in it changed.
 
 After the third round, 32 more changes in its fixes, on a copy: the tests
 noticed 32 of 32.

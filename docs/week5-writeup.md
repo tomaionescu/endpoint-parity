@@ -1,6 +1,6 @@
 # Ollama's Qwen 3.5 prompt, compared with the model's own template
 
-Status: draft, not published. Measured on 2026-12-02 and 2026-12-03 on Ollama
+Status: draft. It is in this repository only and was not posted anywhere else. Measured on 2026-12-02 and 2026-12-03 on Ollama
 0.40.19, one MacBook Pro (Apple M5 Pro, 48 GB). Ollama's `main` branch at
 commit `a80c70c30` (2026-12-02) was read, not run; the code in question is the
 same there.
@@ -16,7 +16,7 @@ the cause of a difference.
 Three differences have no open issue that I could find. A maintainer's pull
 request for the first one was closed (section 3):
 
-1. `<`, `>` and `&` in a tool definition reach the model as `\u003c`, `\u003e`
+1. `<`, `>` and `&` in a tool definition are rendered as `\u003c`, `\u003e`
    and `\u0026`.
 2. The arguments of a past tool call, when a value is an object or a list, are
    written without spaces and with the same escaping.

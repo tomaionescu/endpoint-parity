@@ -501,7 +501,7 @@ list of what the repository must contain.
 | Models: Qwen 3.5 27B, gpt-oss-20b, a Gemma 4 build | Not done for any of the three. Used: Qwen 3.5 4B, one Mistral 7B Instruct v0.3 GGUF file, and a random-weight stand-in for old Ollama releases |
 | Week 4 and acceptance test 1: Ollama #14493 reproduced or refuted on 27B, on the issue's release and the current one | Done on 4B and on the stand-in, releases 0.17.4, 0.17.5, 0.17.6, 0.17.7 and 0.40.19. The penalties claim was tested only on 0.40.19's runners, not the runner the issue blames |
 | Week 4: diff explainer | Done |
-| Week 5: first public result, with an upstream comment or issue if new | Not published. docs/week5-writeup.md is a draft. No upstream comment or issue was posted |
+| Week 5: first public result, with an upstream comment or issue if new | docs/week5-writeup.md is a draft in this repository; it was not posted anywhere else. No upstream comment or issue was posted |
 | Week 5: upstream watch running (a scheduled workflow for llama.cpp and Ollama) | tools/watch.py exists and is run by hand. macOS only, Ollama only, prompt parity only. 6 rows, all checked on 2026-12-02 as a backfill. Nothing is scheduled |
 | Week 6: stream state machine with two severities | Done: 9 spec rules, 10 compat rules, 19 client sources |
 | Week 7: property tests, zoo injections, mistral-common adapter | Done: 14 properties, 31 faults, `--reference mistral:...` |

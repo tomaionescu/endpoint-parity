@@ -1,12 +1,12 @@
 # Draft: new issue for ollama/ollama
 
-Not posted. Toma posts it himself if he wants to. Before posting: search the
+Not posted. Before posting: search the
 tracker once more for `<` and `qwen3.5`, and rerun the curl command on the
 newest release.
 
 ---
 
-**Title:** qwen3.5 renderer: `<`, `>`, `&` in tool definitions and in object/list arguments of past tool calls reach the model as `\u003c`, `\u003e`, `\u0026`
+**Title:** qwen3.5 renderer: `<`, `>`, `&` in tool definitions and in object/list arguments of past tool calls are rendered as `\u003c`, `\u003e`, `\u0026`
 
 ### What is the issue?
 

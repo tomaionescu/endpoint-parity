@@ -1,4 +1,4 @@
-# Endpoint Parity (working name)
+# Endpoint Parity
 
 Checks that an OpenAI-compatible endpoint serving an open-weight model returns
 tool calls and streams the way a client expects.
@@ -218,8 +218,7 @@ uv run --extra reference python tools/watch.py --reference path/to/tokenizer-fil
 ## Run it in CI
 
 A GitHub Actions job that starts your server, checks it and keeps the report.
-Version 0.1.0 is not on PyPI, so the job installs from a checkout: replace
-`OWNER/endpoint-parity` with where your copy of this repository lives, and the
+Version 0.1.0 is not on PyPI, so the job installs from a checkout of this repository: replace the
 two `your-...` placeholders with your server command and model name. This
 example has not been run on a hosted runner.
 
@@ -237,7 +236,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          repository: OWNER/endpoint-parity
+          repository: tomaionescu/endpoint-parity
           path: endpoint-parity
       - uses: astral-sh/setup-uv@v10.4.2
       - name: Start the endpoint

@@ -1,8 +1,7 @@
 # Draft note for the page of a model file
 
 Not posted. For the discussion page of `bartowski/Mistral-7B-Instruct-v0.3-GGUF`
-on Hugging Face. To be posted by the author, in his own words, if he decides
-to. Check first that the files there are still the ones from 2024-05-22, and
+on Hugging Face. Check first that the files there are still the ones from 2024-05-22, and
 run a conversion before saying what a new one would contain: I only read the
 converter's source.
 

@@ -1,6 +1,6 @@
 # Draft: comment for ollama/ollama issue 14493
 
-Not posted. Toma posts it himself if he wants to. Before posting: read the
+Not posted. Before posting: read the
 newest comments again, and rerun `tools/watch.py` on the newest release.
 
 ---
@@ -25,4 +25,4 @@ Details that may help whoever picks this up:
 
 What I did not test: any release between 0.17.7 and 0.30.7 or between 0.30.7 and 0.40.19; any model size other than 4B (the registry configuration of the 27B names the same renderer); whether the model answers better or worse. The old releases cannot load today's Qwen 3.5 files, so they rendered with a tiny stand-in model created with `RENDERER qwen3.5`. That shows what each release's renderer writes; it does not show which renderer the registry served in February.
 
-So the later comments here that still see failures on current releases are probably not seeing bugs 2 or 3 as first described: on 0.30.7 and 0.40.19 the prompt has the `<function=...>` layout. The differences I still see in the prompt on 0.40.19 are smaller (escaped `<`, `>`, `&` and compact JSON in past arguments), and I did not measure any effect of them on answers.
+On the two current releases I tested, 0.30.7 and 0.40.19, bugs 2 and 3 as first described are not in the prompt: it has the `<function=...>` layout. I cannot say what the later comments here are seeing. The differences I still see in the prompt on 0.40.19 are smaller (escaped `<`, `>`, `&` and compact JSON in past arguments), and I did not measure any effect of them on answers.

@@ -91,7 +91,6 @@ Most lines name the file where the behaviour is, or the findings document where 
 - `.github/workflows/ci.yml` (Linux and macOS, Python 3.10 and 3.14) has never run on a hosted runner, because the repository has no remote yet. The same commands were run locally on macOS only.
 - Version 0.1.0 is not on PyPI and has no git tag. Install it from a clone.
 - The README's GitHub Actions example has not been run.
-- Three older commits hold a full local file path in a saved transcript. The history has to be rewritten before the repository is made public.
 
 ## Terms of service
 
