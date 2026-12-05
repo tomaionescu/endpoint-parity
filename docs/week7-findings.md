@@ -52,7 +52,7 @@ The zoo can now change a saved answer in 31 ways, in four groups:
 
 | Group | Count | The checker must |
 |---|---|---|
-| Spec faults, one per stream rule (`S001` to `S011`) | 9 | fail with that rule |
+| Spec faults, one per spec rule (`S001` to `S004`, `S007` to `S011`; there is no `S005` or `S006`) | 9 | fail with that rule |
 | Compat faults, one per warning (`C001` to `C010`) | 10 | warn with that rule and add no failure |
 | Legal variations | 6 | say nothing new |
 | Other faults: tool-call markup left in `content`, arguments cut short, arguments as an object, a wrong `finish_reason`, two calls glued under one index, the tail of one call under the next index | 6 | add one named check as a failure (a warning for `finish_reason`) |

@@ -187,6 +187,20 @@ def test_tool_call_without_tools_offered_fails_nonstream():
     assert ("tool.unexpected_call", "fail") in got
 
 
+@pytest.mark.parametrize("message, expected", [
+    ({"role": "assistant", "content": None, "tool_calls": {}}, ("response.shape", "fail")),  # falsy, but not "no calls"
+    ({"role": "assistant", "content": None, "tool_calls": ""}, ("response.shape", "fail")),
+    ({"role": "assistant", "content": None, "tool_calls": [{"id": "c1", "type": "function", "function": []}]}, ("response.shape", "fail")),
+    (calling("  "), ("tool.unknown_name", "fail")),  # a blank name is no name, as in stream.C006
+    ({"role": "assistant", "content": "Hello.", "tool_calls": None}, None),  # null is "no calls"
+])
+def test_a_falsy_wrong_shape_is_not_read_as_absent(message, expected):
+    fx = BY_ID["tool-auto"]
+    body = {"choices": [{"message": message, "finish_reason": "stop"}]}
+    got = {(v.check, v.outcome) for v in evaluate(fx, {"nonstream": Attempt(fx.id, "nonstream", 200, json.dumps(body))})}
+    assert expected in got if expected else not {g for g in got if g[1] == "fail"}
+
+
 @pytest.mark.parametrize("message", [
     {"role": "assistant", "tool_calls": "oops"},
     {"role": "assistant", "tool_calls": [None]},

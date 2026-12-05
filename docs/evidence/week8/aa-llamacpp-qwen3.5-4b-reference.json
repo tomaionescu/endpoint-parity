@@ -1,0 +1,89 @@
+{
+ "base_url": "http://127.0.0.1:8081/v1",
+ "model": "qwen",
+ "fixtures": 13,
+ "reference": true,
+ "runs": [
+  {
+   "seconds": 77.7,
+   "requests": 53,
+   "requests_by_route": {
+    "/apply-template": 13,
+    "/props": 1,
+    "/tokenize": 13,
+    "/v1/chat/completions": 26
+   },
+   "outcomes": {
+    "pass": 52
+   },
+   "stream_spec_failures": 0,
+   "stream_compat_warnings": 0,
+   "not_pass": []
+  },
+  {
+   "seconds": 92.8,
+   "requests": 53,
+   "requests_by_route": {
+    "/apply-template": 13,
+    "/props": 1,
+    "/tokenize": 13,
+    "/v1/chat/completions": 26
+   },
+   "outcomes": {
+    "pass": 52
+   },
+   "stream_spec_failures": 0,
+   "stream_compat_warnings": 0,
+   "not_pass": []
+  },
+  {
+   "seconds": 87.2,
+   "requests": 53,
+   "requests_by_route": {
+    "/apply-template": 13,
+    "/props": 1,
+    "/tokenize": 13,
+    "/v1/chat/completions": 26
+   },
+   "outcomes": {
+    "pass": 52
+   },
+   "stream_spec_failures": 0,
+   "stream_compat_warnings": 0,
+   "not_pass": []
+  },
+  {
+   "seconds": 80.7,
+   "requests": 53,
+   "requests_by_route": {
+    "/apply-template": 13,
+    "/props": 1,
+    "/tokenize": 13,
+    "/v1/chat/completions": 26
+   },
+   "outcomes": {
+    "pass": 52
+   },
+   "stream_spec_failures": 0,
+   "stream_compat_warnings": 0,
+   "not_pass": []
+  },
+  {
+   "seconds": 78.1,
+   "requests": 53,
+   "requests_by_route": {
+    "/apply-template": 13,
+    "/props": 1,
+    "/tokenize": 13,
+    "/v1/chat/completions": 26
+   },
+   "outcomes": {
+    "pass": 52
+   },
+   "stream_spec_failures": 0,
+   "stream_compat_warnings": 0,
+   "not_pass": []
+  }
+ ],
+ "runs_with_the_same_verdicts_as_the_first": 5
+}

@@ -98,7 +98,7 @@ tracker for an existing report.
 
 Consequence for this tool: a single run of a fixture on Ollama is one sample
 from several possible outputs. Results near a limit (here `max_tokens`) flip
-between runs. The rate statistics planned for weeks 9 to 12 are needed before
+between runs. The rate statistics planned for weeks 9 and 10 are needed before
 any Ollama result near a limit can be called stable.
 
 ## 5. Review

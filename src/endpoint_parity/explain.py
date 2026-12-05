@@ -20,7 +20,7 @@ _SPACING = re.compile(r"[ \t\n\r\f\v]+")
 _LIMIT = 8  # lines in one explanation
 _GAP = 16  # characters
 # difflib is cubic on sequences full of repeats (spaces, quotes, near-identical tool schemas).
-# One comparison is bounded to this many element pairs, about half a second at worst.
+# One comparison is bounded to this many element pairs, meant to stay under about a second (not measured).
 _WORK = 250_000
 
 

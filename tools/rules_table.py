@@ -20,8 +20,10 @@ def table() -> str:
     for rule, (kind, why, url) in sse.BASIS.items():
         lines.append(f"| {rule} | {sse.RULES[rule][1]} | {kind}: {why} | [openapi.yaml]({url}) |")
     lines += ["", "## Client-compat warnings: these never fail a run", "",
-              "The stream is allowed by the API description, but the named client mishandles it. Each line was",
-              "reproduced against the real library at the version named; see `docs/week6-findings.md`.", "",
+              "The stream is allowed by the API description, but the named client mishandles it. `tools/client_check.py`",
+              "reruns 18 of the 19 lines against the real library, on its plain streaming helper only. The blank-name line",
+              "of C006, and what a line says about `runTools` or strict tools, come from the week-6 research runs only.",
+              "See `docs/week6-findings.md`.", "",
               "| Rule | Warns when | Client and version | What the client does | Source |", "|---|---|---|---|---|"]
     for rule, sources in sse.COMPAT.items():
         for client, effect, url in sources:

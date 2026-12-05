@@ -255,7 +255,7 @@ def _choices(chunks: list):
 def _after_finish(chunks: list) -> None:
     """Content for choice 0 after the chunk that finished choice 0."""
     at, done = next((n, ch) for n, c in enumerate(chunks) if isinstance(c, dict) for ch in c.get("choices") or []
-                    if ch.get("finish_reason") and ch.get("index", 0) == 0)
+                    if ch.get("finish_reason") and ch.get("index") in (0, None))
     late = copy.deepcopy(chunks[at])
     late["choices"] = [{**copy.deepcopy(done), "delta": {"content": "!"}, "finish_reason": None}]
     chunks.insert(at + 1, late)

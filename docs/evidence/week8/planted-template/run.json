@@ -1,0 +1,98 @@
+{
+ "tool_version": "0.1.0",
+ "base_url": "http://127.0.0.1:8082/v1",
+ "model": "qwen",
+ "verdicts": [
+  {
+   "fixture": "plain-chat",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "generation prompt missing: the reference ends with '<|im_start|>assistant\\n<think>\\n', the server's prompt ends with '<|im_end|>\\n<|im_start|>assistant<think>\\n'; whitespace differs; first on line 3: reference has '\\n', server has ''"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "generation prompt missing: the reference ends with '<|im_start|>assistant\\n<think>\\n', the server's prompt ends with '<|im_end|>\\n<|im_start|>assistant<think>\\n'; whitespace differs; first on line 5: reference has '\\n', server has ''"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "generation prompt missing: the reference ends with '<|im_start|>assistant\\n<think>\\n', the server's prompt ends with '<|im_end|>\\n<|im_start|>assistant<think>\\n'; whitespace differs; first on line 34: reference has '\\n', server has ''"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "generation prompt missing: the reference ends with '<|im_start|>assistant\\n<think>\\n', the server's prompt ends with '<|im_end|>\\n<|im_start|>assistant<think>\\n'; whitespace differs; first on line 34: reference has '\\n', server has ''"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "generation prompt missing: the reference ends with '<|im_start|>assistant\\n<think>\\n', the server's prompt ends with '<|im_end|>\\n<|im_start|>assistant<think>\\n'; whitespace differs; first on line 53: reference has '\\n', server has ''"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "generation prompt missing: the reference ends with '<|im_start|>assistant\\n<think>\\n', the server's prompt ends with '<|im_end|>\\n<|im_start|>assistant<think>\\n'; whitespace differs; first on line 50: reference has '\\n', server has ''"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "generation prompt missing: the reference ends with '<|im_start|>assistant\\n<think>\\n', the server's prompt ends with '<|im_end|>\\n<|im_start|>assistant<think>\\n'; whitespace differs; first on line 35: reference has '\\n', server has ''"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "generation prompt missing: the reference ends with '<|im_start|>assistant\\n<think>\\n', the server's prompt ends with '<|im_end|>\\n<|im_start|>assistant<think>\\n'; whitespace differs; first on line 34: reference has '\\n', server has ''"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "generation prompt missing: the reference ends with '<|im_start|>assistant\\n<think>\\n', the server's prompt ends with '<|im_end|>\\n<|im_start|>assistant<think>\\n'; whitespace differs; first on line 34: reference has '\\n', server has ''"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "generation prompt missing: the reference ends with '<|im_start|>assistant\\n<think>\\n', the server's prompt ends with '<|im_end|>\\n<|im_start|>assistant<think>\\n'; whitespace differs; first on line 34: reference has '\\n', server has ''"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "generation prompt missing: the reference ends with '<|im_start|>assistant\\n<think>\\n', the server's prompt ends with '<|im_end|>\\n<|im_start|>assistant<think>\\n'; whitespace differs; first on line 50: reference has '\\n', server has ''"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "generation prompt missing: the reference ends with '<|im_start|>assistant\\n<think>\\n', the server's prompt ends with '<|im_end|>\\n<|im_start|>assistant<think>\\n'; whitespace differs; first on line 50: reference has '\\n', server has ''"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "generation prompt missing: the reference ends with '<|im_start|>assistant\\n<think>\\n', the server's prompt ends with '<|im_end|>\\n<|im_start|>assistant<think>\\n'; whitespace differs; first on line 34: reference has '\\n', server has ''"
+  }
+ ]
+}

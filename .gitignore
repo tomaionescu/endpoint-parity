@@ -5,3 +5,4 @@ dist/
 parity-out/
 uv.lock
 .DS_Store
+.hypothesis/

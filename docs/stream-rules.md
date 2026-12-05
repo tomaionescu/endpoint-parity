@@ -21,8 +21,10 @@ description says it. "Inferred" means it does not say it in words, and the reaso
 
 ## Client-compat warnings: these never fail a run
 
-The stream is allowed by the API description, but the named client mishandles it. Each line was
-reproduced against the real library at the version named; see `docs/week6-findings.md`.
+The stream is allowed by the API description, but the named client mishandles it. `tools/client_check.py`
+reruns 18 of the 19 lines against the real library, on its plain streaming helper only. The blank-name line
+of C006, and what a line says about `runTools` or strict tools, come from the week-6 research runs only.
+See `docs/week6-findings.md`.
 
 | Rule | Warns when | Client and version | What the client does | Source |
 |---|---|---|---|---|
@@ -38,8 +40,8 @@ reproduced against the real library at the version named; see `docs/week6-findin
 | C004 | a tool-call delta has no 'function' object | LiteLLM 1.112.1, completion(stream=True) | the whole delta is replaced by an empty one; if it carried the call's only id, the rebuilt message has no tool call | [source](https://github.com/BerriAI/litellm/blob/acce1a113d2a36fa191446b468dbaa8de5187bc7/litellm/litellm_core_utils/streaming_handler.py#L2057-L2064) |
 | C005 | no delta of a tool call carries 'type' | openai-node 7.68.0, chat.completions.stream() and runTools | the stream fails with 'tool call snapshot missing `type`' | [source](https://github.com/openai/openai-node/blob/7381984531fa48d323e318b04360ead904f1d1d0/src/lib/ChatCompletionStream.ts#L1520-L1531) |
 | C005 | no delta of a tool call carries 'type' | openai-python 3.62.2, chat.completions.stream() | no argument events are emitted and the final tool call has type None | [source](https://github.com/openai/openai-python/blob/d1cf8971c47a24dc5f9165f080cefa3326b479df/src/openai/lib/streaming/chat/_completions.py#L532-L541) |
-| C006 | the first delta of a tool call has no function.name, or a blank one | @ai-sdk/openai 4.0.128 | with no name: fails with "Expected 'function.name' to be a string.", or appends the arguments to another call | [source](https://github.com/vercel/ai/blob/6a156f5d148ce0069e7867a2faafba513bca5f27/packages/provider-utils/src/streaming-tool-call-tracker.ts#L384-L389) |
-| C006 | the first delta of a tool call has no function.name, or a blank one | @ai-sdk/openai 4.0.128 | with a blank name: the delta is dropped without an error, so its arguments and the server's id are lost | [source](https://github.com/vercel/ai/blob/6a156f5d148ce0069e7867a2faafba513bca5f27/packages/provider-utils/src/streaming-tool-call-tracker.ts#L147-L155) |
+| C006 | the first delta of a tool call has a function object with no name, or a blank one | @ai-sdk/openai 4.0.128 | with no name: fails with "Expected 'function.name' to be a string.", or appends the arguments to another call | [source](https://github.com/vercel/ai/blob/6a156f5d148ce0069e7867a2faafba513bca5f27/packages/provider-utils/src/streaming-tool-call-tracker.ts#L384-L389) |
+| C006 | the first delta of a tool call has a function object with no name, or a blank one | @ai-sdk/openai 4.0.128 | with a blank name: the delta is dropped without an error, so its arguments and the server's id are lost | [source](https://github.com/vercel/ai/blob/6a156f5d148ce0069e7867a2faafba513bca5f27/packages/provider-utils/src/streaming-tool-call-tracker.ts#L147-L155) |
 | C007 | no delta of a tool call carries an id | LiteLLM 1.112.1, stream_chunk_builder | the whole tool call is dropped from the rebuilt message | [source](https://github.com/BerriAI/litellm/blob/acce1a113d2a36fa191446b468dbaa8de5187bc7/litellm/litellm_core_utils/streaming_chunk_builder_utils.py#L737-L738) |
 | C008 | a tool call's id arrived after its first delta | @ai-sdk/openai 4.0.128 | keeps an id it generated itself and never adopts the server's | [source](https://github.com/vercel/ai/blob/6a156f5d148ce0069e7867a2faafba513bca5f27/packages/provider-utils/src/streaming-tool-call-tracker.ts#L162-L167) |
 | C009 | the deltas of two tool calls are interleaved | openai-node 7.68.0, chat.completions.stream() | emits 'arguments.done' events with partial arguments; with strict tools the stream fails | [source](https://github.com/openai/openai-node/blob/7381984531fa48d323e318b04360ead904f1d1d0/src/lib/ChatCompletionStream.ts#L1465-L1476) |

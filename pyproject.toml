@@ -1,15 +1,22 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]  # the licence is an SPDX expression
 build-backend = "hatchling.build"
 
 [project]
 name = "endpoint-parity"
-version = "0.0.1"
-description = "Checks that an OpenAI-compatible endpoint serving an open-weight model parses tool calls and streams correctly"
+dynamic = ["version"]
+description = "Checks that a server for open-weight models builds the prompt the model's own template builds, and returns and streams tool calls a client can read"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.10"
 dependencies = ["httpx>=0.27", "pyyaml>=6"]
+keywords = ["llm", "tool-calling", "chat-template", "server-sent-events", "llama.cpp", "ollama", "differential-testing"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Testing",
+]
 
 [project.optional-dependencies]
 # Needed only for prompt parity: the model's own tokenizer and chat template.
@@ -17,6 +24,9 @@ reference = ["transformers>=4.50", "jinja2>=3.1"]
 mistral = [
     "mistral-common[sentencepiece]>=1.12.0",
 ]
+
+[tool.hatch.version]
+path = "src/endpoint_parity/__init__.py"
 
 [project.scripts]
 parity = "endpoint_parity.cli:main"

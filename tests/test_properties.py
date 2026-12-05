@@ -639,3 +639,16 @@ def test_a_body_that_cannot_be_read_says_why_and_a_recording_survives_it(tmp_pat
         sse.strict_json('{"city": "NaN", "n": NaN}')
     except json.JSONDecodeError as err:
         assert err.pos == 21  # the NaN outside the string
+
+
+def test_a_null_choice_index_is_read_as_a_missing_one():
+    stream = [ROLE, chunk({"content": "hi"}), chunk({}, "stop")]
+    nulled = copy.deepcopy(stream)
+    for c in nulled:
+        c["choices"][0]["index"] = None
+    assert sse.reassemble(plain(nulled)).message == sse.reassemble(plain(stream)).message == message("hi", [])
+    assert zoo.FAULTS["content-after-finish"]({"stream": plain(nulled)})["stream"]  # the zoo reads it the same way
+    for wrong in ([], "0", True, 0.0):
+        odd = copy.deepcopy(stream)
+        odd[1]["choices"][0]["index"] = wrong
+        assert "S010" in [v.rule for v in sse.reassemble(plain(odd)).violations], wrong

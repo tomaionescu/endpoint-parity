@@ -27,7 +27,8 @@ class Fixture:
     tool_choice: object
     max_tokens: int
     modes: tuple
-    # tool_call: "required" (no call is a failure), "likely" (no call is
+    # tool_call: "required" (no call is a failure when tool_choice forces one and the
+    # answer was not cut off, else inconclusive; see checks.py), "likely" (no call is
     # inconclusive, the model may decline) or "none" (the answer is text).
     expect: dict
 

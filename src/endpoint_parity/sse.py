@@ -28,7 +28,7 @@ RULES = {
     "C003": ("compat", "tool-call indexes do not arrive as 0, 1, 2, ..."),
     "C004": ("compat", "a tool-call delta has no 'function' object"),
     "C005": ("compat", "no delta of a tool call carries 'type'"),
-    "C006": ("compat", "the first delta of a tool call has no function.name, or a blank one"),
+    "C006": ("compat", "the first delta of a tool call has a function object with no name, or a blank one"),
     "C007": ("compat", "no delta of a tool call carries an id"),
     "C008": ("compat", "a tool call's id arrived after its first delta"),
     "C009": ("compat", "the deltas of two tool calls are interleaved"),
@@ -59,7 +59,8 @@ _AI = "https://github.com/vercel/ai/blob/6a156f5d148ce0069e7867a2faafba513bca5f2
 _LC = "https://github.com/langchain-ai/langchain/blob/"
 _LITELLM = "https://github.com/BerriAI/litellm/blob/acce1a113d2a36fa191446b468dbaa8de5187bc7/litellm/litellm_core_utils/"
 # For each compat rule: (client and version, what it does with the stream, the source lines at that version's commit).
-# Every entry was reproduced twice against the real library, on 2026-12-03; see docs/week6-findings.md.
+# tools/client_check.py reruns 18 of the 19 entries against the real library, on its plain streaming helper only.
+# The blank-name entry of C006, and the parts about runTools and strict tools, come from the week-6 research runs.
 COMPAT = {
     "C001": [
         ("openai-python 3.62.2, chat.completions.stream()", "the final function name is the name once per delta, "
@@ -217,7 +218,11 @@ def reassemble(raw: str) -> Reassembled:
             if not isinstance(choice, dict):
                 bad("S010", n, "choice")
                 continue
-            if choice.get("index", 0) != 0:
+            place = choice.get("index")
+            if place is not None and (not isinstance(place, int) or isinstance(place, bool)):
+                bad("S010", n, "choice.index")
+                continue
+            if place:
                 continue  # fixtures never ask for n > 1
             delta = choice.get("delta")
             if delta is None:

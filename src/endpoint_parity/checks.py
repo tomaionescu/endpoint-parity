@@ -130,7 +130,8 @@ def _message_checks(fx: Fixture, mode: str, message: dict, finish: str | None, l
 
     content = message.get("content")
     content = content if isinstance(content, str) else ""
-    calls = message.get("tool_calls") or []
+    calls = message.get("tool_calls")
+    calls = [] if calls is None else calls  # only null is "no calls"; {} or "" is a wrong shape
     if not isinstance(calls, list) or not all(isinstance(c, dict) for c in calls):
         add("response.shape", "fail", f"tool_calls is not a list of objects: {json.dumps(calls)[:120]}")
         return out
@@ -146,13 +147,14 @@ def _message_checks(fx: Fixture, mode: str, message: dict, finish: str | None, l
     names = []
     offered = {tool["function"]["name"] for tool in fx.tools}
     for i, call in enumerate(calls):
-        fn = call.get("function") or {}
+        fn = call.get("function")
+        fn = {} if fn is None else fn
         if not isinstance(fn, dict):
             add("response.shape", "fail", f"call {i}: function is not an object")
             continue
         name = fn.get("name")
         names.append(name)
-        if not isinstance(name, str) or not name:
+        if not isinstance(name, str) or not name.strip():
             add("tool.unknown_name", "fail", f"call {i}: the call has no usable name ({name!r})")
         elif name not in offered:
             # Under tool_choice auto, servers pass through whatever name the model wrote.

@@ -1,0 +1,74 @@
+{
+ "base_url": "http://127.0.0.1:8081/v1",
+ "model": "qwen",
+ "fixtures": 13,
+ "reference": false,
+ "runs": [
+  {
+   "seconds": 44.8,
+   "requests": 26,
+   "requests_by_route": {
+    "/v1/chat/completions": 26
+   },
+   "outcomes": {
+    "pass": 26
+   },
+   "stream_spec_failures": 0,
+   "stream_compat_warnings": 0,
+   "not_pass": []
+  },
+  {
+   "seconds": 50.9,
+   "requests": 26,
+   "requests_by_route": {
+    "/v1/chat/completions": 26
+   },
+   "outcomes": {
+    "pass": 26
+   },
+   "stream_spec_failures": 0,
+   "stream_compat_warnings": 0,
+   "not_pass": []
+  },
+  {
+   "seconds": 101.2,
+   "requests": 26,
+   "requests_by_route": {
+    "/v1/chat/completions": 26
+   },
+   "outcomes": {
+    "pass": 26
+   },
+   "stream_spec_failures": 0,
+   "stream_compat_warnings": 0,
+   "not_pass": []
+  },
+  {
+   "seconds": 56.9,
+   "requests": 26,
+   "requests_by_route": {
+    "/v1/chat/completions": 26
+   },
+   "outcomes": {
+    "pass": 26
+   },
+   "stream_spec_failures": 0,
+   "stream_compat_warnings": 0,
+   "not_pass": []
+  },
+  {
+   "seconds": 57.0,
+   "requests": 26,
+   "requests_by_route": {
+    "/v1/chat/completions": 26
+   },
+   "outcomes": {
+    "pass": 26
+   },
+   "stream_spec_failures": 0,
+   "stream_compat_warnings": 0,
+   "not_pass": []
+  }
+ ],
+ "runs_with_the_same_verdicts_as_the_first": 5
+}
