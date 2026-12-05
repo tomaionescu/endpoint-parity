@@ -1,4 +1,5 @@
 import asyncio
+import sys
 from pathlib import Path
 
 import pytest
@@ -544,6 +545,7 @@ def test_parse_tool_calls_reports_malformed_blocks(text, layout):
     assert parse_tool_calls(text, WEATHER, layout)[1]
 
 
+@pytest.mark.skipif(not hasattr(sys, "get_int_max_str_digits"), reason="this Python (before 3.10.7) reads numbers of any length")
 def test_parse_tool_calls_types_values_by_the_schema():
     tools = tool({"zip": {"type": "string"}, "n": {"type": "integer"}, "on": {"type": "boolean"}, "o": {"type": "object"},
                   "e": {"enum": ["1", "2"]}, "maybe": {"type": ["string", "null"]}, "x": {"type": "number"}, "odd": 7})
@@ -1139,7 +1141,6 @@ def test_explain_cases_the_mutation_run_found_untested():
 # --- the upstream watch script ---
 
 import importlib.util
-import sys
 
 _spec = importlib.util.spec_from_file_location("watch", Path(__file__).parent.parent / "tools" / "watch.py")
 watch = importlib.util.module_from_spec(_spec)
@@ -1430,6 +1431,7 @@ def test_wrong_types_are_S010_also_when_the_value_is_falsy():
     assert warnings(role + chunk(delta={"content": None, "tool_calls": None}, finish_reason=None) + end) == []
 
 
+@pytest.mark.skipif(not hasattr(sys, "get_int_max_str_digits"), reason="this Python (before 3.10.7) reads numbers of any length")
 def test_a_number_too_long_to_read_is_S001_not_a_crash():
     raw = 'data: {"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"tool_calls":[{"index":' + "9" * 5000 + '}]}}]}\n\n'
     assert [v.rule for v in sse.reassemble(raw + "data: [DONE]\n\n").violations] == ["S001", "S008"]

@@ -1,0 +1,2468 @@
+{
+ "kind": "samples",
+ "tool_version": "0.1.0",
+ "base_url": "http://127.0.0.1:8081/v1",
+ "model": "qwen",
+ "temperature": 0.7,
+ "seed_base": 1100000,
+ "samples": 10,
+ "started": "2026-12-05T15:54:12+00:00",
+ "fixtures": {
+  "plain-chat": "849bf6d37034f3458a026c9e51ee400798a6d7f1b45006fde1c358f87186dddc",
+  "system-prompt": "e52d643f52ed767941b28c296807265cd660e302d5a36a896dba60f656d4678f",
+  "tool-auto": "76ac549a72ff4d9631c2c336f8ee38bceeb1f00ebf7f7374720fe0cf036822de",
+  "tool-description-html-chars": "75e54ea86d2c0221b1f6c5fb4a29b29a432dbc8cc25f0e98744dff2e5c175054",
+  "tool-history-nested-args": "023510bb83e57787e347998f87dd46739f3939f5ddef4fd902b6a4976d9f9f67",
+  "tool-history-reasoning": "e4ff59a16d1711d29879747fd5af05be9f24159c02e10397f7c419489a774d03",
+  "tool-named": "4130f4726db9803cd5a0abc5dc9ceb8a155901e5a2cd55328aa785bc746dd351",
+  "tool-nested-args": "53590281ec9853c3005c726d1dea986655c0984bd4ba5352f36cf73fc8a59967",
+  "tool-parallel": "149296442eefad9e007d4a57b7f288706fbd2f65e50ff81079bcf608526690df",
+  "tool-required": "357842a3540b95cae57beb3c29528d61e9d01e1a488ea3cabe9586807787137d",
+  "tool-result-parts": "1420bcc0d396dac0f9f0ced44521df60e97bad93057c6650578ca62ae10832e8",
+  "tool-result-string": "086b717d86839b89e074080ac2e28bf9d160d56fec43ac5d59fdd4f0f540508d",
+  "tool-unicode-args": "2dcb4e40d9856430f9f46beff614e12d2a68d48da95c1956d7d7e43e0c6c9bd5"
+ },
+ "expect": {
+  "plain-chat": "none",
+  "system-prompt": "none",
+  "tool-auto": "likely",
+  "tool-description-html-chars": "likely",
+  "tool-history-nested-args": "none",
+  "tool-history-reasoning": "none",
+  "tool-named": "required",
+  "tool-nested-args": "required",
+  "tool-parallel": "likely",
+  "tool-required": "required",
+  "tool-result-parts": "none",
+  "tool-result-string": "none",
+  "tool-unicode-args": "required"
+ },
+ "server": {
+  "server": "llama.cpp",
+  "build_info": "b12774-171527522",
+  "model_file": "Qwen3.5-4B-Q4_K_M.gguf",
+  "total_slots": 4,
+  "n_ctx": 4096,
+  "chat_template_sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715"
+ },
+ "results": [
+  {
+   "fixture": "tool-named",
+   "mode": "stream",
+   "seed": 1100135,
+   "answered": true,
+   "verdicts": [
+    [
+     "tool.not_called",
+     "inconclusive"
+    ]
+   ],
+   "answer": "f2c43015d3be8193",
+   "finish_reason": "length"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "stream",
+   "seed": 1100234,
+   "answered": true,
+   "verdicts": [],
+   "answer": "58a5b639599ba44b",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "stream",
+   "seed": 1100132,
+   "answered": true,
+   "verdicts": [],
+   "answer": "04499c872948513d",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "stream",
+   "seed": 1100172,
+   "answered": true,
+   "verdicts": [],
+   "answer": "a030495387cf5cc1",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "stream",
+   "seed": 1100154,
+   "answered": true,
+   "verdicts": [],
+   "answer": "13baa08350a44d59",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "nonstream",
+   "seed": 1100145,
+   "answered": true,
+   "verdicts": [],
+   "answer": "34053f0497b55ab9",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "nonstream",
+   "seed": 1100224,
+   "answered": true,
+   "verdicts": [],
+   "answer": "01eea44cc877e62f",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "nonstream",
+   "seed": 1100142,
+   "answered": true,
+   "verdicts": [],
+   "answer": "34053f0497b55ab9",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "nonstream",
+   "seed": 1100042,
+   "answered": true,
+   "verdicts": [],
+   "answer": "860fcea7f38e7492",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "stream",
+   "seed": 1100014,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2f1303441f3338cd",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "stream",
+   "seed": 1100214,
+   "answered": true,
+   "verdicts": [],
+   "answer": "352a913ab1152294",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "nonstream",
+   "seed": 1100208,
+   "answered": true,
+   "verdicts": [],
+   "answer": "58a5b639599ba44b",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "nonstream",
+   "seed": 1100043,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2de6cc6d9254ad49",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "stream",
+   "seed": 1100237,
+   "answered": true,
+   "verdicts": [],
+   "answer": "a5ec08c3aaf06e71",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "nonstream",
+   "seed": 1100202,
+   "answered": true,
+   "verdicts": [],
+   "answer": "01eea44cc877e62f",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "stream",
+   "seed": 1100035,
+   "answered": true,
+   "verdicts": [],
+   "answer": "d0e1ea558f2261d4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "stream",
+   "seed": 1100236,
+   "answered": true,
+   "verdicts": [],
+   "answer": "8d5218b2f9562d10",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "stream",
+   "seed": 1100256,
+   "answered": true,
+   "verdicts": [],
+   "answer": "a09c3e77d4f874f2",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "nonstream",
+   "seed": 1100186,
+   "answered": true,
+   "verdicts": [],
+   "answer": "28edfc7b07f92c25",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "stream",
+   "seed": 1100171,
+   "answered": true,
+   "verdicts": [],
+   "answer": "a030495387cf5cc1",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "stream",
+   "seed": 1100197,
+   "answered": true,
+   "verdicts": [],
+   "answer": "6f411ddae359bd0d",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "nonstream",
+   "seed": 1100008,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2f1303441f3338cd",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "nonstream",
+   "seed": 1100169,
+   "answered": true,
+   "verdicts": [],
+   "answer": "75c86648960ab1d0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "nonstream",
+   "seed": 1100242,
+   "answered": true,
+   "verdicts": [],
+   "answer": "039ba3e91c39c307",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "nonstream",
+   "seed": 1100241,
+   "answered": true,
+   "verdicts": [],
+   "answer": "608a4130e50730fa",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "stream",
+   "seed": 1100018,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2f1303441f3338cd",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "nonstream",
+   "seed": 1100023,
+   "answered": true,
+   "verdicts": [],
+   "answer": "079f41da6317f3f4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "stream",
+   "seed": 1100194,
+   "answered": true,
+   "verdicts": [],
+   "answer": "6f411ddae359bd0d",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "stream",
+   "seed": 1100078,
+   "answered": true,
+   "verdicts": [],
+   "answer": "958b97e474deb7f0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "nonstream",
+   "seed": 1100165,
+   "answered": true,
+   "verdicts": [],
+   "answer": "75c86648960ab1d0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "nonstream",
+   "seed": 1100189,
+   "answered": true,
+   "verdicts": [],
+   "answer": "28edfc7b07f92c25",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "nonstream",
+   "seed": 1100048,
+   "answered": true,
+   "verdicts": [],
+   "answer": "860fcea7f38e7492",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "stream",
+   "seed": 1100196,
+   "answered": true,
+   "verdicts": [],
+   "answer": "6f411ddae359bd0d",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "nonstream",
+   "seed": 1100240,
+   "answered": true,
+   "verdicts": [],
+   "answer": "608a4130e50730fa",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "nonstream",
+   "seed": 1100064,
+   "answered": true,
+   "verdicts": [],
+   "answer": "97d0c9d522bc61d8",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "stream",
+   "seed": 1100116,
+   "answered": true,
+   "verdicts": [],
+   "answer": "5994f9eebcb5b586",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "stream",
+   "seed": 1100095,
+   "answered": true,
+   "verdicts": [],
+   "answer": "80f6c3c00dc82d9f",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "stream",
+   "seed": 1100091,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2fff62c6f3a3ba0b",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "stream",
+   "seed": 1100031,
+   "answered": true,
+   "verdicts": [],
+   "answer": "079f41da6317f3f4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "stream",
+   "seed": 1100232,
+   "answered": true,
+   "verdicts": [],
+   "answer": "df25a7e4e352c766",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "nonstream",
+   "seed": 1100081,
+   "answered": true,
+   "verdicts": [],
+   "answer": "74f94cb2e82d079e",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "nonstream",
+   "seed": 1100020,
+   "answered": true,
+   "verdicts": [],
+   "answer": "d0e1ea558f2261d4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "stream",
+   "seed": 1100251,
+   "answered": true,
+   "verdicts": [],
+   "answer": "a09c3e77d4f874f2",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "stream",
+   "seed": 1100033,
+   "answered": true,
+   "verdicts": [],
+   "answer": "d0e1ea558f2261d4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "nonstream",
+   "seed": 1100107,
+   "answered": true,
+   "verdicts": [],
+   "answer": "392a6d6e643dbafe",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "stream",
+   "seed": 1100053,
+   "answered": true,
+   "verdicts": [],
+   "answer": "19d3f7ece62206f4",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "nonstream",
+   "seed": 1100062,
+   "answered": true,
+   "verdicts": [],
+   "answer": "97d0c9d522bc61d8",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "nonstream",
+   "seed": 1100201,
+   "answered": true,
+   "verdicts": [],
+   "answer": "df25a7e4e352c766",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "stream",
+   "seed": 1100134,
+   "answered": true,
+   "verdicts": [
+    [
+     "tool.wrong_name",
+     "fail"
+    ]
+   ],
+   "answer": "c1ebc24f68debcc8",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "stream",
+   "seed": 1100073,
+   "answered": true,
+   "verdicts": [],
+   "answer": "958b97e474deb7f0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "stream",
+   "seed": 1100193,
+   "answered": true,
+   "verdicts": [],
+   "answer": "6f411ddae359bd0d",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "nonstream",
+   "seed": 1100004,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2f1303441f3338cd",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "nonstream",
+   "seed": 1100126,
+   "answered": true,
+   "verdicts": [],
+   "answer": "ff5cfbb57c013e94",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "nonstream",
+   "seed": 1100149,
+   "answered": true,
+   "verdicts": [],
+   "answer": "34053f0497b55ab9",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "stream",
+   "seed": 1100173,
+   "answered": true,
+   "verdicts": [],
+   "answer": "a030495387cf5cc1",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "nonstream",
+   "seed": 1100065,
+   "answered": true,
+   "verdicts": [],
+   "answer": "97d0c9d522bc61d8",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "nonstream",
+   "seed": 1100220,
+   "answered": true,
+   "verdicts": [],
+   "answer": "11a4f4da25844d9b",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "stream",
+   "seed": 1100079,
+   "answered": true,
+   "verdicts": [],
+   "answer": "958b97e474deb7f0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "stream",
+   "seed": 1100015,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2f1303441f3338cd",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "stream",
+   "seed": 1100072,
+   "answered": true,
+   "verdicts": [],
+   "answer": "958b97e474deb7f0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "stream",
+   "seed": 1100097,
+   "answered": true,
+   "verdicts": [],
+   "answer": "f84a11bad2594d58",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "nonstream",
+   "seed": 1100041,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2de6cc6d9254ad49",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "nonstream",
+   "seed": 1100021,
+   "answered": true,
+   "verdicts": [],
+   "answer": "079f41da6317f3f4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "nonstream",
+   "seed": 1100082,
+   "answered": true,
+   "verdicts": [],
+   "answer": "7f437df813064515",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "stream",
+   "seed": 1100252,
+   "answered": true,
+   "verdicts": [],
+   "answer": "a09c3e77d4f874f2",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "nonstream",
+   "seed": 1100027,
+   "answered": true,
+   "verdicts": [],
+   "answer": "d0e1ea558f2261d4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "stream",
+   "seed": 1100170,
+   "answered": true,
+   "verdicts": [],
+   "answer": "a030495387cf5cc1",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "nonstream",
+   "seed": 1100160,
+   "answered": true,
+   "verdicts": [],
+   "answer": "75c86648960ab1d0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "nonstream",
+   "seed": 1100007,
+   "answered": true,
+   "verdicts": [],
+   "answer": "476cecc9a188f3e9",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "nonstream",
+   "seed": 1100002,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2f1303441f3338cd",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "stream",
+   "seed": 1100059,
+   "answered": true,
+   "verdicts": [],
+   "answer": "19d3f7ece62206f4",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "stream",
+   "seed": 1100070,
+   "answered": true,
+   "verdicts": [],
+   "answer": "958b97e474deb7f0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "stream",
+   "seed": 1100090,
+   "answered": true,
+   "verdicts": [],
+   "answer": "20fa4baef81313e6",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "stream",
+   "seed": 1100112,
+   "answered": true,
+   "verdicts": [],
+   "answer": "c0ba68353dc06258",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "stream",
+   "seed": 1100012,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2f1303441f3338cd",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "stream",
+   "seed": 1100010,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2f1303441f3338cd",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "stream",
+   "seed": 1100093,
+   "answered": true,
+   "verdicts": [],
+   "answer": "0dbad5421e15b32d",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "stream",
+   "seed": 1100156,
+   "answered": true,
+   "verdicts": [],
+   "answer": "13baa08350a44d59",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "stream",
+   "seed": 1100119,
+   "answered": true,
+   "verdicts": [],
+   "answer": "5994f9eebcb5b586",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "nonstream",
+   "seed": 1100225,
+   "answered": true,
+   "verdicts": [],
+   "answer": "58a5b639599ba44b",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "stream",
+   "seed": 1100138,
+   "answered": true,
+   "verdicts": [],
+   "answer": "0afee276fb3a6e31",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "stream",
+   "seed": 1100055,
+   "answered": true,
+   "verdicts": [],
+   "answer": "76d3898fb70161d7",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "stream",
+   "seed": 1100150,
+   "answered": true,
+   "verdicts": [],
+   "answer": "13baa08350a44d59",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "nonstream",
+   "seed": 1100068,
+   "answered": true,
+   "verdicts": [],
+   "answer": "97d0c9d522bc61d8",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "stream",
+   "seed": 1100099,
+   "answered": true,
+   "verdicts": [],
+   "answer": "97bc939c0a73792d",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "stream",
+   "seed": 1100218,
+   "answered": true,
+   "verdicts": [],
+   "answer": "9bff938bb3b980e3",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "stream",
+   "seed": 1100013,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2f1303441f3338cd",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "nonstream",
+   "seed": 1100146,
+   "answered": true,
+   "verdicts": [],
+   "answer": "34053f0497b55ab9",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "stream",
+   "seed": 1100019,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2f1303441f3338cd",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "stream",
+   "seed": 1100117,
+   "answered": true,
+   "verdicts": [],
+   "answer": "be7e2ef9fc1c73db",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "stream",
+   "seed": 1100115,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2f2d787a48d5ebeb",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "stream",
+   "seed": 1100257,
+   "answered": true,
+   "verdicts": [
+    [
+     "tool.arguments_invalid_json",
+     "inconclusive"
+    ]
+   ],
+   "answer": "0fa6a1c2c1aca76e",
+   "finish_reason": "length"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "nonstream",
+   "seed": 1100180,
+   "answered": true,
+   "verdicts": [],
+   "answer": "28edfc7b07f92c25",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "stream",
+   "seed": 1100158,
+   "answered": true,
+   "verdicts": [],
+   "answer": "13baa08350a44d59",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "stream",
+   "seed": 1100239,
+   "answered": true,
+   "verdicts": [],
+   "answer": "56da5585d80dc604",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "stream",
+   "seed": 1100178,
+   "answered": true,
+   "verdicts": [],
+   "answer": "a030495387cf5cc1",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "stream",
+   "seed": 1100098,
+   "answered": true,
+   "verdicts": [],
+   "answer": "1a0676016529ba62",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "nonstream",
+   "seed": 1100143,
+   "answered": true,
+   "verdicts": [],
+   "answer": "34053f0497b55ab9",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "nonstream",
+   "seed": 1100200,
+   "answered": true,
+   "verdicts": [],
+   "answer": "99e313fa763b924a",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "stream",
+   "seed": 1100092,
+   "answered": true,
+   "verdicts": [],
+   "answer": "0dbad5421e15b32d",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "nonstream",
+   "seed": 1100129,
+   "answered": true,
+   "verdicts": [],
+   "answer": "af16359278b4655c",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "nonstream",
+   "seed": 1100246,
+   "answered": true,
+   "verdicts": [
+    [
+     "tool.not_called",
+     "inconclusive"
+    ],
+    [
+     "content.empty",
+     "inconclusive"
+    ]
+   ],
+   "answer": "7e09e12aa56148fe",
+   "finish_reason": "length"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "stream",
+   "seed": 1100075,
+   "answered": true,
+   "verdicts": [],
+   "answer": "958b97e474deb7f0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "nonstream",
+   "seed": 1100221,
+   "answered": true,
+   "verdicts": [],
+   "answer": "a5ec08c3aaf06e71",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "nonstream",
+   "seed": 1100049,
+   "answered": true,
+   "verdicts": [],
+   "answer": "860fcea7f38e7492",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "stream",
+   "seed": 1100253,
+   "answered": true,
+   "verdicts": [
+    [
+     "tool.not_called",
+     "inconclusive"
+    ],
+    [
+     "content.empty",
+     "inconclusive"
+    ]
+   ],
+   "answer": "b7f343d070bfc0ca",
+   "finish_reason": "length"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "nonstream",
+   "seed": 1100127,
+   "answered": true,
+   "verdicts": [],
+   "answer": "9d2b420619201b09",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "stream",
+   "seed": 1100038,
+   "answered": true,
+   "verdicts": [],
+   "answer": "d0e1ea558f2261d4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "stream",
+   "seed": 1100071,
+   "answered": true,
+   "verdicts": [],
+   "answer": "958b97e474deb7f0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "stream",
+   "seed": 1100179,
+   "answered": true,
+   "verdicts": [],
+   "answer": "a030495387cf5cc1",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "nonstream",
+   "seed": 1100000,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2f1303441f3338cd",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "stream",
+   "seed": 1100032,
+   "answered": true,
+   "verdicts": [],
+   "answer": "d0e1ea558f2261d4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "nonstream",
+   "seed": 1100206,
+   "answered": true,
+   "verdicts": [],
+   "answer": "cbeca636a024e5bf",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "stream",
+   "seed": 1100054,
+   "answered": true,
+   "verdicts": [],
+   "answer": "19d3f7ece62206f4",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "nonstream",
+   "seed": 1100061,
+   "answered": true,
+   "verdicts": [],
+   "answer": "97d0c9d522bc61d8",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "stream",
+   "seed": 1100219,
+   "answered": true,
+   "verdicts": [],
+   "answer": "e38c21acec934f8d",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "nonstream",
+   "seed": 1100040,
+   "answered": true,
+   "verdicts": [],
+   "answer": "860fcea7f38e7492",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "stream",
+   "seed": 1100198,
+   "answered": true,
+   "verdicts": [],
+   "answer": "6f411ddae359bd0d",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "stream",
+   "seed": 1100050,
+   "answered": true,
+   "verdicts": [],
+   "answer": "19d3f7ece62206f4",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "stream",
+   "seed": 1100238,
+   "answered": true,
+   "verdicts": [],
+   "answer": "1c5f7f88484b7ca4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "nonstream",
+   "seed": 1100184,
+   "answered": true,
+   "verdicts": [],
+   "answer": "28edfc7b07f92c25",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "nonstream",
+   "seed": 1100167,
+   "answered": true,
+   "verdicts": [],
+   "answer": "75c86648960ab1d0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "nonstream",
+   "seed": 1100229,
+   "answered": true,
+   "verdicts": [],
+   "answer": "53f43cfc38f59a9b",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "nonstream",
+   "seed": 1100108,
+   "answered": true,
+   "verdicts": [],
+   "answer": "44015b733b83953f",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "nonstream",
+   "seed": 1100226,
+   "answered": true,
+   "verdicts": [],
+   "answer": "53f43cfc38f59a9b",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "stream",
+   "seed": 1100076,
+   "answered": true,
+   "verdicts": [],
+   "answer": "958b97e474deb7f0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "stream",
+   "seed": 1100039,
+   "answered": true,
+   "verdicts": [],
+   "answer": "079f41da6317f3f4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "nonstream",
+   "seed": 1100123,
+   "answered": true,
+   "verdicts": [],
+   "answer": "c30803171e276c3e",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "nonstream",
+   "seed": 1100088,
+   "answered": true,
+   "verdicts": [],
+   "answer": "4576bf3bf19bc66a",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "nonstream",
+   "seed": 1100228,
+   "answered": true,
+   "verdicts": [],
+   "answer": "352a913ab1152294",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "nonstream",
+   "seed": 1100125,
+   "answered": true,
+   "verdicts": [],
+   "answer": "feb19ec1debdad91",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "nonstream",
+   "seed": 1100047,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2de6cc6d9254ad49",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "stream",
+   "seed": 1100176,
+   "answered": true,
+   "verdicts": [],
+   "answer": "a030495387cf5cc1",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "nonstream",
+   "seed": 1100164,
+   "answered": true,
+   "verdicts": [],
+   "answer": "75c86648960ab1d0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "nonstream",
+   "seed": 1100006,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2f1303441f3338cd",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "stream",
+   "seed": 1100110,
+   "answered": true,
+   "verdicts": [],
+   "answer": "44015b733b83953f",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "nonstream",
+   "seed": 1100001,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2f1303441f3338cd",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "stream",
+   "seed": 1100195,
+   "answered": true,
+   "verdicts": [
+    [
+     "tool.not_called",
+     "inconclusive"
+    ],
+    [
+     "content.empty",
+     "inconclusive"
+    ]
+   ],
+   "answer": "b7f343d070bfc0ca",
+   "finish_reason": "length"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "nonstream",
+   "seed": 1100044,
+   "answered": true,
+   "verdicts": [],
+   "answer": "860fcea7f38e7492",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "stream",
+   "seed": 1100159,
+   "answered": true,
+   "verdicts": [],
+   "answer": "13baa08350a44d59",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "nonstream",
+   "seed": 1100003,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2f1303441f3338cd",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "stream",
+   "seed": 1100136,
+   "answered": true,
+   "verdicts": [
+    [
+     "tool.not_called",
+     "inconclusive"
+    ]
+   ],
+   "answer": "76b44df6ede0e580",
+   "finish_reason": "length"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "nonstream",
+   "seed": 1100243,
+   "answered": true,
+   "verdicts": [],
+   "answer": "02d5e9172ab7fa73",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "nonstream",
+   "seed": 1100185,
+   "answered": true,
+   "verdicts": [],
+   "answer": "28edfc7b07f92c25",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "nonstream",
+   "seed": 1100247,
+   "answered": true,
+   "verdicts": [],
+   "answer": "c1d41f5825fe0df9",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "nonstream",
+   "seed": 1100203,
+   "answered": true,
+   "verdicts": [],
+   "answer": "eb45cd5ecbfa7f4d",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "nonstream",
+   "seed": 1100162,
+   "answered": true,
+   "verdicts": [],
+   "answer": "75c86648960ab1d0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "stream",
+   "seed": 1100094,
+   "answered": true,
+   "verdicts": [],
+   "answer": "0dbad5421e15b32d",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "stream",
+   "seed": 1100118,
+   "answered": true,
+   "verdicts": [],
+   "answer": "392a6d6e643dbafe",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "stream",
+   "seed": 1100011,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2f1303441f3338cd",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "stream",
+   "seed": 1100057,
+   "answered": true,
+   "verdicts": [],
+   "answer": "19d3f7ece62206f4",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "nonstream",
+   "seed": 1100163,
+   "answered": true,
+   "verdicts": [],
+   "answer": "75c86648960ab1d0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "stream",
+   "seed": 1100255,
+   "answered": true,
+   "verdicts": [],
+   "answer": "a09c3e77d4f874f2",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "nonstream",
+   "seed": 1100022,
+   "answered": true,
+   "verdicts": [],
+   "answer": "079f41da6317f3f4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "nonstream",
+   "seed": 1100248,
+   "answered": true,
+   "verdicts": [],
+   "answer": "608a4130e50730fa",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "nonstream",
+   "seed": 1100141,
+   "answered": true,
+   "verdicts": [],
+   "answer": "34053f0497b55ab9",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "nonstream",
+   "seed": 1100101,
+   "answered": true,
+   "verdicts": [],
+   "answer": "5c234b443142ea38",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "stream",
+   "seed": 1100175,
+   "answered": true,
+   "verdicts": [],
+   "answer": "a030495387cf5cc1",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "stream",
+   "seed": 1100133,
+   "answered": true,
+   "verdicts": [],
+   "answer": "ffe05bb540f1d40e",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "nonstream",
+   "seed": 1100024,
+   "answered": true,
+   "verdicts": [],
+   "answer": "d0e1ea558f2261d4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "stream",
+   "seed": 1100016,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2f1303441f3338cd",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "nonstream",
+   "seed": 1100104,
+   "answered": true,
+   "verdicts": [],
+   "answer": "85c2e4e2f733f90f",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "stream",
+   "seed": 1100151,
+   "answered": true,
+   "verdicts": [],
+   "answer": "13baa08350a44d59",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "stream",
+   "seed": 1100230,
+   "answered": true,
+   "verdicts": [],
+   "answer": "df25a7e4e352c766",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "nonstream",
+   "seed": 1100103,
+   "answered": true,
+   "verdicts": [],
+   "answer": "91ca1e4b12f08672",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "stream",
+   "seed": 1100153,
+   "answered": true,
+   "verdicts": [],
+   "answer": "13baa08350a44d59",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "stream",
+   "seed": 1100157,
+   "answered": true,
+   "verdicts": [],
+   "answer": "13baa08350a44d59",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "stream",
+   "seed": 1100114,
+   "answered": true,
+   "verdicts": [],
+   "answer": "44015b733b83953f",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "nonstream",
+   "seed": 1100067,
+   "answered": true,
+   "verdicts": [],
+   "answer": "97d0c9d522bc61d8",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "stream",
+   "seed": 1100258,
+   "answered": true,
+   "verdicts": [],
+   "answer": "a09c3e77d4f874f2",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "nonstream",
+   "seed": 1100028,
+   "answered": true,
+   "verdicts": [],
+   "answer": "079f41da6317f3f4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "stream",
+   "seed": 1100096,
+   "answered": true,
+   "verdicts": [],
+   "answer": "f84a11bad2594d58",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "stream",
+   "seed": 1100036,
+   "answered": true,
+   "verdicts": [],
+   "answer": "079f41da6317f3f4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "stream",
+   "seed": 1100074,
+   "answered": true,
+   "verdicts": [],
+   "answer": "958b97e474deb7f0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "nonstream",
+   "seed": 1100120,
+   "answered": true,
+   "verdicts": [
+    [
+     "tool.not_called",
+     "inconclusive"
+    ]
+   ],
+   "answer": "c173fc791f01f731",
+   "finish_reason": "length"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "stream",
+   "seed": 1100177,
+   "answered": true,
+   "verdicts": [],
+   "answer": "a6880c0430e64e37",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "nonstream",
+   "seed": 1100147,
+   "answered": true,
+   "verdicts": [],
+   "answer": "34053f0497b55ab9",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "stream",
+   "seed": 1100030,
+   "answered": true,
+   "verdicts": [],
+   "answer": "079f41da6317f3f4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "nonstream",
+   "seed": 1100227,
+   "answered": true,
+   "verdicts": [],
+   "answer": "50aea1b9047c6825",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "nonstream",
+   "seed": 1100080,
+   "answered": true,
+   "verdicts": [],
+   "answer": "f84a11bad2594d58",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "nonstream",
+   "seed": 1100148,
+   "answered": true,
+   "verdicts": [],
+   "answer": "34053f0497b55ab9",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "nonstream",
+   "seed": 1100085,
+   "answered": true,
+   "verdicts": [],
+   "answer": "23a12527165ed990",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "nonstream",
+   "seed": 1100009,
+   "answered": true,
+   "verdicts": [],
+   "answer": "5adde9de9182ee41",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "stream",
+   "seed": 1100155,
+   "answered": true,
+   "verdicts": [],
+   "answer": "13baa08350a44d59",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "stream",
+   "seed": 1100216,
+   "answered": true,
+   "verdicts": [],
+   "answer": "a5ec08c3aaf06e71",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "nonstream",
+   "seed": 1100063,
+   "answered": true,
+   "verdicts": [],
+   "answer": "97d0c9d522bc61d8",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "nonstream",
+   "seed": 1100105,
+   "answered": true,
+   "verdicts": [],
+   "answer": "9af2774df04b8225",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "nonstream",
+   "seed": 1100087,
+   "answered": true,
+   "verdicts": [],
+   "answer": "d5a72ad9ca2b1ea9",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "stream",
+   "seed": 1100191,
+   "answered": true,
+   "verdicts": [],
+   "answer": "6f411ddae359bd0d",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "nonstream",
+   "seed": 1100046,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2de6cc6d9254ad49",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "nonstream",
+   "seed": 1100066,
+   "answered": true,
+   "verdicts": [],
+   "answer": "97d0c9d522bc61d8",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "nonstream",
+   "seed": 1100223,
+   "answered": true,
+   "verdicts": [],
+   "answer": "50aea1b9047c6825",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "stream",
+   "seed": 1100051,
+   "answered": true,
+   "verdicts": [],
+   "answer": "19d3f7ece62206f4",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "stream",
+   "seed": 1100235,
+   "answered": true,
+   "verdicts": [],
+   "answer": "58a5b639599ba44b",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "nonstream",
+   "seed": 1100128,
+   "answered": true,
+   "verdicts": [
+    [
+     "tool.not_called",
+     "inconclusive"
+    ]
+   ],
+   "answer": "147007f78d540aea",
+   "finish_reason": "length"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "stream",
+   "seed": 1100034,
+   "answered": true,
+   "verdicts": [],
+   "answer": "079f41da6317f3f4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "nonstream",
+   "seed": 1100005,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2f1303441f3338cd",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "stream",
+   "seed": 1100037,
+   "answered": true,
+   "verdicts": [],
+   "answer": "d0e1ea558f2261d4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "stream",
+   "seed": 1100231,
+   "answered": true,
+   "verdicts": [],
+   "answer": "ec891891f0d55041",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "nonstream",
+   "seed": 1100100,
+   "answered": true,
+   "verdicts": [],
+   "answer": "dff492fbcb33fd2a",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "nonstream",
+   "seed": 1100089,
+   "answered": true,
+   "verdicts": [],
+   "answer": "78e472a33c8c6c31",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "nonstream",
+   "seed": 1100124,
+   "answered": true,
+   "verdicts": [],
+   "answer": "0513148ef70c9bc1",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "nonstream",
+   "seed": 1100140,
+   "answered": true,
+   "verdicts": [],
+   "answer": "34053f0497b55ab9",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "nonstream",
+   "seed": 1100161,
+   "answered": true,
+   "verdicts": [],
+   "answer": "75c86648960ab1d0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "stream",
+   "seed": 1100113,
+   "answered": true,
+   "verdicts": [],
+   "answer": "73b929f9baa9b55f",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "nonstream",
+   "seed": 1100188,
+   "answered": true,
+   "verdicts": [],
+   "answer": "28edfc7b07f92c25",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "nonstream",
+   "seed": 1100166,
+   "answered": true,
+   "verdicts": [],
+   "answer": "75c86648960ab1d0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "stream",
+   "seed": 1100254,
+   "answered": true,
+   "verdicts": [
+    [
+     "tool.arguments_invalid_json",
+     "inconclusive"
+    ]
+   ],
+   "answer": "74c7014d2f4da6c6",
+   "finish_reason": "length"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "stream",
+   "seed": 1100137,
+   "answered": true,
+   "verdicts": [],
+   "answer": "3586a887161302cd",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "plain-chat",
+   "mode": "stream",
+   "seed": 1100017,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2f1303441f3338cd",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "nonstream",
+   "seed": 1100060,
+   "answered": true,
+   "verdicts": [],
+   "answer": "97d0c9d522bc61d8",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "stream",
+   "seed": 1100130,
+   "answered": true,
+   "verdicts": [],
+   "answer": "578714cf6a67b7fb",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "nonstream",
+   "seed": 1100205,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2e3487effbebad2e",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "nonstream",
+   "seed": 1100249,
+   "answered": true,
+   "verdicts": [],
+   "answer": "608a4130e50730fa",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "stream",
+   "seed": 1100213,
+   "answered": true,
+   "verdicts": [],
+   "answer": "50aea1b9047c6825",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "stream",
+   "seed": 1100056,
+   "answered": true,
+   "verdicts": [],
+   "answer": "76d3898fb70161d7",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "stream",
+   "seed": 1100131,
+   "answered": true,
+   "verdicts": [
+    [
+     "tool.not_called",
+     "inconclusive"
+    ]
+   ],
+   "answer": "6b01688beab1deef",
+   "finish_reason": "length"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "nonstream",
+   "seed": 1100222,
+   "answered": true,
+   "verdicts": [],
+   "answer": "53f43cfc38f59a9b",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "stream",
+   "seed": 1100111,
+   "answered": true,
+   "verdicts": [],
+   "answer": "dff492fbcb33fd2a",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "stream",
+   "seed": 1100190,
+   "answered": true,
+   "verdicts": [],
+   "answer": "6f411ddae359bd0d",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "stream",
+   "seed": 1100058,
+   "answered": true,
+   "verdicts": [],
+   "answer": "19d3f7ece62206f4",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "stream",
+   "seed": 1100217,
+   "answered": true,
+   "verdicts": [],
+   "answer": "6f3906f3ebfbea04",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "nonstream",
+   "seed": 1100045,
+   "answered": true,
+   "verdicts": [],
+   "answer": "2de6cc6d9254ad49",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-auto",
+   "mode": "stream",
+   "seed": 1100052,
+   "answered": true,
+   "verdicts": [],
+   "answer": "76d3898fb70161d7",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "nonstream",
+   "seed": 1100209,
+   "answered": true,
+   "verdicts": [],
+   "answer": "eaccba871857fbea",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "nonstream",
+   "seed": 1100181,
+   "answered": true,
+   "verdicts": [],
+   "answer": "28edfc7b07f92c25",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "nonstream",
+   "seed": 1100106,
+   "answered": true,
+   "verdicts": [],
+   "answer": "284a8871e7ec8ec7",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "nonstream",
+   "seed": 1100204,
+   "answered": true,
+   "verdicts": [],
+   "answer": "df25a7e4e352c766",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "stream",
+   "seed": 1100199,
+   "answered": true,
+   "verdicts": [],
+   "answer": "6f411ddae359bd0d",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "nonstream",
+   "seed": 1100187,
+   "answered": true,
+   "verdicts": [],
+   "answer": "28edfc7b07f92c25",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "nonstream",
+   "seed": 1100069,
+   "answered": true,
+   "verdicts": [],
+   "answer": "97d0c9d522bc61d8",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "nonstream",
+   "seed": 1100026,
+   "answered": true,
+   "verdicts": [],
+   "answer": "079f41da6317f3f4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "nonstream",
+   "seed": 1100086,
+   "answered": true,
+   "verdicts": [],
+   "answer": "80f6c3c00dc82d9f",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "nonstream",
+   "seed": 1100084,
+   "answered": true,
+   "verdicts": [],
+   "answer": "e5f76b4a29a81670",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "nonstream",
+   "seed": 1100102,
+   "answered": true,
+   "verdicts": [],
+   "answer": "e3fcba4c57fd5b2c",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "nonstream",
+   "seed": 1100121,
+   "answered": true,
+   "verdicts": [
+    [
+     "tool.not_called",
+     "inconclusive"
+    ]
+   ],
+   "answer": "7cd8698382716b58",
+   "finish_reason": "length"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "nonstream",
+   "seed": 1100207,
+   "answered": true,
+   "verdicts": [],
+   "answer": "6f3906f3ebfbea04",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "stream",
+   "seed": 1100259,
+   "answered": true,
+   "verdicts": [],
+   "answer": "996360b0ed0068b1",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "stream",
+   "seed": 1100174,
+   "answered": true,
+   "verdicts": [],
+   "answer": "a030495387cf5cc1",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "stream",
+   "seed": 1100211,
+   "answered": true,
+   "verdicts": [],
+   "answer": "a5ec08c3aaf06e71",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-history-nested-args",
+   "mode": "nonstream",
+   "seed": 1100083,
+   "answered": true,
+   "verdicts": [],
+   "answer": "0ec08addd8c97156",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "stream",
+   "seed": 1100215,
+   "answered": true,
+   "verdicts": [],
+   "answer": "01eea44cc877e62f",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "stream",
+   "seed": 1100152,
+   "answered": true,
+   "verdicts": [],
+   "answer": "13baa08350a44d59",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-nested-args",
+   "mode": "nonstream",
+   "seed": 1100144,
+   "answered": true,
+   "verdicts": [],
+   "answer": "34053f0497b55ab9",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "stream",
+   "seed": 1100212,
+   "answered": true,
+   "verdicts": [],
+   "answer": "e4e4c80bf5f67089",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "nonstream",
+   "seed": 1100183,
+   "answered": true,
+   "verdicts": [],
+   "answer": "28edfc7b07f92c25",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-parts",
+   "mode": "stream",
+   "seed": 1100210,
+   "answered": true,
+   "verdicts": [],
+   "answer": "df25a7e4e352c766",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "nonstream",
+   "seed": 1100182,
+   "answered": true,
+   "verdicts": [],
+   "answer": "28edfc7b07f92c25",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-parallel",
+   "mode": "nonstream",
+   "seed": 1100168,
+   "answered": true,
+   "verdicts": [],
+   "answer": "75c86648960ab1d0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "nonstream",
+   "seed": 1100025,
+   "answered": true,
+   "verdicts": [],
+   "answer": "d0e1ea558f2261d4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "nonstream",
+   "seed": 1100122,
+   "answered": true,
+   "verdicts": [],
+   "answer": "306a6b5581fd5e37",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "system-prompt",
+   "mode": "nonstream",
+   "seed": 1100029,
+   "answered": true,
+   "verdicts": [],
+   "answer": "d0e1ea558f2261d4",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "stream",
+   "seed": 1100250,
+   "answered": true,
+   "verdicts": [],
+   "answer": "39ba1e59ea21476b",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-named",
+   "mode": "stream",
+   "seed": 1100139,
+   "answered": true,
+   "verdicts": [
+    [
+     "tool.not_called",
+     "inconclusive"
+    ]
+   ],
+   "answer": "f313a763c18c54dc",
+   "finish_reason": "length"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "nonstream",
+   "seed": 1100244,
+   "answered": true,
+   "verdicts": [],
+   "answer": "039ba3e91c39c307",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-unicode-args",
+   "mode": "nonstream",
+   "seed": 1100245,
+   "answered": true,
+   "verdicts": [],
+   "answer": "5dfd607bedff2a2c",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-history-reasoning",
+   "mode": "nonstream",
+   "seed": 1100109,
+   "answered": true,
+   "verdicts": [],
+   "answer": "dff492fbcb33fd2a",
+   "finish_reason": "stop"
+  },
+  {
+   "fixture": "tool-description-html-chars",
+   "mode": "stream",
+   "seed": 1100077,
+   "answered": true,
+   "verdicts": [],
+   "answer": "958b97e474deb7f0",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-required",
+   "mode": "stream",
+   "seed": 1100192,
+   "answered": true,
+   "verdicts": [],
+   "answer": "6f411ddae359bd0d",
+   "finish_reason": "tool_calls"
+  },
+  {
+   "fixture": "tool-result-string",
+   "mode": "stream",
+   "seed": 1100233,
+   "answered": true,
+   "verdicts": [],
+   "answer": "3bc21ba3fb62841f",
+   "finish_reason": "stop"
+  }
+ ],
+ "seconds": 410.3
+}

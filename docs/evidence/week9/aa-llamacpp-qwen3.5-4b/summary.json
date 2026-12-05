@@ -1,0 +1,798 @@
+{
+ "runs": [
+  {
+   "run": 0,
+   "requests": 260,
+   "seconds": 414.7
+  },
+  {
+   "run": 1,
+   "requests": 260,
+   "seconds": 453.1
+  },
+  {
+   "run": 2,
+   "requests": 260,
+   "seconds": 446.0
+  },
+  {
+   "run": 3,
+   "requests": 260,
+   "seconds": 428.5
+  },
+  {
+   "run": 4,
+   "requests": 260,
+   "seconds": 537.6
+  },
+  {
+   "run": 5,
+   "requests": 260,
+   "seconds": 502.4
+  },
+  {
+   "run": 6,
+   "requests": 260,
+   "seconds": 462.1
+  },
+  {
+   "run": 7,
+   "requests": 260,
+   "seconds": 468.0
+  },
+  {
+   "run": 8,
+   "requests": 260,
+   "seconds": 428.3
+  },
+  {
+   "run": 9,
+   "requests": 260,
+   "seconds": 403.7
+  },
+  {
+   "run": 10,
+   "requests": 260,
+   "seconds": 410.3
+  },
+  {
+   "run": 11,
+   "requests": 260,
+   "seconds": 375.4
+  }
+ ],
+ "pairs": 132,
+ "alarming_pairs": 2,
+ "not_comparable_pairs": 0,
+ "run_0_as_baseline": {
+  "pairs": 11,
+  "alarming": 0
+ },
+ "run_0_as_target": {
+  "pairs": 11,
+  "alarming": 0
+ },
+ "classes": {
+  "answered": {
+   "strata": 26,
+   "degenerate": 26,
+   "alarming_pairs": 0,
+   "homogeneity": {
+    "statistic": 0,
+    "p": 1.0,
+    "strata_used": 0,
+    "shuffles": 2000
+   }
+  },
+  "call.made": {
+   "strata": 14,
+   "degenerate": 9,
+   "alarming_pairs": 2,
+   "homogeneity": {
+    "statistic": 70.045,
+    "p": 0.054972513743128434,
+    "strata_used": 5,
+    "shuffles": 2000
+   }
+  },
+  "call.valid": {
+   "strata": 14,
+   "degenerate": 10,
+   "alarming_pairs": 0,
+   "homogeneity": {
+    "statistic": 58.706,
+    "p": 0.05847076461769116,
+    "strata_used": 4,
+    "shuffles": 2000
+   }
+  },
+  "text.answer": {
+   "strata": 12,
+   "degenerate": 9,
+   "alarming_pairs": 0,
+   "homogeneity": {
+    "statistic": 30.258,
+    "p": 0.6411794102948526,
+    "strata_used": 3,
+    "shuffles": 2000
+   }
+  },
+  "stream.spec": {
+   "strata": 13,
+   "degenerate": 13,
+   "alarming_pairs": 0,
+   "homogeneity": {
+    "statistic": 0,
+    "p": 1.0,
+    "strata_used": 0,
+    "shuffles": 2000
+   }
+  }
+ },
+ "pair_results": [
+  {
+   "baseline": 0,
+   "target": 1,
+   "alarms": []
+  },
+  {
+   "baseline": 0,
+   "target": 2,
+   "alarms": []
+  },
+  {
+   "baseline": 0,
+   "target": 3,
+   "alarms": []
+  },
+  {
+   "baseline": 0,
+   "target": 4,
+   "alarms": []
+  },
+  {
+   "baseline": 0,
+   "target": 5,
+   "alarms": []
+  },
+  {
+   "baseline": 0,
+   "target": 6,
+   "alarms": []
+  },
+  {
+   "baseline": 0,
+   "target": 7,
+   "alarms": []
+  },
+  {
+   "baseline": 0,
+   "target": 8,
+   "alarms": []
+  },
+  {
+   "baseline": 0,
+   "target": 9,
+   "alarms": []
+  },
+  {
+   "baseline": 0,
+   "target": 10,
+   "alarms": []
+  },
+  {
+   "baseline": 0,
+   "target": 11,
+   "alarms": []
+  },
+  {
+   "baseline": 1,
+   "target": 0,
+   "alarms": []
+  },
+  {
+   "baseline": 1,
+   "target": 2,
+   "alarms": []
+  },
+  {
+   "baseline": 1,
+   "target": 3,
+   "alarms": []
+  },
+  {
+   "baseline": 1,
+   "target": 4,
+   "alarms": []
+  },
+  {
+   "baseline": 1,
+   "target": 5,
+   "alarms": []
+  },
+  {
+   "baseline": 1,
+   "target": 6,
+   "alarms": []
+  },
+  {
+   "baseline": 1,
+   "target": 7,
+   "alarms": []
+  },
+  {
+   "baseline": 1,
+   "target": 8,
+   "alarms": []
+  },
+  {
+   "baseline": 1,
+   "target": 9,
+   "alarms": []
+  },
+  {
+   "baseline": 1,
+   "target": 10,
+   "alarms": []
+  },
+  {
+   "baseline": 1,
+   "target": 11,
+   "alarms": []
+  },
+  {
+   "baseline": 2,
+   "target": 0,
+   "alarms": []
+  },
+  {
+   "baseline": 2,
+   "target": 1,
+   "alarms": []
+  },
+  {
+   "baseline": 2,
+   "target": 3,
+   "alarms": []
+  },
+  {
+   "baseline": 2,
+   "target": 4,
+   "alarms": []
+  },
+  {
+   "baseline": 2,
+   "target": 5,
+   "alarms": []
+  },
+  {
+   "baseline": 2,
+   "target": 6,
+   "alarms": []
+  },
+  {
+   "baseline": 2,
+   "target": 7,
+   "alarms": []
+  },
+  {
+   "baseline": 2,
+   "target": 8,
+   "alarms": []
+  },
+  {
+   "baseline": 2,
+   "target": 9,
+   "alarms": []
+  },
+  {
+   "baseline": 2,
+   "target": 10,
+   "alarms": []
+  },
+  {
+   "baseline": 2,
+   "target": 11,
+   "alarms": []
+  },
+  {
+   "baseline": 3,
+   "target": 0,
+   "alarms": []
+  },
+  {
+   "baseline": 3,
+   "target": 1,
+   "alarms": []
+  },
+  {
+   "baseline": 3,
+   "target": 2,
+   "alarms": []
+  },
+  {
+   "baseline": 3,
+   "target": 4,
+   "alarms": []
+  },
+  {
+   "baseline": 3,
+   "target": 5,
+   "alarms": []
+  },
+  {
+   "baseline": 3,
+   "target": 6,
+   "alarms": []
+  },
+  {
+   "baseline": 3,
+   "target": 7,
+   "alarms": []
+  },
+  {
+   "baseline": 3,
+   "target": 8,
+   "alarms": []
+  },
+  {
+   "baseline": 3,
+   "target": 9,
+   "alarms": []
+  },
+  {
+   "baseline": 3,
+   "target": 10,
+   "alarms": []
+  },
+  {
+   "baseline": 3,
+   "target": 11,
+   "alarms": []
+  },
+  {
+   "baseline": 4,
+   "target": 0,
+   "alarms": []
+  },
+  {
+   "baseline": 4,
+   "target": 1,
+   "alarms": []
+  },
+  {
+   "baseline": 4,
+   "target": 2,
+   "alarms": []
+  },
+  {
+   "baseline": 4,
+   "target": 3,
+   "alarms": []
+  },
+  {
+   "baseline": 4,
+   "target": 5,
+   "alarms": []
+  },
+  {
+   "baseline": 4,
+   "target": 6,
+   "alarms": []
+  },
+  {
+   "baseline": 4,
+   "target": 7,
+   "alarms": []
+  },
+  {
+   "baseline": 4,
+   "target": 8,
+   "alarms": []
+  },
+  {
+   "baseline": 4,
+   "target": 9,
+   "alarms": []
+  },
+  {
+   "baseline": 4,
+   "target": 10,
+   "alarms": []
+  },
+  {
+   "baseline": 4,
+   "target": 11,
+   "alarms": []
+  },
+  {
+   "baseline": 5,
+   "target": 0,
+   "alarms": []
+  },
+  {
+   "baseline": 5,
+   "target": 1,
+   "alarms": []
+  },
+  {
+   "baseline": 5,
+   "target": 2,
+   "alarms": []
+  },
+  {
+   "baseline": 5,
+   "target": 3,
+   "alarms": []
+  },
+  {
+   "baseline": 5,
+   "target": 4,
+   "alarms": []
+  },
+  {
+   "baseline": 5,
+   "target": 6,
+   "alarms": []
+  },
+  {
+   "baseline": 5,
+   "target": 7,
+   "alarms": []
+  },
+  {
+   "baseline": 5,
+   "target": 8,
+   "alarms": []
+  },
+  {
+   "baseline": 5,
+   "target": 9,
+   "alarms": []
+  },
+  {
+   "baseline": 5,
+   "target": 10,
+   "alarms": []
+  },
+  {
+   "baseline": 5,
+   "target": 11,
+   "alarms": []
+  },
+  {
+   "baseline": 6,
+   "target": 0,
+   "alarms": []
+  },
+  {
+   "baseline": 6,
+   "target": 1,
+   "alarms": []
+  },
+  {
+   "baseline": 6,
+   "target": 2,
+   "alarms": []
+  },
+  {
+   "baseline": 6,
+   "target": 3,
+   "alarms": []
+  },
+  {
+   "baseline": 6,
+   "target": 4,
+   "alarms": []
+  },
+  {
+   "baseline": 6,
+   "target": 5,
+   "alarms": []
+  },
+  {
+   "baseline": 6,
+   "target": 7,
+   "alarms": []
+  },
+  {
+   "baseline": 6,
+   "target": 8,
+   "alarms": []
+  },
+  {
+   "baseline": 6,
+   "target": 9,
+   "alarms": []
+  },
+  {
+   "baseline": 6,
+   "target": 10,
+   "alarms": []
+  },
+  {
+   "baseline": 6,
+   "target": 11,
+   "alarms": []
+  },
+  {
+   "baseline": 7,
+   "target": 0,
+   "alarms": []
+  },
+  {
+   "baseline": 7,
+   "target": 1,
+   "alarms": []
+  },
+  {
+   "baseline": 7,
+   "target": 2,
+   "alarms": []
+  },
+  {
+   "baseline": 7,
+   "target": 3,
+   "alarms": []
+  },
+  {
+   "baseline": 7,
+   "target": 4,
+   "alarms": []
+  },
+  {
+   "baseline": 7,
+   "target": 5,
+   "alarms": []
+  },
+  {
+   "baseline": 7,
+   "target": 6,
+   "alarms": []
+  },
+  {
+   "baseline": 7,
+   "target": 8,
+   "alarms": []
+  },
+  {
+   "baseline": 7,
+   "target": 9,
+   "alarms": []
+  },
+  {
+   "baseline": 7,
+   "target": 10,
+   "alarms": []
+  },
+  {
+   "baseline": 7,
+   "target": 11,
+   "alarms": []
+  },
+  {
+   "baseline": 8,
+   "target": 0,
+   "alarms": []
+  },
+  {
+   "baseline": 8,
+   "target": 1,
+   "alarms": []
+  },
+  {
+   "baseline": 8,
+   "target": 2,
+   "alarms": []
+  },
+  {
+   "baseline": 8,
+   "target": 3,
+   "alarms": []
+  },
+  {
+   "baseline": 8,
+   "target": 4,
+   "alarms": []
+  },
+  {
+   "baseline": 8,
+   "target": 5,
+   "alarms": []
+  },
+  {
+   "baseline": 8,
+   "target": 6,
+   "alarms": []
+  },
+  {
+   "baseline": 8,
+   "target": 7,
+   "alarms": []
+  },
+  {
+   "baseline": 8,
+   "target": 9,
+   "alarms": []
+  },
+  {
+   "baseline": 8,
+   "target": 10,
+   "alarms": []
+  },
+  {
+   "baseline": 8,
+   "target": 11,
+   "alarms": []
+  },
+  {
+   "baseline": 9,
+   "target": 0,
+   "alarms": []
+  },
+  {
+   "baseline": 9,
+   "target": 1,
+   "alarms": []
+  },
+  {
+   "baseline": 9,
+   "target": 2,
+   "alarms": []
+  },
+  {
+   "baseline": 9,
+   "target": 3,
+   "alarms": []
+  },
+  {
+   "baseline": 9,
+   "target": 4,
+   "alarms": []
+  },
+  {
+   "baseline": 9,
+   "target": 5,
+   "alarms": []
+  },
+  {
+   "baseline": 9,
+   "target": 6,
+   "alarms": []
+  },
+  {
+   "baseline": 9,
+   "target": 7,
+   "alarms": []
+  },
+  {
+   "baseline": 9,
+   "target": 8,
+   "alarms": []
+  },
+  {
+   "baseline": 9,
+   "target": 10,
+   "alarms": []
+  },
+  {
+   "baseline": 9,
+   "target": 11,
+   "alarms": []
+  },
+  {
+   "baseline": 10,
+   "target": 0,
+   "alarms": []
+  },
+  {
+   "baseline": 10,
+   "target": 1,
+   "alarms": []
+  },
+  {
+   "baseline": 10,
+   "target": 2,
+   "alarms": []
+  },
+  {
+   "baseline": 10,
+   "target": 3,
+   "alarms": []
+  },
+  {
+   "baseline": 10,
+   "target": 4,
+   "alarms": []
+  },
+  {
+   "baseline": 10,
+   "target": 5,
+   "alarms": []
+  },
+  {
+   "baseline": 10,
+   "target": 6,
+   "alarms": []
+  },
+  {
+   "baseline": 10,
+   "target": 7,
+   "alarms": []
+  },
+  {
+   "baseline": 10,
+   "target": 8,
+   "alarms": []
+  },
+  {
+   "baseline": 10,
+   "target": 9,
+   "alarms": []
+  },
+  {
+   "baseline": 10,
+   "target": 11,
+   "alarms": []
+  },
+  {
+   "baseline": 11,
+   "target": 0,
+   "alarms": []
+  },
+  {
+   "baseline": 11,
+   "target": 1,
+   "alarms": [
+    "call.made"
+   ]
+  },
+  {
+   "baseline": 11,
+   "target": 2,
+   "alarms": [
+    "call.made"
+   ]
+  },
+  {
+   "baseline": 11,
+   "target": 3,
+   "alarms": []
+  },
+  {
+   "baseline": 11,
+   "target": 4,
+   "alarms": []
+  },
+  {
+   "baseline": 11,
+   "target": 5,
+   "alarms": []
+  },
+  {
+   "baseline": 11,
+   "target": 6,
+   "alarms": []
+  },
+  {
+   "baseline": 11,
+   "target": 7,
+   "alarms": []
+  },
+  {
+   "baseline": 11,
+   "target": 8,
+   "alarms": []
+  },
+  {
+   "baseline": 11,
+   "target": 9,
+   "alarms": []
+  },
+  {
+   "baseline": 11,
+   "target": 10,
+   "alarms": []
+  }
+ ]
+}

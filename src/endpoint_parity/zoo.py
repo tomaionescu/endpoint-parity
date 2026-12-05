@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+import random
 import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -408,9 +409,19 @@ def load_transcript(directory: Path, fixture_id: str, fault: str | None = None) 
     return FAULTS[fault](copy.deepcopy(transcript)) if fault else transcript
 
 
-def make_server(directory: Path, fault: str | None = None, port: int = 0) -> ThreadingHTTPServer:
+def applies(fault_rate: float, seed) -> bool:
+    """Whether the fault hits a request with this seed: the same seed always gets the same answer, so a run repeats.
+
+    The decision is per seed, not per request. A request without an integer seed counts as seed 0, and every
+    `parity check` request has seed 0, so check gets the fault on all of its requests or on none."""
+    return random.Random(seed if isinstance(seed, int) else 0).random() < fault_rate
+
+
+def make_server(directory: Path, fault: str | None = None, port: int = 0, fault_rate: float = 1.0) -> ThreadingHTTPServer:
     if fault is not None and fault not in FAULTS:
         raise ValueError(f"unknown fault {fault!r}; choose from {sorted(FAULTS)}")
+    if not 0 <= fault_rate <= 1:
+        raise ValueError(f"the fault rate must be between 0 and 1, not {fault_rate}")
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self) -> None:
@@ -418,13 +429,22 @@ def make_server(directory: Path, fault: str | None = None, port: int = 0) -> Thr
                 request = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
             except (json.JSONDecodeError, ValueError):
                 return self._send(400, "application/json", '{"error": {"message": "body is not JSON"}}')
-            transcript = load_transcript(directory, self.headers.get("X-Parity-Fixture", ""), fault)
+            if not isinstance(request, dict):
+                return self._send(400, "application/json", '{"error": {"message": "body is not a JSON object"}}')
+            hit = fault if applies(fault_rate, request.get("seed")) else None  # random() < 1.0 always: rate 1 is every request
+            transcript = load_transcript(directory, self.headers.get("X-Parity-Fixture", ""), hit)
             if not self.path.endswith("/chat/completions") or transcript is None:
                 return self._send(404, "application/json", '{"error": {"message": "no transcript for this fixture"}}')
             if request.get("stream"):
                 self._send(200, "text/event-stream", transcript["stream"])
             else:
                 self._send(200, "application/json", json.dumps(transcript["nonstream"]))
+
+        def do_GET(self) -> None:
+            # Only a health route, so that a script that starts the zoo as a server can wait for it.
+            if self.path == "/health":
+                return self._send(200, "application/json", '{"status": "ok"}')
+            self._send(404, "application/json", '{"error": {"message": "not found"}}')
 
         def _send(self, status: int, content_type: str, text: str) -> None:
             data = text.encode("utf-8")
@@ -443,8 +463,8 @@ def make_server(directory: Path, fault: str | None = None, port: int = 0) -> Thr
 class running:
     """Context manager: start the zoo on a free port, yield its base URL."""
 
-    def __init__(self, directory: Path, fault: str | None = None):
-        self.server = make_server(directory, fault)
+    def __init__(self, directory: Path, fault: str | None = None, fault_rate: float = 1.0):
+        self.server = make_server(directory, fault, fault_rate=fault_rate)
 
     def __enter__(self) -> str:
         threading.Thread(target=self.server.serve_forever, daemon=True).start()

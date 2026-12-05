@@ -1,4 +1,4 @@
-# Design of endpoint-parity 0.1.0
+# Design of endpoint-parity 0.2.0
 
 This file says how the tool decides, which sources each decision rests on, what
 was measured and with which command, and what the plan asked for that does not
@@ -6,7 +6,7 @@ exist yet. Paths are relative to the repository. Where this file and the code
 disagree, the code is right and this file is wrong.
 
 All numbers in section 7, except the WATCH.md dates and gaps (2026-12-02), were produced on 2026-12-05 on one Mac with Apple
-Silicon and Python 3.14.7 (the test suite also on 3.10.21). The ones that need
+Silicon and Python 3.14.7 (the test suite also on 3.10.4; at 0.1.0 on 3.10.21). The ones that need
 a server used llama.cpp build b12774 and Qwen 3.5 4B (Q4_K_M GGUF).
 Numbers quoted from the weekly findings documents are marked with the document
 they come from; they were not re-run for this file.
@@ -317,23 +317,296 @@ How the reader treats the bytes (sse.py, `data_events` and `reassemble`):
 
 ## 6. Statistics
 
-Nothing in this section is built. The plan puts the statistics layer and a
-`compare` command in weeks 9 and 10. The design is:
+Built in week 9: `parity sample` writes a sample file, and `parity compare`
+tests two sample files against each other (cli.py, `sample_cmd` and
+`compare_cmd`; runner.py, `sample`; stats.py). No network is used by
+`compare`.
 
-- A two-sided Fisher exact test on pass counts, baseline against target.
-- Samples pooled per check class (for example "schema-valid tool call" over
-  all tool fixtures), not per fixture. With about five classes the threshold
-  per class is 0.05 / 5 = 0.01 (Bonferroni).
-- Independent samples: distinct fixtures and paraphrased variants, at a
-  temperature above 0 with recorded seeds. Repeats at temperature 0 are near
-  copies and are not counted.
-- The sample size is fixed before the run. No adaptive repeats in the first
-  version.
-- Samples from the same fixture are correlated, so the Fisher p-value is
-  optimistic. A/A runs are the real check of the alarm rate.
+### Sampling design
 
-The arithmetic, from `python tools/power.py` (a calculator; nothing measured).
-The script checks itself against 5/5 against 0/5 = 2/252.
+A run sends every fixture that has a chat request, in each mode it lists,
+`--samples` times (default 10), at `--temperature` (default 0.7). With the 13
+core fixtures in two modes, the default run is 13 x 2 x 10 = 260 requests.
+Prompt-only fixtures are skipped, and there is no `--reference`, so a sample
+has no prompt parity or triage verdicts.
+
+- Fixtures x seeds. Each request gets a seed of its own: the seed base plus a
+  counter over the requests in fixture order. The seed base is drawn at random
+  unless `--seed-base` is given, and printed. The request body is the one
+  `parity check` sends, with this temperature and seed in place of 0 and 0.
+- Shuffled send order. The list of requests is shuffled with the seed base as
+  the shuffle's seed, so that a drift during the run does not line up with
+  fixtures (runner.py, `_sample`).
+- Each mode on its own. A sample is evaluated as one mode of one request, so
+  `stream.shape_differs`, which needs both modes, never appears.
+- Why not temperature 0. Repeats at temperature 0 are near copies, not
+  samples: `sample` refuses a temperature that is not a finite number above 0
+  (cli.py). On llama.cpp five repeat runs at temperature 0 gave the same
+  verdicts (section 7). Where repeats at temperature 0 do differ, as on Ollama
+  (docs/week3-findings.md, section 4), they differ with what ran before, not
+  by a draw that can be repeated.
+- What is kept per request: fixture, mode, seed, `answered`, the verdicts that
+  are not `pass` as `[check, outcome]`, a 16-character hash of the answer's
+  content and tool calls, and `finish_reason`. No raw answer. `answered` is
+  `true`, `false` for a timeout, a network error or a streamed 200 without one
+  JSON object in its data events, and `null` for overload: a 429 or a 5xx
+  other than 500 that three attempts did not get past.
+- What is kept per run: the tool version, the base URL without user name and
+  password, the model name, temperature, seed base, samples per stratum, start
+  time, a sha256 per fixture of what it sends and expects (not the model, seed
+  or stream setting; runner.py, `digest`), each fixture's `expect.tool_call`,
+  and what the server says about itself. For llama.cpp that is `build_info`,
+  the base name of the model file, `total_slots`, `n_ctx` and the sha256 of its
+  chat template; for Ollama the version; for anything else nothing
+  (runner.py, `_server`).
+
+The plan's 40 fixtures x 5 paraphrases became 13 fixtures x seeds. No
+paraphrases were written; repeat samples of one fixture come from distinct
+seeds at a temperature above 0.
+
+### The five classes
+
+A sample passes, fails or is not counted in each class it belongs to
+(stats.py, `FAILS` and `classify`). Its check ids decide; the outcome of a
+verdict is not read, so `inconclusive` fails a class as `fail` does.
+
+| Class | Fixtures that feed it | Strata (core set) | Fails when the sample has | Counted when |
+|---|---|---|---|---|
+| `answered` | all 13, both modes | 26 | `answered` false, or `http.rejected`, `response.shape`, `stream.error_event` | `answered` is not `null` |
+| `call.made` | the 7 with `expect.tool_call` `required` or `likely`: tool-auto, tool-description-html-chars, tool-named, tool-nested-args, tool-parallel, tool-required, tool-unicode-args; both modes | 14 | `tool.not_called`, `tool.required_missing`, `tool.markup_in_content` | `answered` passed |
+| `call.valid` | the same 7, both modes | 14 | `tool.unknown_name`, `tool.wrong_name`, `tool.arguments_not_string`, `tool.arguments_invalid_json`, `tool.arguments_not_object`, `tool.arguments_schema` | `call.made` passed |
+| `text.answer` | the 6 with `expect.tool_call` `none`: plain-chat, system-prompt, tool-history-nested-args, tool-history-reasoning, tool-result-parts, tool-result-string; both modes | 12 | `tool.unexpected_call`, `content.empty`, `content.missing_fact`, `tool.markup_in_content` | `answered` passed |
+| `stream.spec` | all 13, streamed mode only | 13 | `stream.S001` to `stream.S004`, `stream.S007` to `stream.S011` | `answered` passed |
+
+In no class: `ok`, `transport` (`answered` is read from the sample's own
+field), `stream.shape_differs`, `tool.missing_id`, `finish_reason.mismatch`
+and the compat warnings `stream.C001` to `stream.C010` (`NO_CLASS`). A test
+checks that every check id the code can emit is in a class or in that list
+(tests/test_stats.py).
+
+At the default of 10 samples, `call.made` has 140 samples a side, `text.answer`
+120, `stream.spec` 130 and `answered` 260. `call.valid` has as many as
+`call.made` passed.
+
+### The test
+
+The test is exact, conditional and stratified (stats.py, `stratified`). A
+stratum is one fixture in one mode. In each stratum each side has a pass count
+of a counted total.
+
+- Null hypothesis: within each stratum, every counted sample of either side
+  passes independently with the same probability. That probability may differ
+  from stratum to stratum, is equal on the two sides, and is constant within a
+  run.
+- Statistic: T, the target's passes summed over the strata.
+- Distribution: given each stratum's margins (both counted totals and the
+  passes of both sides together), the target's passes in a stratum are
+  hypergeometric under the null, and independent between strata. T's null
+  distribution is the convolution of these, computed exactly. A stratum with
+  no counted sample on one side, or with every sample passing or every one
+  failing, adds nothing.
+- One-sided: p = P(T <= observed). Only a target that passes less often can
+  alarm.
+- Threshold: a class alarms when p < 0.05 / 5 = 0.01 (Bonferroni over the five
+  classes). The comparison alarms when any class does. `compare` exits 1 on an
+  alarm, 0 without one, and 2 when the files cannot be read or compared or
+  `--out` cannot be written.
+
+Why stratified and not the pooled Fisher test the roadmap planned. With 13
+fixtures, the samples of one fixture share a pass rate and different fixtures
+have different rates. The stratified test conditions on each stratum's margins,
+so those differences drop out. The roadmap expected the pooled test to be
+optimistic because samples of one fixture are correlated. Under the model
+above that is the wrong way round: when rates differ between strata and are
+equal on the two sides, a pooled count varies less than a binomial count with
+the pooled rate, so the pooled test is conservative. It alarms less often than
+its threshold says and loses power. The pooled test also mixes strata in
+different shares when the counted totals differ between the sides, as they do
+in `call.valid`, which counts only made calls.
+
+### When two files cannot be compared
+
+`compare` exits 2 and names the reasons (stats.py, `problem` and
+`reasons_not_comparable`):
+
+- a file is not a sample file (`kind` is not `samples`), or is malformed: no
+  results; fixtures, expect or server not an object; a temperature that is not
+  a finite number above 0; a result that is not an object; seeds that are not
+  distinct integers; a result whose fixture is missing from fixtures or
+  expect; a mode other than `nonstream` or `stream`; a result whose
+  `answered`, `answer` or `verdicts` is missing or of the wrong type; a stratum
+  without the number of samples the header says; or anything else that stops
+  the tally;
+- the tool versions differ;
+- the temperatures differ;
+- the samples per stratum differ;
+- a fixture is missing on one side or its hash differs;
+- the seed ranges of the two sides overlap;
+- on either side, more than 5 percent of a class's samples were lost to
+  overload.
+
+A different model name, base URL or server block does not stop the
+comparison. Those differences are listed in the report.
+
+### The report
+
+One row per class: pass and counted per side, rates, not counted per side, p
+and alarm. Then "Strata worth a look": the strata whose own one-sided p, from
+the same test on that stratum alone, is below 0.01. These p-values are not
+corrected for the number of strata, so one of them alone is weak evidence; a
+stratum can be listed in a class that does not alarm, and a class can alarm
+with no stratum listed. Then the server fields that differ, and the number of
+strata in which every sample gave the same answer hash on each side: many such
+strata mean the samples are near copies.
+
+### What the test cannot see
+
+- Opposite changes cancel. T sums over strata, so a class that gets worse in
+  some fixtures and better in others can show nothing.
+- A target that gets better never alarms.
+- Run-to-run drift breaks the null hypothesis. If the pass rates move between
+  the two runs for a reason that is not the change under test (a restart, other
+  load on the machine), the test sees that as a difference. In the simulation
+  below, a logit shift per side and stratum with standard deviation tau gave
+  these false-alarm rates (`uv run python tools/rate_sim.py`):
+
+  | tau | 10 samples | 20 samples |
+  |---|---|---|
+  | 0 | 0.0375 (75 of 2000) | 0.0310 (62 of 2000) |
+  | 0.3 | 0.0540 (108 of 2000) | 0.0865 (173 of 2000) |
+  | 0.6 | 0.1350 (270 of 2000) | 0.2385 (477 of 2000) |
+
+  The tau 0 row is the nothing-changed case of the next section, drawn again:
+  0.0375 and 0.0325 at 10 samples (0.0310 and 0.0360 at 20) are two estimates
+  of one rate, each with a standard error of about 0.004.
+
+  More samples make it worse: the test sees the drift more clearly. The
+  shuffled send order guards against drift within a run lining up with
+  fixtures, not against drift between runs.
+- A change confined to a few fixtures is diluted by the others.
+- An `inconclusive` verdict counts as a failure. A change in how long the model
+  thinks before it answers can alarm as a `call.made` or `text.answer` change.
+- `call.valid` is counted only on made calls, so when `call.made` drops,
+  `call.valid` has fewer samples and less power.
+
+### Simulated false alarms and power
+
+`tools/rate_sim.py` simulates the decision rule of `compare`, with
+`stats.stratified` and the strata of the core fixtures, 2000 comparisons per
+line. Nothing in it is measured. Its assumptions: every sample is counted (no
+gating, except in the last two lines), and with nothing changed each stratum's pass
+probability is drawn uniformly from (0, 1) and shared by both sides.
+
+Nothing changed, any class alarming: 0.0325 (65 of 2000) at 10 samples and
+0.0360 (72 of 2000) at 20, below the 0.05 the Bonferroni threshold allows.
+
+Power: one class drops in every stratum, share of comparisons in which that
+class alarms.
+
+| Drop | Samples | `answered` | `call.made` | `call.valid` | `text.answer` | `stream.spec` |
+|---|---|---|---|---|---|---|
+| 0.95 to 0.85 | 10 | 0.92 | 0.63 | 0.63 | 0.54 | 0.58 |
+| 0.95 to 0.85 | 20 | 1.00 | 0.95 | 0.95 | 0.90 | 0.92 |
+| 1.0 to 0.95 | 10 | 0.98 | 0.53 | 0.57 | 0.40 | 0.47 |
+| 1.0 to 0.95 | 20 | 1.00 | 0.99 | 0.99 | 0.95 | 0.98 |
+
+`call.made` and `call.valid` have the same 14 strata here, so their columns are
+two draws of one simulation; where they differ the difference is noise
+(standard error about 0.01 per figure).
+
+With gating as a real run counts it, `call.made` passing 0.7 on both sides and
+`call.valid` dropping from 0.95 to 0.85: 0.41 at 10 samples, 0.81 at 20.
+
+`tools/aa_rate.py` measures the false-alarm rate on a real server. It starts
+the server command afresh for each run, waits until `/health` answers 200 (`/v1/models` when `/health` answers 404),
+samples the core fixtures with seed base 100000 x (k + 1) for run k, stops the
+whole process group, and checks that nothing answers before the next start.
+Its summary counts the alarming pairs of runs. It takes every ordered pair:
+the test is one-sided, so run i against run j and run j against run i are two
+different comparisons, and 12 runs give 132. It also counts the alarming pairs
+with run 0 as baseline and with run 0 as target. Per class it counts the strata where
+every sample of every run passed or every one failed (a class with only such
+strata cannot alarm), and it gives a check of run-to-run drift: the summed
+chi-square statistic of the runs x (pass, fail) table of each stratum, against
+2000 shuffles of the samples between runs within each stratum.
+
+### Measured false-alarm behaviour
+
+Measured on 2026-12-05 on one Mac with `tools/aa_rate.py`: llama.cpp build
+b12774, Qwen 3.5 4B Q4_K_M, 4 slots (`-c 16384 -np 4`), temperature 0.7, 10
+samples, the 13 core fixtures, so 260 requests per run, at concurrency 4. The
+server was started afresh before every run. There were two arms of 12 runs.
+"Normal" used the fixtures as they are. "Answers cut" set every fixture's
+`max_tokens` to 180 (`--max-tokens 180`), so that more strata pass only part of
+the time. In each arm every ordered pair of runs was compared, 132 comparisons.
+Commands, run files and summaries are in
+[docs/evidence/week9](docs/evidence/week9/README.md). The run files say
+`tool_version` 0.1.0: they were written before the version was raised, by an
+earlier state of the code that is not in the repository's history. The
+measurement was not repeated with the released code. The file format is the same.
+The one rule change that affects what a file records is that a streamed 200
+without a chunk now fails `answered`; no such answer occurred (`answered`
+passed 260 of 260 in all 24 runs). The summaries were recomputed with the
+current code (`--summarise-only`).
+
+A stratum varies when, over the 12 runs of an arm, some of its samples passed
+and some failed. A class with no such stratum cannot alarm.
+
+| Arm | Runs | Requests per run | Ordered comparisons | Alarms | Class of the alarms | Run 0 as baseline | Run 0 as target | Strata that vary | Drift check p |
+|---|---|---|---|---|---|---|---|---|---|
+| Normal | 12 | 260 | 132 | 2 | `call.made`: baseline run 11 against targets 1 and 2 (p 0.0026 and 0.0088) | 0 of 11 | 0 of 11 | `answered` 0 of 26, `call.made` 5 of 14, `call.valid` 4 of 14, `text.answer` 3 of 12, `stream.spec` 0 of 13 | `call.made` 0.055, `call.valid` 0.058, `text.answer` 0.641 |
+| Answers cut | 12 | 260 | 132 | 4 | `text.answer`, all with run 0 as target: baselines 3, 4, 5 and 7 (p 0.0046 to 0.0051) | 0 of 11 | 4 of 11 | `answered` 0 of 26, `call.made` 12 of 14, `call.valid` 8 of 14, `text.answer` 4 of 12, `stream.spec` 0 of 13 | `call.made` 0.651, `call.valid` 0.593, `text.answer` 0.099 |
+
+The drift check has nothing to test in `answered` and `stream.spec`, where no
+stratum varies. Pass counts per run, normal arm: `call.made` 126 to 137 of 140,
+`text.answer` 115 to 120 of 120, `stream.spec` 130 of 130 and `answered` 260 of
+260 in every run. Answers cut: `call.made` 97 to 106 of 140, `text.answer` 80
+to 87 of 120 (run 0 has the 80), `stream.spec` and `answered` as in the normal
+arm. Wall time: 5330 s for the normal arm (375 to 538 s per run), 3534 s for the
+cut arm (243 to 347 s).
+
+Together, 6 of 264 ordered comparisons alarm (2.3 percent). The comparisons
+share runs and are not independent, so 2.3 percent is a description, not an estimate
+with an error bar. The roadmap's criterion was "20 A/A runs, at most one rate
+alarm". What was run is 12 runs per arm. The nearest equivalent, one fixed
+baseline (run 0) against the 11 other runs, gave 0 alarms in both arms. The
+other direction, run 0 as the target, gave 0 of 11 in the normal arm and 4 of 11
+in the cut arm.
+
+A known change (a request setting, not a server change). Each normal run as the baseline against each cut run with a
+different seed base as the target: 132 comparisons. The token cap changes the
+fixture hashes, so `compare` refuses these pairs; a script copied the baseline's
+hashes into the target first (docs/evidence/week9/README.md). This is not a
+command a user can run. All 132 alarm, each on `call.made`, `call.valid` and
+`text.answer`; the largest p of these is 7e-6 (`call.made`). The change is large
+(`call.made` about 130 against about 100 of 140), so this says nothing about
+small changes.
+
+How to read this:
+
+- 6 of 264 is below the 0.05 the threshold allows. It does not confirm the
+  simulated 0.0325: the 264 comparisons come from 24 runs, all 6 alarms involve
+  one run in each arm (run 11 as the baseline in the normal arm, run 0 as the
+  target in the cut arm), and in the simulation every stratum varies, where
+  here two classes could not alarm.
+- Few strata vary in the normal arm. `answered` and `stream.spec` could not
+  alarm there at all, and the other three classes rested on 3 to 5 strata.
+- The drift check does not reject "no drift" (lowest p 0.055, for `call.made`
+  in the normal arm, the class of that arm's two alarms). That is close to
+  0.05, six p-values were looked at, and with only 3 to 12 varying strata per
+  class the check is weak, so drift is not ruled out.
+- One unlucky run can alarm against many others. The cut arm's run 0 has the
+  lowest `text.answer` count (80 of 120) and alarms as the target against 4 of
+  the 11 other runs. A single comparison that alarms should be repeated with
+  fresh samples before it is believed.
+- One model, one server, one machine, one day.
+
+### The pooled arithmetic the roadmap used
+
+The roadmap planned a two-sided Fisher exact test on pass counts pooled per
+class, at 0.05 / 5 = 0.01. This is its arithmetic, from
+`uv run python tools/power.py` (a calculator; nothing measured). The script
+checks itself against 5/5 against 0/5 = 2/252.
 
 | Baseline | Target | Two-sided p |
 |---|---|---|
@@ -357,10 +630,12 @@ So per-fixture testing cannot work: with 5 samples a side the best possible p is
 fixtures, Benjamini-Hochberg at q = 0.05). With 200 samples a
 class, a drop of 4 points from a perfect baseline (200/200 to 192/200) alarms
 and smaller drops are missed. The plan estimated 200 samples as 40 tool fixtures
-times 5 variants. The core set today has 13 fixtures, of which 7 expect a tool
-call.
+times 5 variants. The core set has 13 fixtures, of which 7 expect a tool
+call, so `call.made` has 140 samples a side at the default of 10.
 
-What a single run can say today. Every chat request is sent once per mode at
+### What a single `parity check` run can say
+
+Every chat request of `parity check` is sent once per mode at
 `temperature: 0`, `seed: 0` (fixture.py). A run is one sample per fixture and
 mode. Spec-rule failures and prompt parity are statements about that answer and
 that prompt; prompt parity generates no text, so it does not vary with the
@@ -371,14 +646,15 @@ matters: on Ollama 0.40.19 the same `plain-chat` request at temperature 0 gave
 answer after the same request, and 956 tokens with different text after another
 request. A result near a limit can flip between runs on that server. The A/A
 runs in section 7 found identical verdicts on llama.cpp; that does not carry
-over to Ollama.
+over to Ollama. For a rate, use `parity sample` and `parity compare`.
 
 ## 7. Measured numbers
 
 Measured on 2026-12-05. Server for the A/A runs and the unmodified control of
 the planted fault: `llama-server -m Qwen3.5-4B-Q4_K_M.gguf --port 8081 --jinja -c 8192`.
 The planted fault itself ran on a second server on port 8082 (command below). Default
-concurrency (2) and timeout (120 s).
+concurrency (2) and timeout (120 s). The repeat runs for `compare` used another
+server command, given in their rows, with concurrency 4.
 
 | What | Result | Command | Evidence |
 |---|---|---|---|
@@ -392,7 +668,10 @@ concurrency (2) and timeout (120 s).
 | Zoo detection | 31 faults on every saved answer they change: 906 of 906 cases react as they should. Per class below. 2.1 s | `uv run python tools/zoo_matrix.py` | printed table; docs/week7-findings.md, section 3 |
 | Zoo demo | `parity check` against `parity zoo --transcripts zoo/transcripts/clean --fault merged-calls`: exit code 1 in 0.3 s, environment already installed. `uv sync` on a fresh clone was not timed | `uv run parity zoo --transcripts zoo/transcripts/clean --fault merged-calls`, then `uv run parity check --base-url http://127.0.0.1:8089/v1 --model zoo` | none |
 | Stream checker throughput | Median time per 10,000 chunks: clean set 28.5 ms (13 streams, 92 chunks); llama.cpp 1.1.0 27.8 ms (13 streams, 1,724 chunks); llama.cpp with `--skip-chat-parsing` 27.0 ms (12 streams, 1,839 chunks); Ollama 0.40.19 25.7 ms (13 streams, 2,137 chunks). So 25.7 to 28.5 ms, about 350,000 to 389,000 chunks per second. The checker only, no network | `uv run python tools/bench_stream.py` | printed |
-| Tests | 576 passed, 18 skipped without tokenizer files, on Python 3.10.21 and 3.14.7 (19 to 24 s); the same counts in CI on Linux and macOS (Python 3.10 and 3.14.4). 594 passed with `PARITY_REFERENCE_DIR` set to the Qwen 3.5 tokenizer files, on 3.14.7. tests/test_properties.py with the explore profile (up to 3,000 examples per property; 60 for the 5 that run once per saved stream or fault): 407 tests passed. The runs with tokenizer files and the explore profile were on macOS only | `uv run --extra reference --extra mistral pytest -q`; for the explore profile `HYPOTHESIS_PROFILE=explore uv run --extra reference --extra mistral pytest -q tests/test_properties.py` | printed |
+| Tests | 812 tests. 794 passed, 18 skipped without tokenizer files, on Python 3.14.7 (48 s). 812 passed with `PARITY_REFERENCE_DIR` set to the Qwen 3.5 tokenizer files, on 3.14.7, two runs (52 s each). On Python 3.10.4: 808 passed and 4 skipped with the tokenizer files, 790 passed and 22 skipped without (52 to 60 s). The 4 need the limit on the length of a number that Python added in 3.10.7. Version 0.2.0 had not been run in CI when this was written. At 0.1.0 the suite had 594 tests: 576 passed and 18 skipped on Python 3.10.21 and 3.14.7 (19 to 24 s), with the same counts in CI on Linux and macOS (Python 3.10 and 3.14.4). tests/test_properties.py with the explore profile (up to 3,000 examples per property; 60 for the 5 that run once per saved stream or fault): 407 tests passed. The runs with tokenizer files and the explore profile were on macOS only | `uv run --extra reference --extra mistral pytest -q`; for the explore profile `HYPOTHESIS_PROFILE=explore uv run --extra reference --extra mistral pytest -q tests/test_properties.py` | printed |
+| Repeat runs for `compare`, normal | 12 runs, each on a freshly started server, 260 requests each, 5330 s in total (375 to 538 s per run). 2 of 132 ordered comparisons alarm, both on `call.made`. Run 0 as baseline: 0 of 11; as target: 0 of 11. Section 6, "Measured false-alarm behaviour" | `uv run python tools/aa_rate.py --server-cmd "llama-server -m path/to/Qwen3.5-4B-Q4_K_M.gguf --port 8081 --jinja -c 16384 -np 4" --base-url http://127.0.0.1:8081/v1 --model qwen --runs 12 --samples 10 --temperature 0.7 --concurrency 4 --out DIR` | docs/evidence/week9/aa-llamacpp-qwen3.5-4b |
+| Repeat runs for `compare`, answers cut | 12 runs as above with every `max_tokens` set to 180, 3534 s in total (243 to 347 s per run). 4 of 132 ordered comparisons alarm, all on `text.answer` and all with run 0 as target. Run 0 as baseline: 0 of 11; as target: 4 of 11 | the same with `--max-tokens 180` | docs/evidence/week9/aa-llamacpp-qwen3.5-4b-max-tokens-180 |
+| A known change (a request setting, not a server change) seen by `compare` | Normal runs as baseline against cut runs as target, 132 pairs with different seed bases: all 132 alarm on `call.made`, `call.valid` and `text.answer`; largest p 7e-6 | a script, in docs/evidence/week9/README.md | docs/evidence/week9 |
 | The watch's time to detect | Not measurable | none | WATCH.md |
 
 The planted fault: line 148 of the Qwen 3.5 chat template, which writes the
@@ -442,8 +721,9 @@ not test prompt parity or triage.
 The A/A runs: 10 were done, where the roadmap asked for 20. They used one server
 (llama.cpp) and one model, at temperature 0. Ollama was not measured this week,
 and the week-3 observation in section 6 is the reason not to generalise. The
-plan's target of "at most one rate alarm in 20" is about a rate test that does
-not exist; these runs count spec failures and compat warnings only.
+plan's target of "at most one rate alarm in 20" is about the rate test of
+section 6, whose repeat runs are reported there under "Measured false-alarm
+behaviour"; these runs count spec failures and compat warnings only.
 
 The watch's time to detect cannot be measured. tools/watch.py is run by hand
 and nothing schedules it. All six rows of WATCH.md were checked on 2026-12-02
@@ -481,10 +761,15 @@ Only decisions with a real alternative are listed.
 | 429 and 5xx retried and reported `skipped`; a 500 that survives the retries is `fail` | Counting overload as a conformance failure | Overload is the network's fault; a persistent 500 is the server's answer | src/endpoint_parity/runner.py, `_send` |
 | A mock server that replays saved answers and injects faults | Live servers in the tests | It tests the checker itself, runs without a model, and simulates load bugs a laptop cannot produce | src/endpoint_parity/zoo.py; tools/zoo_matrix.py |
 | The diff explainer bounds its work (250,000 element pairs) | An exact diff always | An exact diff took minutes on repetitive tool definitions; the bound is meant to keep one comparison under about a second (an estimate, not measured) | src/endpoint_parity/explain.py; INCIDENTS.md |
+| An exact stratified test per class, strata fixture x mode | A pooled Fisher exact test per class (the roadmap) | Samples of one fixture share a pass rate. Pooling over fixtures with different rates makes the test conservative and costs power, and in `call.valid`, where the counted totals differ between the sides, it mixes strata in different shares. Conditioning on each stratum's margins removes both | src/endpoint_parity/stats.py, `stratified`; section 6 |
+| The stratified test | A sign test on clusters, one sign per fixture | The call classes are fed by 7 fixtures. A one-sided sign test on 7 reaches p = 1/128, about 0.008, only when all 7 fixtures drop and none ties; in every other case it cannot alarm at 0.01. It also ignores how large each drop is | section 6 |
+| One-sided: only a target that passes less often alarms | Two-sided | A regression is a drop. A two-sided test at the same threshold spends half of it on improvements and sees less of a drop | stats.py, `stratified` |
+| Distinct seeds on the two sides; overlapping seed ranges cannot be compared | The same seeds on both sides | The same seeds make the two sides near copies, so a quiet result would prove nothing | stats.py, `reasons_not_comparable` |
+| A timeout or network error fails `answered`; only overload (429 or a 5xx other than 500 after the retries) is not counted | Counting timeouts as not counted | A client sees a timeout as no answer. Not counting it would drop the sample from every class, so a server that hangs more often would look no worse. Overload above 5 percent of a class stops the comparison instead | runner.py, `_sample`; stats.py, `OVERLOAD_LIMIT` |
 
 ## 9. Plan versus repository
 
-The plan is the 12-week roadmap. This table covers weeks 1 to 8 and most of the
+The plan is the 12-week roadmap. This table covers weeks 1 to 9 and most of the
 list of what the repository must contain.
 
 | Planned | In the repository on 2026-12-05 |
@@ -507,12 +792,12 @@ list of what the repository must contain.
 | Week 7: property tests, zoo injections, mistral-common adapter | Done: 14 properties, 31 faults, `--reference mistral:...` |
 | Week 8: DESIGN.md with measured numbers | This file |
 | Week 8: limitations | [LIMITATIONS.md](LIMITATIONS.md) |
-| Week 8: v0.1.0 release | The version number is 0.1.0, a wheel builds, and the repository is public with a `v0.1.0` tag. Not on PyPI. The wheel does not contain the zoo transcripts, so the zoo demo needs a clone |
+| Week 8: v0.1.0 release | Released as 0.1.0; the version is now 0.2.0. A wheel builds, and the repository is public with a `v0.1.0` tag. Not on PyPI. The wheel does not contain the zoo transcripts, so the zoo demo needs a clone |
 | Acceptance: zero spec-violation alarms in 5 A/A runs | Met on llama.cpp with Qwen 3.5 4B: 0 in 10. Not run on Ollama |
 | Acceptance 2: a planted template fault caught by token parity on llama.cpp with real weights | The planted newline fault was caught on 13 of 13 fixtures by the text comparison. The token-id step did not run, because text is compared first, so "caught by token parity" is met only at the text level (section 7) |
 | Acceptance 3: zoo streaming faults all caught, legal streams warn only | Done: 906 of 906 |
 | Triage measured on the zoo: share of injected serving bugs called "serving" | Not measured. The zoo matrix runs without a reference |
-| Measured: A/A alarm counts over 20 runs | 10 runs, one server, one model |
+| Measured: A/A alarm counts over 20 runs | For `parity check`: 10 runs, one server, one model, 0 alarms. For the rate test: 12 runs in each of two arms, one server, one model. With run 0 as the fixed baseline, 0 of 11 comparisons alarm in both arms; over every ordered pair, 2 and 4 of 132 (section 6, "Measured false-alarm behaviour") |
 | Measured: zoo detection per bug class, requests and wall time, chunk throughput | Done (section 7) |
 | Measured: the watch's time to detect | Not measurable (section 7) |
 | User can copy a workflow YAML example | An example is in README.md. It has not been run on a hosted runner |
@@ -522,4 +807,4 @@ list of what the repository must contain.
 | README section on how this differs from Minefield, with the trap ids the tool emits | The section exists. No trap ids |
 | KNOWN-BUGS.md, WATCH.md, INCIDENTS.md | Present |
 | vLLM, GLM-5.1, Kimi, gpt-oss with harmony, Gemma | Not done |
-| Statistics layer and `compare` (weeks 9 and 10) | Not built. Only the arithmetic in tools/power.py |
+| Statistics layer and `compare` (weeks 9 and 10) | Built in week 9: `parity sample`, `parity compare`, an exact stratified test per check class at 0.05 / 5, a simulation of false alarms and power (tools/rate_sim.py) and a repeat-run protocol on a freshly started server (tools/aa_rate.py), measured on llama.cpp with Qwen 3.5 4B (section 6). The plan's 40 fixtures x 5 paraphrases became 13 fixtures x seeds: no paraphrases were written, and each request gets its own seed at a temperature above 0. The plan's pooled Fisher test was replaced by the stratified test (section 6) |

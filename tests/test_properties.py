@@ -9,6 +9,7 @@ import asyncio
 import copy
 import json
 import os
+import sys
 from pathlib import Path
 
 import httpx
@@ -561,6 +562,7 @@ def _deep_parses() -> bool:
 DEEP_PARSES = _deep_parses()  # CPython 3.14.4 reads 100,000 nested lists; 3.10.21 and 3.14.7 raise RecursionError
 
 
+@pytest.mark.skipif(not hasattr(sys, "get_int_max_str_digits"), reason="this Python (before 3.10.7) reads numbers of any length")
 def test_nan_is_not_json_and_a_value_too_large_for_this_parser_is_no_crash():
     def stream_of(arguments, finish="tool_calls"):
         raw = plain([ROLE, chunk({"tool_calls": [call(0, "get_weather", arguments, id="a", type="function")]}), chunk({}, finish)])
@@ -585,6 +587,7 @@ def test_a_lost_closing_brace_shows_also_when_a_space_follows_it():
         assert [v.outcome for v in verdicts if v.check == "tool.arguments_invalid_json"] == ["fail"] * broken
 
 
+@pytest.mark.skipif(not hasattr(sys, "get_int_max_str_digits"), reason="this Python (before 3.10.7) reads numbers of any length")
 def test_a_number_too_long_for_python_does_not_stop_a_recording_or_the_cut_off_rule(tmp_path):
     from endpoint_parity import runner
     from endpoint_parity.checks import cut_off

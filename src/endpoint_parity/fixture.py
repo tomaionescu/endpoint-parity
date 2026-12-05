@@ -32,13 +32,13 @@ class Fixture:
     # inconclusive, the model may decline) or "none" (the answer is text).
     expect: dict
 
-    def body(self, model: str, stream: bool) -> dict:
+    def body(self, model: str, stream: bool, temperature: float = 0, seed: int = 0) -> dict:
         body = {
             "model": model,
             "messages": self.messages,
             "max_tokens": self.max_tokens,
-            "temperature": 0,
-            "seed": 0,
+            "temperature": temperature,
+            "seed": seed,
             "stream": stream,
         }
         if self.tools:

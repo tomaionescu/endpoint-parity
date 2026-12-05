@@ -21,7 +21,7 @@ import httpx
 
 from endpoint_parity.cli import CORE
 from endpoint_parity.fixture import load_dir
-from endpoint_parity.runner import run
+from endpoint_parity.runner import public_url, run
 
 REQUESTS = Counter()
 _send = httpx.AsyncClient.send
@@ -41,7 +41,7 @@ def main(base_url: str, model: str, runs: int, reference_dir: str | None) -> dic
         from endpoint_parity.reference import Reference
         reference = Reference(Path(reference_dir))
     fixtures = load_dir(CORE)
-    out = {"base_url": base_url, "model": model, "fixtures": len(fixtures), "reference": bool(reference), "runs": []}
+    out = {"base_url": public_url(base_url), "model": model, "fixtures": len(fixtures), "reference": bool(reference), "runs": []}
     seen = []
     for _ in range(runs):
         REQUESTS.clear()

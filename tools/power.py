@@ -1,22 +1,11 @@
 """The arithmetic behind the planned rate check: what a two-sided Fisher exact test can see at a given sample size.
 
-    python tools/power.py
+    uv run python tools/power.py
 
 Nothing here is measured. It is the calculation DESIGN.md quotes.
 """
 
-from math import comb
-
-
-def fisher(passed_a: int, n_a: int, passed_b: int, n_b: int) -> float:
-    """Two-sided p-value for `passed_a` of `n_a` against `passed_b` of `n_b`."""
-    passed, total = passed_a + passed_b, n_a + n_b
-
-    def probability(x: int) -> float:
-        return comb(n_a, x) * comb(n_b, passed - x) / comb(total, passed)
-
-    observed = probability(passed_a)
-    return sum(probability(x) for x in range(max(0, passed - n_b), min(n_a, passed) + 1) if probability(x) <= observed * (1 + 1e-9))
+from endpoint_parity.stats import fisher
 
 
 def largest_alarming_count(n: int, threshold: float) -> int:

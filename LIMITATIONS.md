@@ -1,12 +1,12 @@
 # Limitations
 
-What a run of version 0.1.0 cannot tell you, and what was not built or not measured.
+What a run of version 0.2.0 cannot tell you, and what was not built or not measured.
 Most lines name the file where the behaviour is, or the findings document where the measurement is.
 
 ## What a pass does not mean
 
 - A pass covers 13 core fixtures, one model, one server version and one answer per mode at `temperature: 0`. It says nothing about other conversations, models or releases.
-- One run is one sample. Ollama 0.40.19 gave three different answers to one identical request at `temperature: 0`, depending on what ran before it ([docs/week3-findings.md](docs/week3-findings.md)). Run a fixture several times before you call a result near a limit stable.
+- One run is one sample. Ollama 0.40.19 gave three different answers to one identical request at `temperature: 0`, depending on what ran before it ([docs/week3-findings.md](docs/week3-findings.md)). Run a fixture several times before you call a result near a limit stable; `parity sample` does that.
 - Exit code 0 includes `warn`, `inconclusive` and `skipped`: a run in which some requests timed out or were rate-limited still exits 0. Read the report, not only the exit code (`src/endpoint_parity/cli.py`).
 - `inconclusive` means the tool cannot tell a server fault from a model choice. It is not a pass.
 - The tool does not measure answer quality and does not detect quantized or swapped weights.
@@ -79,17 +79,35 @@ Most lines name the file where the behaviour is, or the findings document where 
 
 ## Statistics
 
-- Rate checks are not built: there is no pooled test, no `compare` command and no sampling above `temperature: 0`. They were planned for weeks 9 and 10.
-- `tools/power.py` gives the arithmetic only, for a two-sided Fisher exact test at a threshold of 0.01 with a perfect baseline: 100 samples a side alarm at 92 of 100 but not 93; 200 a side at 192 of 200 but not 193; 400 a side at 392 of 400 but not 393. So about 200 samples per class see a drop of 4 points and miss smaller ones, and they see less when the baseline is not perfect.
-- Samples from one fixture are correlated, so the Fisher test would be optimistic.
-- A/A runs: 10 runs (5 without and 5 with `--reference`) on llama.cpp with Qwen 3.5 4B gave no spec failure and no warning, and in each set of 5 the other 4 runs had the same verdicts as the first; the detail text is not compared ([docs/evidence/week8](docs/evidence/week8)). The plan asked for 20. Ollama was not measured, and given its state-dependent answers this result must not be read as covering it.
-- One of the 5 runs without `--reference` took 101.2 s against 44.8 to 57.0 s for the others; the cause is not known.
+`parity sample` and `parity compare` are built (see [DESIGN.md, section 6](DESIGN.md#6-statistics)). What they cannot tell you:
+
+- The false-alarm rate was measured on one model, one server and one machine, on one day: llama.cpp with Qwen 3.5 4B, 12 repeat runs in each of two arms ([DESIGN.md, Measured false-alarm behaviour](DESIGN.md#measured-false-alarm-behaviour)). 2 and 4 of 132 ordered comparisons alarmed, 6 of 264 in all (2.3 percent). The comparisons share 12 runs per arm and each arm's alarms all involve one run, so this is a count, not a rate with an error bar, and it is not a check of the simulated 0.0325, where every stratum varies. Ollama and other servers were not measured.
+- One unlucky run can alarm against several others. In the arm with answers cut at 180 tokens, all 4 alarms had the same run as the target; as the baseline, that run alarmed against none. Repeat a comparison that alarms, with fresh samples, before you believe it.
+- On a server like this one few strata vary. With the fixtures as they are, no stratum of `answered` or `stream.spec` varied over 12 runs, so those classes could not alarm, and the other three rested on 3 to 5 strata. The drift check did not reject "no drift" (lowest p 0.055), but with so few varying strata it is weak and rules nothing out.
+- The power figures come from a simulation (`tools/rate_sim.py`), not from a server. The one known change measured, a cap of 180 tokens on every answer (a change to the requests, not the server), was large (`call.made` about 130 against about 100 of 140) and alarmed in all 132 comparisons; small changes were not measured.
+- The null hypothesis includes "no drift between runs": each stratum's pass rate is the same in both runs and constant within each. A server restart, other load on the machine or anything else that moves the rates between the two runs can break it, and the test then alarms more often than its threshold says. In the simulation, a shift of each side's rate in each stratum by a normal draw with standard deviation 0.6 on the logit scale raised the rate of comparisons with an alarm from 0.0375 (0.0325 in a second draw of the same case) to 0.1350 at 10 samples, and from 0.0310 to 0.2385 at 20.
+- The inference is about these 13 fixtures, in these two modes, and not about prompts in general.
+- An `inconclusive` verdict counts as a failure in the rate classes. A change in how long the model thinks before it answers can alarm as a tool-call change (`call.made`) or a text change (`text.answer`).
+- Only `temperature` and `seed` are set, besides the fixture's own `max_tokens`, tools and `tool_choice`. Every other sampler setting (top_p, top_k, penalties) is the server's default, and defaults can differ between servers and releases.
+- A total failure of the target is not an alarm. When no request gets an accepted answer, `parity sample` exits 2 and writes no file, so there is nothing to compare.
+- The test is one-sided. A class that gets better never alarms, and a class that gets worse in some fixtures and better in others can show nothing.
+- A drop confined to a few fixtures is diluted by the others. "Strata worth a look" lists single strata with p below 0.01, without correction for the number of strata.
+- `call.valid` is counted only on calls that were made, so when `call.made` drops, `call.valid` has fewer samples.
+- Overload (429 or a 5xx other than 500, after the retries) is not counted. Above 5 percent of a class's samples on either side, `compare` refuses the pair. A timeout or network error is counted as a failure of `answered`.
+- Two files can be compared only when they come from the same tool version, the same fixtures, the same temperature and the same number of samples, with seed ranges that do not overlap. A baseline must be sampled again after an upgrade of this tool.
+- A different model name, base URL or server is reported, not refused. Which of the listed differences caused an alarm is not decided.
+- What the server says about itself is read only from llama.cpp (`/props`) and Ollama (`/api/version`). Other servers give an empty server block.
+- A sample file keeps verdicts and a hash of each answer, not the raw answers, so a sampled answer cannot be replayed in the zoo or read again.
+- `parity sample` runs no prompt parity and no triage; it has no `--reference`.
+- `tools/aa_rate.py` runs on POSIX only: it stops the server through its process group.
+- The pooled arithmetic of `tools/power.py` is kept for comparison with the roadmap; `compare` does not use it.
+- Repeat runs of `parity check` (week 8): 10 runs (5 without and 5 with `--reference`) on llama.cpp with Qwen 3.5 4B gave no spec failure and no warning, and in each set of 5 the other 4 runs had the same verdicts as the first; the detail text is not compared ([docs/evidence/week8](docs/evidence/week8)). The plan asked for 20. Ollama was not measured, and given its state-dependent answers this result must not be read as covering it. One of the 5 runs without `--reference` took 101.2 s against 44.8 to 57.0 s for the others; the cause is not known.
 
 ## Platforms and release
 
 - Every measurement, and every run against a real server, was on macOS on Apple Silicon. On Linux only the test suite has run, in CI.
-- `.github/workflows/ci.yml` (Linux and macOS, Python 3.10 and 3.14) runs the test suite without a model's tokenizer files, so the tests that need them are skipped there (18 of 594).
-- Version 0.1.0 is a git tag, not a PyPI package. Install it from a clone.
+- `.github/workflows/ci.yml` (Linux and macOS, Python 3.10 and 3.14) runs the test suite without a model's tokenizer files, so the tests that need them are skipped there. Locally without them, 18 of 812 are skipped. Version 0.2.0 had not been run in CI when this was written. On Python 3.10.4, 4 more tests are skipped: they need the limit on the length of a number that Python added in 3.10.7. Without that limit a number of any length is read, and nothing crashes.
+- Version 0.2.0 is not a PyPI package. Install it from a clone.
 - The README's GitHub Actions example has not been run.
 
 ## Terms of service
