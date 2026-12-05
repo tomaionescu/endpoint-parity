@@ -550,14 +550,26 @@ def test_a_byte_order_mark_is_dropped_only_at_the_start():
     assert sse.reassemble(mark + raw).message["content"] == mark + "a" + mark
 
 
+def _deep_parses() -> bool:
+    try:
+        json.loads("[" * 100000 + "]" * 100000)
+    except RecursionError:
+        return False
+    return True
+
+
+DEEP_PARSES = _deep_parses()  # CPython 3.14.4 reads 100,000 nested lists; 3.10.21 and 3.14.7 raise RecursionError
+
+
 def test_nan_is_not_json_and_a_value_too_large_for_this_parser_is_no_crash():
     def stream_of(arguments, finish="tool_calls"):
         raw = plain([ROLE, chunk({"tool_calls": [call(0, "get_weather", arguments, id="a", type="function")]}), chunk({}, finish)])
         return [(v.check, v.outcome) for v in evaluate(FIXTURES["tool-auto"], {"stream": Attempt("tool-auto", "stream", 200, raw)})]
     assert ("tool.arguments_invalid_json", "fail") in stream_of('{"city": NaN}')  # JSON.parse in a client rejects it
     assert ("tool.arguments_invalid_json", "fail") in stream_of('{"city": NaN', "length")  # and it is not the start of valid JSON
-    for huge in ('{"city": "Paris", "n": ' + "1" * 5000 + "}", '{"city": ' + "[" * 100000 + "]" * 100000 + "}"):
+    for huge in ['{"city": "Paris", "n": ' + "1" * 5000 + "}"] + ([] if DEEP_PARSES else ['{"city": ' + "[" * 100000 + "]" * 100000 + "}"]):
         assert ("tool.arguments_invalid_json", "inconclusive") in stream_of(huge)  # valid JSON that Python refuses: not the server's fault
+    assert not [v for v in stream_of('{"city": ' + "[" * 100000 + "]" * 100000 + "}") if v[1] == "fail"]  # read or not, never the server's fault
     assert rules(sse.reassemble('data: {"id": "x", "object": "chat.completion.chunk", "choices": [], "n": NaN}\n\ndata: [DONE]\n\n'))[0] == "S001"
     for body in ('{"choices": [{"message": {"content": "hi", "n": Infinity}}]}', '{"choices": [], "n": ' + "1" * 5000 + "}"):
         verdicts = evaluate(FIXTURES["tool-auto"], {"nonstream": Attempt("tool-auto", "nonstream", 200, body)})
@@ -579,7 +591,8 @@ def test_a_number_too_long_for_python_does_not_stop_a_recording_or_the_cut_off_r
     body = '{"choices": [], "n": ' + "1" * 5000 + "}"
     runner._record(tmp_path / "out", FIXTURES["tool-auto"], {"nonstream": Attempt("tool-auto", "nonstream", 200, body)})
     assert not (tmp_path / "out").exists()  # not saved, and no crash
-    assert not cut_off("[" * 100000) and not cut_off("[" + "1" * 5000)  # real starts of JSON that this parser cannot read: not called cut off
+    assert not cut_off("[" + "1" * 5000)  # a real start of JSON that this parser cannot read: not called cut off
+    assert cut_off("[" * 100000) == DEEP_PARSES  # the same for nesting, on a Python that cannot read it
 
 
 def invalid(raw: str, fixture: str = "tool-parallel") -> list[str]:
