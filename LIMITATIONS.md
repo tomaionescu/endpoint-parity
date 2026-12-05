@@ -87,9 +87,9 @@ Most lines name the file where the behaviour is, or the findings document where 
 
 ## Platforms and release
 
-- Everything was run on macOS on Apple Silicon. Linux is untested.
-- `.github/workflows/ci.yml` (Linux and macOS, Python 3.10 and 3.14) has never run on a hosted runner, because the repository has no remote yet. The same commands were run locally on macOS only.
-- Version 0.1.0 is not on PyPI and has no git tag. Install it from a clone.
+- Every measurement, and every run against a real server, was on macOS on Apple Silicon. On Linux only the test suite has run, in CI.
+- `.github/workflows/ci.yml` (Linux and macOS, Python 3.10 and 3.14) runs the test suite without a model's tokenizer files, so the tests that need them are skipped there (18 of 594).
+- Version 0.1.0 is a git tag, not a PyPI package. Install it from a clone.
 - The README's GitHub Actions example has not been run.
 
 ## Terms of service

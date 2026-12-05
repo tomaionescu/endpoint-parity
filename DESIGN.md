@@ -392,7 +392,7 @@ concurrency (2) and timeout (120 s).
 | Zoo detection | 31 faults on every saved answer they change: 906 of 906 cases react as they should. Per class below. 2.1 s | `uv run python tools/zoo_matrix.py` | printed table; docs/week7-findings.md, section 3 |
 | Zoo demo | `parity check` against `parity zoo --transcripts zoo/transcripts/clean --fault merged-calls`: exit code 1 in 0.3 s, environment already installed. `uv sync` on a fresh clone was not timed | `uv run parity zoo --transcripts zoo/transcripts/clean --fault merged-calls`, then `uv run parity check --base-url http://127.0.0.1:8089/v1 --model zoo` | none |
 | Stream checker throughput | Median time per 10,000 chunks: clean set 28.5 ms (13 streams, 92 chunks); llama.cpp 1.1.0 27.8 ms (13 streams, 1,724 chunks); llama.cpp with `--skip-chat-parsing` 27.0 ms (12 streams, 1,839 chunks); Ollama 0.40.19 25.7 ms (13 streams, 2,137 chunks). So 25.7 to 28.5 ms, about 350,000 to 389,000 chunks per second. The checker only, no network | `uv run python tools/bench_stream.py` | printed |
-| Tests | 576 passed, 18 skipped without tokenizer files, on Python 3.10.21 and 3.14.7 (19 to 24 s). 594 passed with `PARITY_REFERENCE_DIR` set to the Qwen 3.5 tokenizer files, on 3.14.7. tests/test_properties.py with the explore profile (up to 3,000 examples per property; 60 for the 5 that run once per saved stream or fault): 407 tests passed. macOS only | `uv run --extra reference --extra mistral pytest -q`; for the explore profile `HYPOTHESIS_PROFILE=explore uv run --extra reference --extra mistral pytest -q tests/test_properties.py` | printed |
+| Tests | 576 passed, 18 skipped without tokenizer files, on Python 3.10.21 and 3.14.7 (19 to 24 s); the same counts in CI on Linux and macOS (Python 3.10 and 3.14.4). 594 passed with `PARITY_REFERENCE_DIR` set to the Qwen 3.5 tokenizer files, on 3.14.7. tests/test_properties.py with the explore profile (up to 3,000 examples per property; 60 for the 5 that run once per saved stream or fault): 407 tests passed. The runs with tokenizer files and the explore profile were on macOS only | `uv run --extra reference --extra mistral pytest -q`; for the explore profile `HYPOTHESIS_PROFILE=explore uv run --extra reference --extra mistral pytest -q tests/test_properties.py` | printed |
 | The watch's time to detect | Not measurable | none | WATCH.md |
 
 The planted fault: line 148 of the Qwen 3.5 chat template, which writes the
@@ -507,7 +507,7 @@ list of what the repository must contain.
 | Week 7: property tests, zoo injections, mistral-common adapter | Done: 14 properties, 31 faults, `--reference mistral:...` |
 | Week 8: DESIGN.md with measured numbers | This file |
 | Week 8: limitations | [LIMITATIONS.md](LIMITATIONS.md) |
-| Week 8: v0.1.0 release | The version number is 0.1.0 and a wheel builds. No git tag, not on PyPI, no public repository. The wheel does not contain the zoo transcripts, so the zoo demo needs a clone |
+| Week 8: v0.1.0 release | The version number is 0.1.0, a wheel builds, and the repository is public with a `v0.1.0` tag. Not on PyPI. The wheel does not contain the zoo transcripts, so the zoo demo needs a clone |
 | Acceptance: zero spec-violation alarms in 5 A/A runs | Met on llama.cpp with Qwen 3.5 4B: 0 in 10. Not run on Ollama |
 | Acceptance 2: a planted template fault caught by token parity on llama.cpp with real weights | The planted newline fault was caught on 13 of 13 fixtures by the text comparison. The token-id step did not run, because text is compared first, so "caught by token parity" is met only at the text level (section 7) |
 | Acceptance 3: zoo streaming faults all caught, legal streams warn only | Done: 906 of 906 |
@@ -518,7 +518,7 @@ list of what the repository must contain.
 | User can copy a workflow YAML example | An example is in README.md. It has not been run on a hosted runner |
 | Tests: unit tests for oracles, property tests, the zoo as an integration suite | Present: tests/test_parity.py, tests/test_properties.py; the zoo table is compared with docs/week7-findings.md by a test |
 | Tests: acceptance tests pinned by version and template hash | Partly. Recorded answers from pinned server versions are replayed by the tests. Tests with real tokenizer files skip without `PARITY_REFERENCE_DIR`. No template hash is pinned |
-| CI on Linux and macOS | .github/workflows/ci.yml exists (Linux and macOS, Python 3.10 and 3.14). It has never run: the repository has no remote. The same commands were run locally on macOS. Linux is untested |
+| CI on Linux and macOS | .github/workflows/ci.yml exists (Linux and macOS, Python 3.10 and 3.14). It runs the test suite on each push, without tokenizer files. Its first run failed on Python 3.14.4, where two tests assumed a parser limit that version does not have (INCIDENTS.md). Nothing was run against a real server on Linux |
 | README section on how this differs from Minefield, with the trap ids the tool emits | The section exists. No trap ids |
 | KNOWN-BUGS.md, WATCH.md, INCIDENTS.md | Present |
 | vLLM, GLM-5.1, Kimi, gpt-oss with harmony, Gemma | Not done |

@@ -2,7 +2,7 @@
 
 ## 0.1.0 (2026-12-05)
 
-The first numbered version. It is not published on PyPI; install it from a clone.
+The first numbered version. It is a git tag, not a PyPI package; install it from a clone.
 
 What it does:
 
