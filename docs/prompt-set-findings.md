@@ -220,5 +220,5 @@ confirms, after llama.cpp b12999 ([week 11](week11-findings.md)) and Ollama v0.1
 - Nothing was reported upstream.
 - Whether the GGUF files used carry the `tokenizer.ggml.normalizer.nfc` flag (L1) was not checked.
 - No server logs are saved, and the server command of the two `parity check` runs was not saved.
-- The `prompt` set has not run in CI: the step in `.github/workflows/real-server.yml` was added; not yet
-  run.
+- In CI the `prompt` set runs on llama.cpp b13024 with Qwen 3.5 0.8B on Linux only (the step in
+  `.github/workflows/real-server.yml` ran green on GitHub on 2026-12-06: 14 pass and the same two differences).

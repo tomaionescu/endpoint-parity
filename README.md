@@ -400,7 +400,7 @@ jobs:
         run: |
           your-server-command --port 8080 &
           for i in $(seq 90); do curl -sf http://127.0.0.1:8080/v1/models && break; sleep 2; done
-      - uses: tomaionescu/endpoint-parity@v0.3.0
+      - uses: tomaionescu/endpoint-parity@v0.5.0
         with:
           base-url: http://127.0.0.1:8080/v1
           model: your-model
@@ -412,7 +412,7 @@ jobs:
           path: parity-out
 ```
 
-The `v0.3.0` tag marks the commit whose self-test ran green on GitHub.
+The `v0.5.0` tag marks a commit whose self-test ran green on GitHub.
 
 Replace the two `your-...` placeholders with your server command and model name.
 
@@ -441,7 +441,7 @@ Outputs: `exit-code` (0, 1 or 2, as for `parity check`) and `report` (the path o
 
 What was run: the self-test in `.github/workflows/action-selftest.yml` starts the bug zoo and runs the Action from this repository (`uses: ./`), once clean and once with a fault. It ran green on GitHub on [pull request 1](https://github.com/tomaionescu/endpoint-parity/pull/1), where the Action posted its comment; a step of the self-test fails if the pull request ever holds more than one such comment. Everything else about the comment path is tested against mock servers (`tests/test_action.py`, `tests/test_comment.py`). The Action has not been run against a real model server, on a pull request from a fork, or from another repository.
 
-`.github/workflows/real-server.yml`, added in 0.4.0, runs `parity check` and a planted bisection against a llama.cpp release build on Linux, without the Action. It ran green on 2026-12-06. In 0.5.0 it got a step that runs the `prompt` set against llama.cpp b13024 and expects 14 equal prompts and the two known differences, and a manual trigger (`workflow_dispatch`) with an input `llamacpp` for another release tag: added; not yet run.
+`.github/workflows/real-server.yml`, added in 0.4.0, runs `parity check` and a planted bisection against a llama.cpp release build on Linux, without the Action. It ran green on 2026-12-06. In 0.5.0 it got a step that runs the `prompt` set against llama.cpp b13024 and expects 14 equal prompts and the two known differences, and a manual trigger (`workflow_dispatch`) with an input `llamacpp` for another release tag. The step ran green on GitHub on 2026-12-06; the manual trigger has not been used.
 
 ## How this differs from Model Serving Minefield
 
@@ -485,7 +485,7 @@ the `mistral` extra, and the harmony tests without the `harmony` extra or withou
 
 To save real answers as zoo transcripts: `parity check ... --record some/dir`.
 
-CI (`.github/workflows/ci.yml`) runs the test suite on Linux and macOS, Python 3.10 and 3.14, with a 20-minute limit per job. In 0.5.0 it got a job `wheel` (Linux) that runs the lint above, builds the wheel with `uv build`, and runs the zoo demo from the built wheel in an empty folder, expecting exit code 1 and `stream.S009`: added; not yet run. CI had not run 0.5.0 when this was written; the macOS job with Python 3.14 did not finish at 0.4.0 ([INCIDENTS.md](INCIDENTS.md)).
+CI (`.github/workflows/ci.yml`) runs the test suite on Linux and macOS, Python 3.10 and 3.14, with a 20-minute limit per job. In 0.5.0 it got a job `wheel` (Linux) that runs the lint above, builds the wheel with `uv build`, and runs the zoo demo from the built wheel in an empty folder, expecting exit code 1 and `stream.S009`. All five jobs ran green on GitHub on 2026-12-06 at 0.5.0. At 0.4.0 the macOS job with Python 3.14 did not finish ([INCIDENTS.md](INCIDENTS.md)).
 
 ## Contributing and security
 
