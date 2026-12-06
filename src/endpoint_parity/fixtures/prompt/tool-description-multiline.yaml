@@ -1,0 +1,15 @@
+id: tool-description-multiline
+description: A tool description with line breaks, double quotes, backslashes and a tab.
+messages:
+  - {role: user, content: "Run the report."}
+tools:
+  - type: function
+    function:
+      name: run_report
+      description: "Runs the \"weekly\" report.\nLine two has a tab:\there.\nA Windows path: C:\\reports\\new"
+      parameters:
+        type: object
+        properties:
+          week: {type: integer}
+        required: [week]
+modes: []

@@ -23,6 +23,16 @@ from .runner import public_url, run, sample
 CORE = Path(__file__).parent / "fixtures" / "core"
 
 
+def pack(name: str) -> Path:
+    """A directory of fixtures, or the name of a set that comes with the tool: core, edge, mistral, prompt."""
+    shipped = CORE.parent / name
+    return shipped if not Path(name).is_dir() and name.isalpha() and shipped.is_dir() else Path(name)
+
+
+# The clean recorded answers: inside an installed wheel, or in the repository this file is run from.
+CLEAN = next((p for p in (Path(__file__).parent / "zoo_clean", Path(__file__).parents[2] / "zoo" / "transcripts" / "clean") if p.is_dir()), None)
+
+
 def markdown(verdicts: list[Verdict], base_url: str, model: str) -> str:
     by_fixture: dict[str, list[Verdict]] = {}
     for v in verdicts:
@@ -45,9 +55,9 @@ def markdown(verdicts: list[Verdict], base_url: str, model: str) -> str:
 def _load(args: argparse.Namespace):
     """The fixtures and the reference the options name, or an exit code after the error was printed."""
     try:
-        fixtures = load_dir(Path(args.fixtures))
+        fixtures = load_dir(pack(args.fixtures))
     except FixtureError as err:
-        print(f"error: {err}", file=sys.stderr)
+        print(f"error: {err} (--fixtures takes a directory or one of: core, edge, mistral, prompt)", file=sys.stderr)
         return 2
     if args.only:
         fixtures = [f for f in fixtures if f.id in args.only]
@@ -131,9 +141,9 @@ def sample_cmd(args: argparse.Namespace) -> int:
         print("error: --samples must be at least 1", file=sys.stderr)
         return 2
     try:
-        fixtures = [f for f in load_dir(Path(args.fixtures)) if f.modes and (not args.only or f.id in args.only)]
+        fixtures = [f for f in load_dir(pack(args.fixtures)) if f.modes and (not args.only or f.id in args.only)]
     except FixtureError as err:
-        print(f"error: {err}", file=sys.stderr)
+        print(f"error: {err} (--fixtures takes a directory or one of: core, edge, mistral, prompt)", file=sys.stderr)
         return 2
     if not fixtures:
         print("error: no fixture with a chat request to sample" + (f" named {args.only}" if args.only else ""), file=sys.stderr)
@@ -262,7 +272,7 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("check", help="run the fixtures against an endpoint you own")
     c.add_argument("--base-url", required=True, help="for example http://localhost:8080/v1")
     c.add_argument("--model", required=True)
-    c.add_argument("--fixtures", default=str(CORE), help="directory of .yaml fixtures")
+    c.add_argument("--fixtures", default=str(CORE), help="directory of .yaml fixtures, or a set that comes with the tool: core (default), edge, mistral, prompt")
     c.add_argument("--only", action="append", help="run only this fixture id (repeatable)")
     c.add_argument("--api-key-env", default="PARITY_API_KEY", help="environment variable holding the API key")
     c.add_argument("--concurrency", type=int, default=2)
@@ -282,7 +292,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--samples", type=int, default=10, help="requests per fixture and mode")
     s.add_argument("--temperature", type=float, default=0.7)
     s.add_argument("--seed-base", type=int, help="seed of the first request; the others count up from it (default: random)")
-    s.add_argument("--fixtures", default=str(CORE), help="directory of .yaml fixtures")
+    s.add_argument("--fixtures", default=str(CORE), help="directory of .yaml fixtures, or a set that comes with the tool: core (default), edge, mistral, prompt")
     s.add_argument("--only", action="append", help="sample only this fixture id (repeatable)")
     s.add_argument("--concurrency", type=int, default=2)
     s.add_argument("--timeout", type=float, default=120.0, help="seconds per request")
@@ -309,7 +319,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--on", action="append", help="count only checks whose name starts with this (repeatable). Default: prompt parity "
                    "and stream spec violations (of those, S004, S009 and part of S010 need a streamed tool call). A check on what the model "
                    "wrote, such as tool., is only as repeatable as the model")
-    b.add_argument("--fixtures", default=str(CORE), help="directory of .yaml fixtures")
+    b.add_argument("--fixtures", default=str(CORE), help="directory of .yaml fixtures, or a set that comes with the tool: core (default), edge, mistral, prompt")
     b.add_argument("--only", action="append", help="run only this fixture id (repeatable)")
     b.add_argument("--api-key-env", default="PARITY_API_KEY", help="environment variable holding the API key")
     b.add_argument("--concurrency", type=int, default=2)
@@ -320,7 +330,8 @@ def main(argv: list[str] | None = None) -> int:
     b.set_defaults(func=bisect_cmd)
 
     z = sub.add_parser("zoo", help="start the mock server that replays transcripts and injects bugs")
-    z.add_argument("--transcripts", required=True, help="directory of transcript .json files")
+    z.add_argument("--transcripts", default=CLEAN and str(CLEAN), required=CLEAN is None,
+                   help="directory of transcript .json files (default: the clean answers that come with the tool)")
     z.add_argument("--fault", choices=sorted(zoo.FAULTS))
     z.add_argument("--fault-rate", type=float, default=1.0,
                    help="share of seeds that get the fault, decided per seed (default 1: all); every `parity check` request "

@@ -1,0 +1,224 @@
+{
+ "tool_version": "0.4.0",
+ "base_url": "http://127.0.0.1:8081/v1",
+ "model": "qwen3.5-4b",
+ "verdicts": [
+  {
+   "fixture": "empty-assistant-turn",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "empty-assistant-turn",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "history-argument-types",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "history-argument-types",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "history-text-and-call",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "history-text-and-call",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "history-two-calls",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "history-two-calls",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "multi-turn",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "multi-turn",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "special-token-text",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "special-token-text",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "system-with-tools",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "system-with-tools",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-description-multiline",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-description-multiline",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-many",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-many",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-no-parameters",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-no-parameters",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-result-multiline",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-result-multiline",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-schema-keywords",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-schema-keywords",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "tool-without-parameters-key",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "fail",
+   "detail": "line 7: reference has '', server has ', \"parameters\": {}'"
+  },
+  {
+   "fixture": "unicode-system",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "unicode-system",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "fail",
+   "detail": "first difference at 17: reference has \"'Ø¨Ø§' 'ĠðŁĻĤ' 'ĠÃ©' '<|im_end|>' 'Ċ' '<|im_start|>' 'user' 'Ċ' 'O' 'Ã¹'\", server has \"'Ø¨Ø§' 'ĠðŁĻĤ' 'Ġe' 'Ìģ' '<|im_end|>' 'Ċ' '<|im_start|>' 'user' 'Ċ' 'O'\""
+  },
+  {
+   "fixture": "user-content-parts",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "user-content-parts",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "user-whitespace",
+   "mode": "render",
+   "check": "parity.prompt",
+   "outcome": "pass",
+   "detail": ""
+  },
+  {
+   "fixture": "user-whitespace",
+   "mode": "render",
+   "check": "parity.tokens",
+   "outcome": "pass",
+   "detail": ""
+  }
+ ]
+}

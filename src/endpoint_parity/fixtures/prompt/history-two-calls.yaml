@@ -1,0 +1,28 @@
+id: history-two-calls
+description: The history holds one assistant turn with two tool calls and the two results, then an answer and a new user question.
+messages:
+  - {role: user, content: "Compare the weather in Paris and in Rome."}
+  - role: assistant
+    content: null
+    tool_calls:
+      - id: call_paris_1
+        type: function
+        function: {name: get_weather, arguments: "{\"city\": \"Paris\"}"}
+      - id: call_rome_1
+        type: function
+        function: {name: get_weather, arguments: "{\"city\": \"Rome\"}"}
+  - {role: tool, tool_call_id: call_paris_1, content: '{"temperature_c": 22}'}
+  - {role: tool, tool_call_id: call_rome_1, content: '{"temperature_c": 27}'}
+  - {role: assistant, content: "Rome is warmer, 27 degrees against 22 in Paris."}
+  - {role: user, content: "And in Madrid?"}
+tools:
+  - type: function
+    function:
+      name: get_weather
+      description: Get the current weather for a city.
+      parameters:
+        type: object
+        properties:
+          city: {type: string, description: City name}
+        required: [city]
+modes: []

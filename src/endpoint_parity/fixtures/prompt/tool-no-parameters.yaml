@@ -1,0 +1,13 @@
+id: tool-no-parameters
+description: A tool that takes no arguments, declared with an empty properties object.
+messages:
+  - {role: user, content: "What time is it?"}
+tools:
+  - type: function
+    function:
+      name: get_time
+      description: Get the current time.
+      parameters:
+        type: object
+        properties: {}
+modes: []

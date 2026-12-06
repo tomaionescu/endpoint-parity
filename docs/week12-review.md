@@ -153,3 +153,5 @@ In this order, and only as far as the time goes:
    user asking: vLLM prompt parity, then more fixtures.
 
 The rule will be read again if one of its three conditions is met.
+
+Work after this review is in CHANGELOG.md from 0.5.0 on.

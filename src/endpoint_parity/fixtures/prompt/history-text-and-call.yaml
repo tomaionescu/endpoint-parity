@@ -1,0 +1,22 @@
+id: history-text-and-call
+description: A past assistant turn with both text and a tool call. The template writes the text before the call.
+messages:
+  - {role: user, content: "What is the weather in Paris?"}
+  - role: assistant
+    content: "Let me check."
+    tool_calls:
+      - id: call_weather_1
+        type: function
+        function: {name: get_weather, arguments: "{\"city\": \"Paris\"}"}
+  - {role: tool, tool_call_id: call_weather_1, content: '{"temperature_c": 22}'}
+tools:
+  - type: function
+    function:
+      name: get_weather
+      description: Get the current weather for a city.
+      parameters:
+        type: object
+        properties:
+          city: {type: string, description: City name}
+        required: [city]
+modes: []

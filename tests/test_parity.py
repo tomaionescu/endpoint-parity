@@ -1688,3 +1688,50 @@ def test_only_the_bare_word_harmony_is_the_harmony_reference(monkeypatch, capsys
     monkeypatch.setattr(reference, "Reference", pick("directory"))
     assert main(["check", "--base-url", "http://127.0.0.1:1/v1", "--model", "m", "--reference", given]) == 2
     assert f"error: --reference: {chosen} chosen" in capsys.readouterr().err
+
+
+def test_the_zoo_has_a_default_set_of_answers_one_per_core_fixture():
+    """`parity zoo` with no --transcripts replays the clean answers; the wheel carries them (pyproject.toml, force-include)."""
+    from endpoint_parity import cli
+
+    assert sorted(p.stem for p in cli.CLEAN.glob("*.json")) == sorted(p.stem for p in cli.CORE.glob("*.yaml"))
+    include = (Path(cli.__file__).parents[2] / "pyproject.toml").read_text(encoding="utf-8")
+    assert '"zoo/transcripts/clean" = "endpoint_parity/zoo_clean"' in include
+
+
+def test_fixtures_takes_a_directory_or_the_name_of_a_set_that_comes_with_the_tool(tmp_path, monkeypatch):
+    from endpoint_parity import cli
+
+    assert cli.pack("prompt") == CORE.parent / "prompt" and cli.pack("core") == CORE
+    assert cli.pack(str(tmp_path)) == tmp_path and cli.pack("nosuchset") == Path("nosuchset") and cli.pack("") == Path("")
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "prompt").mkdir()  # a directory of that name here wins over the shipped set
+    assert cli.pack("prompt") == Path("prompt")
+
+
+def test_every_prompt_fixture_is_prompt_only_and_loads():
+    fixtures = load_dir(CORE.parent / "prompt")
+    assert len(fixtures) == 16 and all(not f.modes for f in fixtures)
+
+
+def test_fixtures_by_name_reaches_the_shipped_set_and_an_unknown_name_lists_the_sets(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert main(["check", "--base-url", "http://127.0.0.1:1/v1", "--model", "m", "--fixtures", "prompt"]) == 2
+    assert "empty-assistant-turn" in capsys.readouterr().err  # the prompt-only set was loaded: it needs --reference
+    assert main(["check", "--base-url", "http://127.0.0.1:1/v1", "--model", "m", "--fixtures", "promt"]) == 2
+    assert "one of: core, edge, mistral, prompt" in capsys.readouterr().err
+
+
+def test_zoo_without_transcripts_serves_the_clean_set(monkeypatch):
+    from endpoint_parity import cli
+
+    served = []
+
+    class Server:
+        server_address = ("127.0.0.1", 0)
+
+        def serve_forever(self):
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli.zoo, "make_server", lambda directory, *rest: served.append(directory) or Server())
+    assert main(["zoo"]) == 0 and served == [cli.CLEAN]

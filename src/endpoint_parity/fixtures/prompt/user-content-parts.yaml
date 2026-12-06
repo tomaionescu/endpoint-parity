@@ -1,0 +1,8 @@
+id: user-content-parts
+description: The user message is an array of two text parts, which the API allows. Servers join the parts in different ways.
+messages:
+  - role: user
+    content:
+      - {type: text, text: "First part."}
+      - {type: text, text: "Second part."}
+modes: []

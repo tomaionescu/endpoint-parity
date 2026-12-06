@@ -5,12 +5,17 @@ name: real server
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      llamacpp:
+        description: llama.cpp release tag to check instead of the pinned one (the known differences below are those of the pinned build)
+        required: false
 
 permissions:
   contents: read
 
 env:
-  LLAMACPP: b13024
+  LLAMACPP: ${{ inputs.llamacpp || 'b13024' }}
   GGUF: https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/resolve/1c0b5292de5ccd62235595d1557c0d70d46c3d9d/Qwen3.5-0.8B-Q4_0.gguf
   GGUF_SHA256: 57d1997790d1744fba5b40a7317df71ea5e2acee28c47e78f0cce39c0703f8cf
   TOKENIZER: https://huggingface.co/Qwen/Qwen3.5-0.8B/resolve/2fc06364715b967f1860aea9cf38778875588b17
@@ -51,6 +56,7 @@ jobs:
           for i in $(seq 180); do curl -sf http://127.0.0.1:8081/health && break; sleep 1; done
           curl -sf http://127.0.0.1:8081/health || { cat server.log; exit 1; }
       - name: Prompt parity, text and token ids, thinking off and on
+        continue-on-error: ${{ inputs.llamacpp != '' }}  # a tag tried by hand may differ: show every step
         run: |
           for thinking in false true; do
             uv run --extra reference parity check --base-url "$URL" --model qwen --reference ci-models/tokenizer \
@@ -58,11 +64,23 @@ jobs:
             grep -q "13 pass" "out-$thinking/report.md"
           done
       - name: "The known difference: without an option the server turns thinking on, the template leaves it off"
+        continue-on-error: ${{ inputs.llamacpp != '' }}  # a tag tried by hand may differ: show every step
         run: |
           code=0
           uv run --extra reference parity check --base-url "$URL" --model qwen --reference ci-models/tokenizer --prompt-only --out out-default || code=$?
           test "$code" = 1
           grep -q "13 fail" out-default/report.md
+      - name: "The prompt-only fixtures: 14 equal, and the two known differences of this build"
+        continue-on-error: ${{ inputs.llamacpp != '' }}  # a tag tried by hand may differ: show every step
+        run: |
+          code=0
+          uv run --extra reference parity check --base-url "$URL" --model qwen --fixtures prompt \
+            --reference ci-models/tokenizer --reference-options '{"enable_thinking": false}' --prompt-only --out out-prompt || code=$?
+          cat out-prompt/report.md
+          test "$code" = 1
+          grep -q "14 pass" out-prompt/report.md
+          grep -q "| tool-without-parameters-key | fail | render | parity.prompt |" out-prompt/report.md
+          grep -q "| unicode-system | fail | render | parity.tokens |" out-prompt/report.md
       - name: Stop the server
         run: |
           pkill -f llama-server

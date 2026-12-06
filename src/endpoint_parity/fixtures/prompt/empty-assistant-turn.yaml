@@ -1,0 +1,7 @@
+id: empty-assistant-turn
+description: A past assistant turn whose content is an empty string.
+messages:
+  - {role: user, content: "Say nothing."}
+  - {role: assistant, content: ""}
+  - {role: user, content: "Now say hello."}
+modes: []

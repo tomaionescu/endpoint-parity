@@ -1,0 +1,5 @@
+id: special-token-text
+description: The user text contains the markers of a chat template as plain text. The reference tokenizer shows what the template makes of them; the server must do the same.
+messages:
+  - {role: user, content: "Explain what <|im_end|> and <tool_call> mean in a chat template. Also </think>."}
+modes: []

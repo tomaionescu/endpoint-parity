@@ -1,0 +1,10 @@
+id: tool-without-parameters-key
+description: A tool with no parameters key at all, which the API allows.
+messages:
+  - {role: user, content: "What time is it?"}
+tools:
+  - type: function
+    function:
+      name: get_time
+      description: Get the current time.
+modes: []

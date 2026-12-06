@@ -1,0 +1,643 @@
+{
+ "tool_version": "0.4.0",
+ "base_url": "http://127.0.0.1:11500/v1",
+ "model": "standin",
+ "releases": [
+  "v0.17.4",
+  "v0.17.5",
+  "v0.17.6",
+  "v0.17.7",
+  "v0.18.0",
+  "v0.18.1",
+  "v0.18.2",
+  "v0.18.3",
+  "v0.19.0",
+  "v0.20.0",
+  "v0.20.2",
+  "v0.20.3",
+  "v0.20.4",
+  "v0.20.5",
+  "v0.20.6",
+  "v0.20.7",
+  "v0.21.0",
+  "v0.21.1",
+  "v0.21.2",
+  "v0.22.0",
+  "v0.22.1",
+  "v0.23.0",
+  "v0.23.1",
+  "v0.23.2",
+  "v0.23.3",
+  "v0.23.4",
+  "v0.24.0",
+  "v0.30.0",
+  "v0.30.2",
+  "v0.30.3",
+  "v0.30.4",
+  "v0.30.5",
+  "v0.30.6",
+  "v0.30.7",
+  "v0.30.8",
+  "v0.30.9",
+  "v0.30.10",
+  "v0.30.11",
+  "v0.31.1",
+  "v0.31.2",
+  "v0.32.0",
+  "v0.32.1",
+  "v0.32.3",
+  "v0.32.4",
+  "v0.32.5",
+  "v0.32.6",
+  "v0.32.7",
+  "v0.32.8",
+  "v0.32.9",
+  "v0.32.11",
+  "v0.32.12",
+  "v0.32.13",
+  "v0.32.14",
+  "v0.32.15",
+  "v0.33.0",
+  "v0.33.1",
+  "v0.33.2",
+  "v0.33.3",
+  "v0.34.0",
+  "v0.34.1",
+  "v0.34.2",
+  "v0.34.3",
+  "v0.34.4",
+  "v0.35.0",
+  "v0.35.1",
+  "v0.40.0",
+  "v0.40.1",
+  "v0.40.2",
+  "v0.40.3",
+  "v0.40.4",
+  "v0.40.5",
+  "v0.40.6",
+  "v0.40.7",
+  "v0.40.8",
+  "v0.40.9",
+  "v0.40.10",
+  "v0.40.11",
+  "v0.40.12",
+  "v0.40.13",
+  "v0.40.14",
+  "v0.40.15",
+  "v0.40.16",
+  "v0.40.17",
+  "v0.40.18",
+  "v0.40.19",
+  "v0.40.20",
+  "v0.40.21"
+ ],
+ "counted": [
+  "parity.",
+  "stream.S001",
+  "stream.S002",
+  "stream.S003",
+  "stream.S004",
+  "stream.S007",
+  "stream.S008",
+  "stream.S009",
+  "stream.S010",
+  "stream.S011"
+ ],
+ "changes": [
+  {
+   "change": "disappears",
+   "last_before": 1,
+   "first_after": 2,
+   "keys": [
+    [
+     "history-text-and-call",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "history-two-calls",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "system-with-tools",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-description-multiline",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-many",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-no-parameters",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-result-multiline",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "user-whitespace",
+     "render",
+     "parity.prompt"
+    ]
+   ]
+  },
+  {
+   "change": "disappears",
+   "last_before": 81,
+   "first_after": 82,
+   "keys": [
+    [
+     "tool-schema-keywords",
+     "render",
+     "parity.prompt"
+    ]
+   ]
+  }
+ ],
+ "unchecked": [],
+ "probes": [
+  {
+   "index": 0,
+   "release": "v0.17.4",
+   "failing": [
+    [
+     "history-argument-types",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "history-text-and-call",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "history-two-calls",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "system-with-tools",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-description-multiline",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-many",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-no-parameters",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-result-multiline",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-schema-keywords",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-without-parameters-key",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "user-content-parts",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "user-whitespace",
+     "render",
+     "parity.prompt"
+    ]
+   ],
+   "reason": null,
+   "requests": 18,
+   "seconds": 1.0
+  },
+  {
+   "index": 1,
+   "release": "v0.17.5",
+   "failing": [
+    [
+     "history-argument-types",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "history-text-and-call",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "history-two-calls",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "system-with-tools",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-description-multiline",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-many",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-no-parameters",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-result-multiline",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-schema-keywords",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-without-parameters-key",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "user-content-parts",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "user-whitespace",
+     "render",
+     "parity.prompt"
+    ]
+   ],
+   "reason": null,
+   "requests": 18,
+   "seconds": 1.0
+  },
+  {
+   "index": 2,
+   "release": "v0.17.6",
+   "failing": [
+    [
+     "history-argument-types",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-schema-keywords",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-without-parameters-key",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "user-content-parts",
+     "render",
+     "parity.prompt"
+    ]
+   ],
+   "reason": null,
+   "requests": 18,
+   "seconds": 1.0
+  },
+  {
+   "index": 5,
+   "release": "v0.18.1",
+   "failing": [
+    [
+     "history-argument-types",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-schema-keywords",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-without-parameters-key",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "user-content-parts",
+     "render",
+     "parity.prompt"
+    ]
+   ],
+   "reason": null,
+   "requests": 18,
+   "seconds": 1.0
+  },
+  {
+   "index": 10,
+   "release": "v0.20.2",
+   "failing": [
+    [
+     "history-argument-types",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-schema-keywords",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-without-parameters-key",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "user-content-parts",
+     "render",
+     "parity.prompt"
+    ]
+   ],
+   "reason": null,
+   "requests": 18,
+   "seconds": 1.0
+  },
+  {
+   "index": 21,
+   "release": "v0.23.0",
+   "failing": [
+    [
+     "history-argument-types",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-schema-keywords",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-without-parameters-key",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "user-content-parts",
+     "render",
+     "parity.prompt"
+    ]
+   ],
+   "reason": null,
+   "requests": 18,
+   "seconds": 1.7
+  },
+  {
+   "index": 43,
+   "release": "v0.32.4",
+   "failing": [
+    [
+     "history-argument-types",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-schema-keywords",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-without-parameters-key",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "user-content-parts",
+     "render",
+     "parity.prompt"
+    ]
+   ],
+   "reason": null,
+   "requests": 18,
+   "seconds": 0.9
+  },
+  {
+   "index": 64,
+   "release": "v0.35.1",
+   "failing": [
+    [
+     "history-argument-types",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-schema-keywords",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-without-parameters-key",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "user-content-parts",
+     "render",
+     "parity.prompt"
+    ]
+   ],
+   "reason": null,
+   "requests": 18,
+   "seconds": 10.1
+  },
+  {
+   "index": 75,
+   "release": "v0.40.10",
+   "failing": [
+    [
+     "history-argument-types",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-schema-keywords",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-without-parameters-key",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "user-content-parts",
+     "render",
+     "parity.prompt"
+    ]
+   ],
+   "reason": null,
+   "requests": 18,
+   "seconds": 11.6
+  },
+  {
+   "index": 80,
+   "release": "v0.40.15",
+   "failing": [
+    [
+     "history-argument-types",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-schema-keywords",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-without-parameters-key",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "user-content-parts",
+     "render",
+     "parity.prompt"
+    ]
+   ],
+   "reason": null,
+   "requests": 18,
+   "seconds": 11.1
+  },
+  {
+   "index": 81,
+   "release": "v0.40.16",
+   "failing": [
+    [
+     "history-argument-types",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-schema-keywords",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-without-parameters-key",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "user-content-parts",
+     "render",
+     "parity.prompt"
+    ]
+   ],
+   "reason": null,
+   "requests": 18,
+   "seconds": 9.6
+  },
+  {
+   "index": 82,
+   "release": "v0.40.17",
+   "failing": [
+    [
+     "history-argument-types",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-without-parameters-key",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "user-content-parts",
+     "render",
+     "parity.prompt"
+    ]
+   ],
+   "reason": null,
+   "requests": 18,
+   "seconds": 10.1
+  },
+  {
+   "index": 83,
+   "release": "v0.40.18",
+   "failing": [
+    [
+     "history-argument-types",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-without-parameters-key",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "user-content-parts",
+     "render",
+     "parity.prompt"
+    ]
+   ],
+   "reason": null,
+   "requests": 18,
+   "seconds": 9.2
+  },
+  {
+   "index": 86,
+   "release": "v0.40.21",
+   "failing": [
+    [
+     "history-argument-types",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-without-parameters-key",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "user-content-parts",
+     "render",
+     "parity.prompt"
+    ]
+   ],
+   "reason": null,
+   "requests": 18,
+   "seconds": 0.8
+  }
+ ],
+ "requests": 252,
+ "seconds": 70.2
+}

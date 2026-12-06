@@ -1,0 +1,21 @@
+id: tool-schema-keywords
+description: Schema keywords beyond type and properties. An enum, a default, minimum and maximum, an array of strings, a nullable type, anyOf and additionalProperties. A server that rebuilds the schema drops or reorders them.
+messages:
+  - {role: user, content: "Find three cheap hotels in Lyon."}
+tools:
+  - type: function
+    function:
+      name: search_hotels
+      description: Search hotels.
+      parameters:
+        type: object
+        properties:
+          city: {type: string}
+          max_price: {type: number, minimum: 0, maximum: 10000, default: 150}
+          stars: {type: integer, enum: [1, 2, 3, 4, 5]}
+          amenities: {type: array, items: {type: string}, description: Wanted amenities}
+          checkin: {type: [string, "null"], description: "YYYY-MM-DD or null"}
+          sort: {anyOf: [{type: string, enum: [price, rating]}, {type: "null"}]}
+        required: [city]
+        additionalProperties: false
+modes: []

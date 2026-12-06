@@ -1,0 +1,30 @@
+id: history-argument-types
+description: A past tool call whose arguments hold a float written as 1.50, a negative integer, true, null, an empty string, an empty list and an empty object. A server that parses and rewrites the arguments can change how they are spelled.
+messages:
+  - {role: user, content: "Store the reading."}
+  - role: assistant
+    content: null
+    tool_calls:
+      - id: call_store_1
+        type: function
+        function:
+          name: store_reading
+          arguments: "{\"value\": 1.50, \"offset\": -3, \"valid\": true, \"note\": null, \"unit\": \"\", \"tags\": [], \"extra\": {}}"
+  - {role: tool, tool_call_id: call_store_1, content: "stored"}
+tools:
+  - type: function
+    function:
+      name: store_reading
+      description: Store a sensor reading.
+      parameters:
+        type: object
+        properties:
+          value: {type: number}
+          offset: {type: integer}
+          valid: {type: boolean}
+          note: {type: [string, "null"]}
+          unit: {type: string}
+          tags: {type: array, items: {type: string}}
+          extra: {type: object}
+        required: [value]
+modes: []

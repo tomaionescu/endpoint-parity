@@ -7,6 +7,11 @@ on:
 permissions:
   contents: read
 
+# uv's own Python, not the runner's: on the macOS runner every new process of the Homebrew Python that listens on a port
+# gets no connection for about 35 seconds, and the tests start many servers.
+env:
+  UV_PYTHON_PREFERENCE: only-managed
+
 jobs:
   tests:
     strategy:
@@ -24,4 +29,27 @@ jobs:
       # The harmony tests skip themselves when the vocabulary cannot be downloaded; here that must fail the job instead.
       - run: uv run --extra harmony python -c "from endpoint_parity.reference import HarmonyReference; HarmonyReference()"
       # The tests that need a model's tokenizer files skip themselves: those files are not in this repository.
-      - run: uv run --extra reference --extra mistral --extra harmony pytest -v -o faulthandler_timeout=60
+      - run: uv run --extra reference --extra mistral --extra harmony pytest -q
+
+  # The one-minute demo of the README, from the built wheel in an empty folder: the wheel must carry what it needs.
+  wheel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.14"
+      - run: uvx ruff@0.17.6 check --isolated --select E9,F src tools tests
+      - run: uv build
+      - name: Bug zoo with a fault, then the check, both from the wheel
+        run: |
+          wheel="$(ls "$PWD"/dist/*.whl)"
+          mkdir "$RUNNER_TEMP/demo" && cd "$RUNNER_TEMP/demo"
+          uvx --from "$wheel" parity zoo --fault merged-calls > zoo.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://127.0.0.1:8089/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:8089/health || { cat zoo.log; exit 1; }
+          code=0
+          uvx --from "$wheel" parity check --base-url http://127.0.0.1:8089/v1 --model zoo --out out || code=$?
+          test "$code" = 1
+          grep -q "stream.S009" out/report.md

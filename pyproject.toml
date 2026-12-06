@@ -30,6 +30,10 @@ harmony = ["openai-harmony>=0.0.8"]
 [tool.hatch.version]
 path = "src/endpoint_parity/__init__.py"
 
+# The clean recorded answers go into the wheel, so that `parity zoo` runs without a clone of the repository.
+[tool.hatch.build.targets.wheel.force-include]
+"zoo/transcripts/clean" = "endpoint_parity/zoo_clean"
+
 [project.scripts]
 parity = "endpoint_parity.cli:main"
 

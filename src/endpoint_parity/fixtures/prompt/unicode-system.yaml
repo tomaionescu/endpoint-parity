@@ -1,0 +1,6 @@
+id: unicode-system
+description: Non-ASCII text in the system prompt and the user message. Accents, CJK, right-to-left text, an emoji, a combining mark.
+messages:
+  - {role: system, content: "Réponds en français. 日本語も可。 مرحبا 🙂 e\u0301"}
+  - {role: user, content: "Où est la gare ? 駅はどこ？"}
+modes: []

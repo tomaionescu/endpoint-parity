@@ -1,5 +1,8 @@
 # Endpoint Parity
 
+[![tests](https://github.com/tomaionescu/endpoint-parity/actions/workflows/ci.yml/badge.svg)](https://github.com/tomaionescu/endpoint-parity/actions/workflows/ci.yml)
+[![real server](https://github.com/tomaionescu/endpoint-parity/actions/workflows/real-server.yml/badge.svg)](https://github.com/tomaionescu/endpoint-parity/actions/workflows/real-server.yml)
+
 Checks that an OpenAI-compatible endpoint serving an open-weight model returns
 tool calls and streams the way a client expects.
 
@@ -8,7 +11,18 @@ model. They build the prompt and parse the model's output back into structured
 `tool_calls`. When that goes wrong the request still returns HTTP 200. The only
 symptom is an agent that loops, or a tool call printed as text.
 
-**Status: version 0.4.0. The 12-step plan it was built along is finished and [reviewed](docs/week12-review.md). It is an open-source project maintained at about 2 hours a week; there is no hosted or paid version and none is planned. Early and incomplete.** See [What works today](#what-works-today), [DESIGN.md](DESIGN.md) for how it decides and what was measured, and [LIMITATIONS.md](LIMITATIONS.md) for what it cannot tell you.
+**Status: version 0.5.0. The 12-step plan it was built along is finished and [reviewed](docs/week12-review.md). It is an open-source project maintained at about 2 hours a week; there is no hosted or paid version and none is planned. Early and incomplete.** See [What works today](#what-works-today), [DESIGN.md](DESIGN.md) for how it decides and what was measured, and [LIMITATIONS.md](LIMITATIONS.md) for what it cannot tell you.
+
+## What it has found
+
+- llama.cpp ignored the function named in `tool_choice`; for Qwen 3.5 4B, `parity bisect` over 139 releases named b12999, the release of upstream PR 33701, which fixed it. Already known upstream ([week 11](docs/week11-findings.md)).
+- With gpt-oss-20b the same `tool_choice` fault is still present on llama.cpp b13024. No issue of its own found; the description of PR 33701 names gpt-oss among the parsers with the same loop ([KNOWN-BUGS.md](KNOWN-BUGS.md#llamacpp)).
+- Ollama: bugs 2 and 3 of issue 14493 are gone from v0.17.6, found by hand and twice by `parity bisect`; tool schema keywords dropped from the prompt up to v0.40.16 are kept from v0.40.17, the release of upstream PR 19686. Both already known upstream ([docs/prompt-set-findings.md](docs/prompt-set-findings.md)).
+- llama.cpp b13024 tokenizes "e" plus a combining accent as two tokens where the model's NFC normalizer gives one; the text is equal, only the token-id step sees it. Known upstream, issue 30747 ([docs/prompt-set-findings.md](docs/prompt-set-findings.md)).
+- Ollama renders a user message of two text parts as two user turns. Intended upstream: a comment on a merged upstream pull request calls the split intended ([KNOWN-BUGS.md](KNOWN-BUGS.md#ollama)).
+- OpenAI's harmony library and the gpt-oss chat template render the same conversation differently in four places, with no server involved. Whether OpenAI knows of it was not looked up ([KNOWN-BUGS.md](KNOWN-BUGS.md#openai-references-for-gpt-oss)).
+
+None of these was reported upstream by this project.
 
 ## Try it in one minute, without a model
 
@@ -17,8 +31,13 @@ and can inject known serving bugs.
 
 ```bash
 uv sync
-uv run parity zoo --transcripts zoo/transcripts/clean --fault merged-calls
+uv run parity zoo --fault merged-calls
 ```
+
+Without `--transcripts` the zoo replays the clean answers, which ship in the wheel, so once the
+package is installed the demo needs no clone (checked from a locally built wheel). There is no PyPI
+package; `uvx --from git+https://github.com/tomaionescu/endpoint-parity parity zoo --fault merged-calls`
+should work without a clone, but was not run in that form.
 
 In a second terminal:
 
@@ -103,10 +122,10 @@ on part of the seeds. `--fault-rate 0.4` gives the fault to about 40 percent of
 seeds, decided per seed, so a rerun with the same seeds gets the same answers.
 
 ```bash
-uv run parity zoo --transcripts zoo/transcripts/clean
+uv run parity zoo
 uv run parity sample --base-url http://127.0.0.1:8089/v1 --model zoo --out clean.json --seed-base 1000
 # stop the zoo and start it again with a fault
-uv run parity zoo --transcripts zoo/transcripts/clean --fault markup-in-content --fault-rate 0.4
+uv run parity zoo --fault markup-in-content --fault-rate 0.4
 uv run parity sample --base-url http://127.0.0.1:8089/v1 --model zoo --out faulty.json --seed-base 5000
 uv run parity compare clean.json faulty.json
 ```
@@ -194,10 +213,14 @@ JSON or the template's structure.
 uv run parity check --base-url http://localhost:11434/v1 --model qwen3.5:4b --reference path/to/tokenizer-files --prompt-only
 ```
 
-`--fixtures src/endpoint_parity/fixtures/edge` runs the one conversation
-servers disagree about so far: one that ends with a tool call. It is not in the
-default set because no answer is agreed to be right. It sends no chat request,
-so it needs `--reference`.
+`--fixtures` takes a directory or the name of a set that comes with the tool:
+`core` (the default), `edge`, `mistral`, `prompt`. A directory of that name in
+the current folder wins.
+
+- `--fixtures prompt`: 16 prompt-only fixtures for conversations the core set does not hold (whitespace, text parts, non-ASCII text, tools without parameters, schema keywords, many tools, past calls with every JSON value type, and more). On llama.cpp b13024 14 of 16 pass (one of the two that fail has equal text and different token ids); on Ollama v0.40.21 (Qwen 3.5 renderer, a stand-in model), 7 pass, 6 warn and 3 fail ([docs/prompt-set-findings.md](docs/prompt-set-findings.md)). Token ids are compared only on llama.cpp; on Ollama the text only.
+- `--fixtures edge` runs the one conversation servers disagree about so far: one that ends with a tool call. It is not in the default set because no answer is agreed to be right.
+
+Both send no chat request, so they need `--reference`.
 
 ### gpt-oss
 
@@ -261,7 +284,7 @@ adds who caused a missing tool call, when that can be shown: its text starts wit
 
 ## What works today
 
-- 13 fixtures: plain chat, a system prompt, tool calls (auto, required, named, nested arguments, non-ASCII arguments, parallel), tool results sent back as a string and as content parts, a tool description with `<`, `>` and `&`, a past tool call with nested arguments, and a past tool call with reasoning before it.
+- 33 fixture files. The default `core` set has 13: plain chat, a system prompt, tool calls (auto, required, named, nested arguments, non-ASCII arguments, parallel), tool results sent back as a string and as content parts, a tool description with `<`, `>` and `&`, a past tool call with nested arguments, and a past tool call with reasoning before it. Also `edge` (1), `mistral` (3) and `prompt` (16 prompt-only fixtures), chosen with `--fixtures NAME`.
 - Each fixture runs non-streamed and streamed. The raw stream is read chunk by chunk, not through an SDK.
 - 9 stream rules that fail a run (`S001` to `S004` and `S007` to `S011`) and 10 client-compat warnings (`C001` to `C010`), each with its source: [docs/stream-rules.md](docs/stream-rules.md).
 - The bug zoo with 32 injectable changes: 9 that break a stream rule, 10 that trigger a client warning, 6 that are legal and must change nothing, 7 others. Each is applied to every saved answer as a test ([table](docs/week7-findings.md#3-zoo-faults)).
@@ -418,7 +441,7 @@ Outputs: `exit-code` (0, 1 or 2, as for `parity check`) and `report` (the path o
 
 What was run: the self-test in `.github/workflows/action-selftest.yml` starts the bug zoo and runs the Action from this repository (`uses: ./`), once clean and once with a fault. It ran green on GitHub on [pull request 1](https://github.com/tomaionescu/endpoint-parity/pull/1), where the Action posted its comment; a step of the self-test fails if the pull request ever holds more than one such comment. Everything else about the comment path is tested against mock servers (`tests/test_action.py`, `tests/test_comment.py`). The Action has not been run against a real model server, on a pull request from a fork, or from another repository.
 
-`.github/workflows/real-server.yml`, added in 0.4.0, runs `parity check` and a planted bisection against a llama.cpp release build on Linux, without the Action. It ran green on 2026-12-06.
+`.github/workflows/real-server.yml`, added in 0.4.0, runs `parity check` and a planted bisection against a llama.cpp release build on Linux, without the Action. It ran green on 2026-12-06. In 0.5.0 it got a step that runs the `prompt` set against llama.cpp b13024 and expects 14 equal prompts and the two known differences, and a manual trigger (`workflow_dispatch`) with an input `llamacpp` for another release tag: added; not yet run.
 
 ## How this differs from Model Serving Minefield
 
@@ -428,6 +451,13 @@ for ignored settings, output caps, sampling defaults and reasoning-channel
 problems. This project aims only at what it does not describe: token-level
 prompt parity against a reference renderer, chunk-level validation of streamed
 tool calls, and attribution of a failure to the server or the model.
+
+Going by their README files, small projects now do parts of this too:
+[template-studio](https://github.com/ranjankumar-gh/template-studio) compares token ids from llama.cpp and vLLM with the reference template, and
+[toolcall-conformance](https://github.com/LeeGyeongPil/toolcall-conformance),
+[oaiconform](https://github.com/thousand-ships/oaiconform) and
+[oaiprobe](https://github.com/Yi-111-a/oaiprobe) check streamed tool calls of an OpenAI-compatible endpoint.
+None was run; no tool was found that bisects server releases for a change in tool-calling behaviour ([docs/week12-review.md, section 5](docs/week12-review.md#5-the-plans-stop-signs-checked-on-2026-12-06)).
 
 ## Development
 
@@ -443,6 +473,7 @@ uv run python tools/power.py   # the pooled Fisher exact test arithmetic the roa
 uv run python tools/rate_sim.py   # simulated false-alarm rate and power of `parity compare`; no network, about 30 seconds
 uv run python tools/aa_rate.py --server-cmd "llama-server -m FILE --port 8081 --jinja -c 16384 -np 4" --base-url http://127.0.0.1:8081/v1 --model NAME --out DIR   # sample one server 12 times, each on a freshly started server, and count how often compare alarms; POSIX only
 uv run --extra reference python tools/bisect_trials.py --good "SERVER COMMAND" --bad "SERVER COMMAND WITH A FAULT" --base-url URL --model NAME --out DIR -- --reference path/to/tokenizer-files --prompt-only   # 10 bisections of a planted regression over 64 made-up releases, through tools/planted.py
+uvx ruff@0.17.6 check --isolated --select E9,F src tools tests   # the lint CI runs
 uv run python tools/release.py list ggml-org/llama.cpp FIRST LAST --asset 'llama-{tag}-bin-macos-arm64.tar.gz'   # official releases with that build, lowest version first; `llamacpp TAG` and `ollama TAG` download one, check its digest and start it; with `--fetch-only` they only download and unpack
 ```
 
@@ -453,6 +484,12 @@ the `mistral` extra, and the harmony tests without the `harmony` extra or withou
 `tools/power.py`, `tools/rate_sim.py`, `tools/aa_rate.py` and `tools/bisect_trials.py` import the package, and `tools/release.py` imports httpx, so run them with `uv run python`, not a bare `python`.
 
 To save real answers as zoo transcripts: `parity check ... --record some/dir`.
+
+CI (`.github/workflows/ci.yml`) runs the test suite on Linux and macOS, Python 3.10 and 3.14, with a 20-minute limit per job. In 0.5.0 it got a job `wheel` (Linux) that runs the lint above, builds the wheel with `uv build`, and runs the zoo demo from the built wheel in an empty folder, expecting exit code 1 and `stream.S009`: added; not yet run. CI had not run 0.5.0 when this was written; the macOS job with Python 3.14 did not finish at 0.4.0 ([INCIDENTS.md](INCIDENTS.md)).
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) (wrong verdicts, fixtures, code changes) and [SECURITY.md](SECURITY.md) (what the tool writes to disk, and how to report a vulnerability).
 
 ## Licence
 

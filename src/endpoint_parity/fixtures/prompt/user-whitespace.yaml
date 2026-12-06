@@ -1,0 +1,5 @@
+id: user-whitespace
+description: The user text starts and ends with spaces and blank lines. A server that trims message content changes the prompt.
+messages:
+  - {role: user, content: "  \n\nKeep my spaces.\n\n  "}
+modes: []

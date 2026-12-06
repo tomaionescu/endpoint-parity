@@ -1,6 +1,6 @@
 # Limitations
 
-What a run of version 0.4.0 cannot tell you, and what was not built or not measured.
+What a run of version 0.5.0 cannot tell you, and what was not built or not measured.
 Most lines name the file where the behaviour is, or the findings document where the measurement is.
 
 ## What a pass does not mean
@@ -19,7 +19,7 @@ Most lines name the file where the behaviour is, or the findings document where 
 - Measured models: Qwen 3.5 4B, one Mistral 7B Instruct v0.3 GGUF file, one gpt-oss-20b GGUF file (on llama.cpp only), a random-weight stand-in for the watch, and in week 11 one Qwen 3.5 0.8B GGUF file (prompt parity on llama.cpp b13024 only). Qwen 3.5 27B and Gemma: not done.
 - A finding is about one model file on one machine. Do not read it as a claim about other files, sizes or families ([KNOWN-BUGS.md](KNOWN-BUGS.md)).
 - Mistral was not tested on Ollama, and only the `v3` tokenizer name was run against a server ([docs/week7-findings.md](docs/week7-findings.md)).
-- The core set has 13 fixtures; the plan asked for about 60. Fixtures that end with an assistant tool call are in `src/endpoint_parity/fixtures/edge`, because servers disagree on the right answer, and they need `--reference`.
+- The core set has 13 fixtures; the plan asked for about 60. There are 33 fixture files in all: 13 core, 1 edge, 3 Mistral, 16 prompt. Fixtures that end with an assistant tool call are in `src/endpoint_parity/fixtures/edge`, because servers disagree on the right answer, and they need `--reference`, as the `prompt` set does.
 
 ## Prompt parity
 
@@ -33,6 +33,9 @@ Most lines name the file where the behaviour is, or the findings document where 
 - The template that llama.cpp reports in `/props` is not compared by code, only its presence is used to detect the server. For gpt-oss it differs from the Hugging Face file in one line, which llama.cpp patches on purpose ([docs/week10-findings.md](docs/week10-findings.md#the-template-llamacpp-reports)).
 - A `warn` (JSON key order only) gets no token-id comparison.
 - With `mistral:` references only token ids are compared, there is no text diff, and 4 of the 13 core fixtures are refused by mistral-common and reported `skipped`.
+- The `prompt` set (16 prompt-only fixtures) compares token ids only on a server with a tokenize route, llama.cpp; on Ollama it compares text only, so a difference like the NFC one on llama.cpp (`unicode-system`) cannot show there ([docs/prompt-set-findings.md](docs/prompt-set-findings.md)).
+- A `fail` can come from a reference template that is itself odd. On `history-argument-types` the Qwen 3.5 template writes `True` and `None` (Python's spelling) for a past call's arguments, Ollama writes `true` and `null`, and the fixture fails on Ollama although the template is the odd one; llama.cpp follows the template and passes. Read the line before you blame the server.
+- The `prompt` set was not run with gpt-oss (the harmony reference), with the Mistral reference, or on a real Qwen model in Ollama: on Ollama only the random-weight stand-in was run. No difference it found was measured for its effect on a model's answers, and nothing was reported upstream.
 - The diff explanation compares text. It does not know JSON or the template's structure, and above a size bound it reports only the first difference (`src/endpoint_parity/explain.py`).
 
 ## Triage
@@ -94,7 +97,7 @@ Most lines name the file where the behaviour is, or the findings document where 
 - `whole-calls` removes existing C001, C002, C004, C006, C008 and C009 warnings, so on such a stream it is not "nothing new". `name-late` and `no-function-key` leave some streams unchanged.
 - The answers in `zoo/transcripts/clean` are hand-made and written by `tools/synth_transcripts.py`.
 - The zoo answers only `/chat/completions`, so prompt parity and replay cannot run against it.
-- The zoo transcripts are not in the wheel. The one-minute demo needs a clone.
+- Only the clean answers (13 files) are in the wheel, so the one-minute demo runs without a clone; the four recorded server sets need a clone. It was checked from a locally built wheel; the `uvx --from git+https://...` form was not run.
 
 ## The watch
 
@@ -148,9 +151,9 @@ Most lines name the file where the behaviour is, or the findings document where 
 ## Platforms and release
 
 - Every measurement, and every run against a real server, was on one Mac with Apple Silicon. On Linux the test suite runs in CI, and one small case runs against a real server (next line).
-- `.github/workflows/real-server.yml` (Linux: a llama.cpp release build with Qwen 3.5 0.8B, prompt parity and a planted bisection) and `.github/workflows/release.yml` (a GitHub release from a pushed version tag) were added in 0.4.0. The first ran green on GitHub on 2026-12-06 (Linux, Python 3.14): 13 of 13 prompts equal with thinking off and with thinking on, 13 of 13 different without an option, and the planted release named in 3 of 3 trials with 6 of 16 releases run each. That is one model of 0.8 billion weights on CPU, prompt parity only: no generated text is checked on Linux. The second had not run when this was written.
-- `.github/workflows/ci.yml` (Linux and macOS, Python 3.10 and 3.14) runs the test suite without a model's tokenizer files, so the tests that need them are skipped there. Locally without them, 18 of 1009 are skipped (991 passed at 0.4.0). CI ran version 0.2.0 green on its four jobs, each with 794 passed and 18 skipped. CI ran version 0.3.0 green on its four jobs on [pull request 1](https://github.com/tomaionescu/endpoint-parity/pull/1), each with 931 passed and 18 skipped. On Python 3.10.4, 4 more tests are skipped: they need the limit on the length of a number that Python added in 3.10.7. Without that limit a number of any length is read, and nothing crashes.
-- Version 0.4.0 is not a PyPI package. Install it from a clone, or use it as a GitHub Action.
+- `.github/workflows/real-server.yml` (Linux: a llama.cpp release build with Qwen 3.5 0.8B, prompt parity and a planted bisection) and `.github/workflows/release.yml` (a GitHub release from a pushed version tag) were added in 0.4.0. The first ran green on GitHub on 2026-12-06 (Linux, Python 3.14): 13 of 13 prompts equal with thinking off and with thinking on, 13 of 13 different without an option, and the planted release named in 3 of 3 trials with 6 of 16 releases run each. That is one model of 0.8 billion weights on CPU, prompt parity only: no generated text is checked on Linux. The second had not run when this was written. The `prompt` step and the manual trigger added to the first in 0.5.0: added; not yet run.
+- `.github/workflows/ci.yml` (Linux and macOS, Python 3.10 and 3.14) runs the test suite without a model's tokenizer files, so the tests that need them are skipped there. Locally without them, 18 are skipped (991 of 1009 passed at 0.4.0; 996 of 1014 at 0.5.0). The job `wheel` (lint, wheel build, zoo demo from the wheel), added in 0.5.0: added; not yet run. CI had not run 0.5.0 when this was written. At 0.4.0 three of the four jobs passed and the macOS job with Python 3.14 never finished ([INCIDENTS.md](INCIDENTS.md)); whether it is green with the change of 0.5.0 is not known. CI ran version 0.2.0 green on its four jobs, each with 794 passed and 18 skipped. CI ran version 0.3.0 green on its four jobs on [pull request 1](https://github.com/tomaionescu/endpoint-parity/pull/1), each with 931 passed and 18 skipped. On Python 3.10.4, 4 more tests are skipped: they need the limit on the length of a number that Python added in 3.10.7. Without that limit a number of any length is read, and nothing crashes.
+- Version 0.5.0 is not a PyPI package. Install it from a clone, or use it as a GitHub Action.
 
 ## Terms of service
 

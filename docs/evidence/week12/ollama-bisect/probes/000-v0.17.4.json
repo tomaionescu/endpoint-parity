@@ -1,0 +1,114 @@
+[
+ {
+  "fixture": "empty-assistant-turn",
+  "mode": "render",
+  "check": "parity.prompt",
+  "outcome": "pass",
+  "detail": ""
+ },
+ {
+  "fixture": "history-argument-types",
+  "mode": "render",
+  "check": "parity.prompt",
+  "outcome": "fail",
+  "detail": "</think> appears 1 times in the reference and 0 in the server's prompt; <think> appears 2 times in the reference and 1 in the server's prompt; line 4: reference has 'have access to the following functions:\\n\\n', server has 'may call one or more functions to assist with the user query...'; line 7: reference has '', server has ', \"required\": [\"value\"]'; line 7: reference has ', \"required\": [\"value\"]}}}\\n</tools>\\n\\nIf you choose to call a...', server has '}}}\\n</tools>\\n\\nFor each function call, return a json object w...'; line 35: reference has '<think>\\n\\n</think>\\n\\n<tool_call>\\n<function=store_reading>\\n<par...', server has '<tool_call>\\n{\"name\": \"store_reading\", \"arguments\": {\"value\":...'"
+ },
+ {
+  "fixture": "history-text-and-call",
+  "mode": "render",
+  "check": "parity.prompt",
+  "outcome": "fail",
+  "detail": "</think> appears 1 times in the reference and 0 in the server's prompt; <think> appears 2 times in the reference and 1 in the server's prompt; line 4: reference has 'have access to the following functions:\\n\\n', server has 'may call one or more functions to assist with the user query...'; line 7: reference has '', server has 'required\": [\"city\"], \"'; line 7: reference has ', \"required\": [\"city\"]}}}\\n</tools>\\n\\nIf you choose to call a ...', server has '}}}\\n</tools>\\n\\nFor each function call, return a json object w...'; line 35: reference has '<think>\\n\\n</think>\\n\\nLet me check.\\n\\n<tool_call>\\n<function=get_...', server has 'Let me check.\\n<tool_call>\\n{\"name\": \"get_weather\", \"arguments...'"
+ },
+ {
+  "fixture": "history-two-calls",
+  "mode": "render",
+  "check": "parity.prompt",
+  "outcome": "fail",
+  "detail": "line 4: reference has 'have access to the following functions:\\n\\n', server has 'may call one or more functions to assist with the user query...'; line 7: reference has '', server has 'required\": [\"city\"], \"'; line 7: reference has ', \"required\": [\"city\"]}}}\\n</tools>\\n\\nIf you choose to call a ...', server has '}}}\\n</tools>\\n\\nFor each function call, return a json object w...'; line 36: reference has '<function=get_weather>\\n<parameter=city>\\nParis\\n</parameter>\\n<...', server has '{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\"}}\\n'; line 43: reference has '<function=get_weather>\\n<parameter=city>\\nRome\\n</parameter>\\n</...', server has '{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Rome\"}}\\n'"
+ },
+ {
+  "fixture": "multi-turn",
+  "mode": "render",
+  "check": "parity.prompt",
+  "outcome": "pass",
+  "detail": ""
+ },
+ {
+  "fixture": "special-token-text",
+  "mode": "render",
+  "check": "parity.prompt",
+  "outcome": "pass",
+  "detail": ""
+ },
+ {
+  "fixture": "system-with-tools",
+  "mode": "render",
+  "check": "parity.prompt",
+  "outcome": "fail",
+  "detail": "line 2: reference has '# Tools\\n\\nYou have access to the following functions:\\n\\n', server has 'You are a terse assistant. Answer in one sentence.\\n\\n# Tools\\n...'; line 7: reference has '', server has 'required\": [\"city\"], \"'; line 7: reference has ', \"required\": [\"city\"]}}}\\n</tools>\\n\\nIf you choose to call a ...', server has '}}}\\n</tools>\\n\\nFor each function call, return a json object w...'"
+ },
+ {
+  "fixture": "tool-description-multiline",
+  "mode": "render",
+  "check": "parity.prompt",
+  "outcome": "fail",
+  "detail": "line 4: reference has 'have access to the following functions:\\n\\n', server has 'may call one or more functions to assist with the user query...'; line 7: reference has '', server has 'required\": [\"week\"], \"'; line 7: reference has ', \"required\": [\"week\"]}}}\\n</tools>\\n\\nIf you choose to call a ...', server has '}}}\\n</tools>\\n\\nFor each function call, return a json object w...'"
+ },
+ {
+  "fixture": "tool-many",
+  "mode": "render",
+  "check": "parity.prompt",
+  "outcome": "fail",
+  "detail": "text is in a different place in 5 case(s) (for example a reordered JSON key); first: 'required\": [\"to\"]' from line 7 of the reference; line 4: reference has 'have access to the following functions:\\n\\n', server has 'may call one or more functions to assist with the user query...'; line 12: reference has '', server has 'required\": [\"amount\"], \"'; line 12: reference has ', \"required\": [\"amount\"]}}}\\n</tools>\\n\\nIf you choose to call ...', server has '}}}\\n</tools>\\n\\nFor each function call, return a json object w...'"
+ },
+ {
+  "fixture": "tool-no-parameters",
+  "mode": "render",
+  "check": "parity.prompt",
+  "outcome": "fail",
+  "detail": "line 4: reference has 'have access to the following functions:\\n\\n', server has 'may call one or more functions to assist with the user query...'; line 10: reference has 'If you choose to call a function ONLY reply in the following...', server has 'For each function call, return a json object with function n...'"
+ },
+ {
+  "fixture": "tool-result-multiline",
+  "mode": "render",
+  "check": "parity.prompt",
+  "outcome": "fail",
+  "detail": "</think> appears 1 times in the reference and 0 in the server's prompt; <think> appears 2 times in the reference and 1 in the server's prompt; whitespace differs; first on line 49: reference has '', server has '\\n'; line 4: reference has 'have access to the following functions:\\n\\n', server has 'may call one or more functions to assist with the user query...'; line 10: reference has 'If you choose to call a function ONLY reply in the following...', server has 'For each function call, return a json object with function n...'; line 35: reference has '<think>\\n\\n</think>\\n\\n<tool_call>\\n<function=read_note>\\n</functi...', server has '<tool_call>\\n{\"name\": \"read_note\", \"arguments\": {}}\\n'"
+ },
+ {
+  "fixture": "tool-schema-keywords",
+  "mode": "render",
+  "check": "parity.prompt",
+  "outcome": "fail",
+  "detail": "line 4: reference has 'have access to the following functions:\\n\\n', server has 'may call one or more functions to assist with the user query...'; line 7: reference has '', server has 'required\": [\"city\"], \"'; line 7: reference has ', \"minimum\": 0, \"maximum\": 10000, \"default\": 150', server has ''; line 7: reference has ', \"required\": [\"city\"], \"additionalProperties\": false}}}\\n</t...', server has '}}}\\n</tools>\\n\\nFor each function call, return a json object w...'"
+ },
+ {
+  "fixture": "tool-without-parameters-key",
+  "mode": "render",
+  "check": "parity.prompt",
+  "outcome": "fail",
+  "detail": "line 4: reference has 'have access to the following functions:\\n\\n', server has 'may call one or more functions to assist with the user query...'; line 7: reference has '}}\\n</tools>\\n\\nIf you choose to call a function ONLY reply in ...', server has ', \"parameters\": {\"type\": \"\", \"properties\": null}}}\\n</tools>\\n...'"
+ },
+ {
+  "fixture": "unicode-system",
+  "mode": "render",
+  "check": "parity.prompt",
+  "outcome": "pass",
+  "detail": ""
+ },
+ {
+  "fixture": "user-content-parts",
+  "mode": "render",
+  "check": "parity.prompt",
+  "outcome": "fail",
+  "detail": "<|im_end|> appears 1 times in the reference and 2 in the server's prompt; <|im_start|> appears 2 times in the reference and 3 in the server's prompt; line 2: reference has '', server has '<|im_end|>\\n<|im_start|>user\\n'"
+ },
+ {
+  "fixture": "user-whitespace",
+  "mode": "render",
+  "check": "parity.prompt",
+  "outcome": "fail",
+  "detail": "whitespace differs; first on line 2: reference has 'Keep my spaces.', server has '  \\n\\nKeep my spaces.\\n\\n  '"
+ }
+]

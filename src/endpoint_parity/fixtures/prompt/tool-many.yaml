@@ -1,0 +1,60 @@
+id: tool-many
+description: Six tools in one request, in an order that is not alphabetical. A server that sorts or deduplicates tools changes the prompt.
+messages:
+  - {role: user, content: "Book a table for two at 8 pm."}
+tools:
+  - type: function
+    function:
+      name: send_email
+      description: Send an email.
+      parameters:
+        type: object
+        properties:
+          to: {type: string}
+        required: [to]
+  - type: function
+    function:
+      name: book_table
+      description: Book a restaurant table.
+      parameters:
+        type: object
+        properties:
+          time: {type: string}
+        required: [time]
+  - type: function
+    function:
+      name: get_weather
+      description: Get the weather.
+      parameters:
+        type: object
+        properties:
+          city: {type: string}
+        required: [city]
+  - type: function
+    function:
+      name: add_reminder
+      description: Add a reminder.
+      parameters:
+        type: object
+        properties:
+          text: {type: string}
+        required: [text]
+  - type: function
+    function:
+      name: search_web
+      description: Search the web.
+      parameters:
+        type: object
+        properties:
+          query: {type: string}
+        required: [query]
+  - type: function
+    function:
+      name: convert_currency
+      description: Convert an amount.
+      parameters:
+        type: object
+        properties:
+          amount: {type: string}
+        required: [amount]
+modes: []

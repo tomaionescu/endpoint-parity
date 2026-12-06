@@ -1,0 +1,7 @@
+id: multi-turn
+description: Three turns of plain chat. The template must close every earlier turn and open one new assistant turn.
+messages:
+  - {role: user, content: "Name a prime number between 10 and 20."}
+  - {role: assistant, content: "13"}
+  - {role: user, content: "And the next prime after it?"}
+modes: []

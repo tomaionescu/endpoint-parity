@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.5.0 (2026-12-06)
+
+Work after the plan and its [review](docs/week12-review.md).
+
+New:
+
+- A fixture set `prompt`: 16 prompt-only fixtures (`modes: []`, no chat request, so they need `--reference`). They cover a multi-turn chat, a system prompt with tools, whitespace and text parts in a user message, non-ASCII text and template markers as plain text, tools without parameters, schema keywords, a multi-line description, six tools, and past calls and results of several kinds. Fixture files are now 33: 13 core, 1 edge, 3 Mistral, 16 prompt. The default set of `parity check` is unchanged (13 fixtures, 26 chat requests).
+- `--fixtures` (`check`, `sample`, `bisect`) takes a directory or the name of a set that comes with the tool: `core` (the default), `edge`, `mistral`, `prompt`. A directory of that name in the current folder wins. The error for a name that is neither lists the sets.
+- The clean zoo answers (13 files, one per core fixture) are in the wheel, as `endpoint_parity/zoo_clean`. The four recorded server sets are not.
+- CI: a job `wheel` in `.github/workflows/ci.yml` (Linux) runs the lint (`uvx ruff@0.17.6 check --isolated --select E9,F src tools tests`), builds the wheel with `uv build`, and runs the zoo demo from the built wheel in an empty folder (it expects exit code 1 and `stream.S009`). The test jobs have a 20-minute limit, and pytest prints where a test is stuck after 300 s. `.github/workflows/real-server.yml` got a step that runs the `prompt` set against llama.cpp b13024 with Qwen 3.5 0.8B and expects 14 equal prompts and the two differences below, and a manual trigger with an input `llamacpp` to try another release tag. Added; not yet run.
+- CONTRIBUTING.md and SECURITY.md.
+- Measured with the `prompt` set on 2026-12-06: llama.cpp b13024 renders 14 of 16 prompts like the template, with Qwen 3.5 4B and 0.8B; one difference is in token ids only (an NFC-normalised accent, known upstream) and one is an added `"parameters": {}`. Ollama v0.40.21 (Qwen 3.5 renderer) still fails 3: a user message of two text parts becomes two user turns, a tool without `parameters` gets empty values, and `True`/`None` in a past call (where the template is the odd one). See [docs/prompt-set-findings.md](docs/prompt-set-findings.md).
+- Measured: `parity bisect` over 87 Ollama releases with the `prompt` set names v0.17.6 again and v0.40.17 for tool schema keywords that were dropped before; v0.40.17 is the release of upstream pull request 19686. Evidence in `docs/evidence/week12`.
+
+Changes in behaviour:
+
+- `parity zoo` no longer requires `--transcripts`. Without it, it replays the clean set: `zoo/transcripts/clean` in a clone, the copy in the wheel otherwise.
+
+Fixed:
+
+- CI: the job on macOS with Python 3.14 never finished from the 0.4.0 push on. The runner's Homebrew Python gets no connection for about 35 seconds each time a new process of it listens on a port, and the week-11 tests start many servers. CI now uses uv's own Python (`UV_PYTHON_PREFERENCE: only-managed`), with which the same server answered within 1 s on that runner. Whether the whole job is green with it was not known when this was written ([INCIDENTS.md](INCIDENTS.md)).
+
 ## 0.4.0 (2026-12-06)
 
 New:
