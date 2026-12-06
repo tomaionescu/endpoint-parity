@@ -10,9 +10,9 @@ New:
 - `tools/planted.py` (a made-up line of releases with a regression at a known one) and `tools/bisect_trials.py` (N bisections of such a regression).
 - Measured: a planted regression found in 10 of 10 trials over 64 made-up releases; on llama.cpp a named `tool_choice` with Qwen 3.5 4B fixed from b12999, the release of upstream PR 33701; on Ollama two fixes in the Qwen 3.5 renderer, at 0.17.6 and 0.20.0. Evidence in `docs/evidence/week11`; see [docs/week11-findings.md](docs/week11-findings.md).
 - Measured: llama.cpp b13024 with Qwen 3.5 0.8B renders the generation prompt with thinking on when no option is sent; the model's own template leaves it off. A difference of defaults, not a rendering fault ([KNOWN-BUGS.md](KNOWN-BUGS.md#llamacpp)).
-- Added: `.github/workflows/real-server.yml` (prompt parity and a planted bisection against a llama.cpp release build with Qwen 3.5 0.8B, on Linux) and `.github/workflows/release.yml` (a pushed tag `vX.Y.Z` builds the wheel and the source archive and creates a GitHub release with that version's section of this file). First run pending for both.
+- Added: `.github/workflows/real-server.yml` (prompt parity and a planted bisection against a llama.cpp release build with Qwen 3.5 0.8B, on Linux) and `.github/workflows/release.yml` (a pushed tag `vX.Y.Z` builds the wheel and the source archive and creates a GitHub release with that version's section of this file). The first ran green on the push of this version; the second runs on a tag.
 
-Changes that affect existing users:
+Changes in behaviour:
 
 - `tool.wrong_name` is stricter with a named `tool_choice`: it now fails when any call goes to another offered tool, also when the named tool is called as well (before, only when the named tool was missing). The detail says `expected a call to 'get_time' and to no other tool, got [...]`. With any other `tool_choice` nothing changed.
 - `tools/aa_rate.py` imports its server code from `endpoint_parity.server`. Its behaviour is unchanged, except that SIGQUIT (`Ctrl-\`) now also stops the server, and a signal the process was started to ignore stays ignored.
@@ -35,7 +35,7 @@ New:
 - `tools/harmony_vs_template.py`: compares the harmony library with the gpt-oss chat template, no server.
 - Measured on llama.cpp with gpt-oss-20b: 7 of 13 prompts equal with `--reference harmony`, 12 of 13 with the chat template, and a named `tool_choice` not applied. See [docs/week10-findings.md](docs/week10-findings.md).
 
-Changes that affect existing users:
+Changes in behaviour:
 
 - A `content` that contains `to=functions.` (at the start or after whitespace) or one of the four gpt-oss markers is now a `tool.markup_in_content` failure.
 - `--reference harmony` means the harmony library. A tokenizer folder named `harmony` must be given as `./harmony`.
@@ -52,7 +52,7 @@ New:
 - `tools/aa_rate.py`: repeat runs against a server it starts afresh for each run, and a summary of how often `compare` alarms between them, over every ordered pair of runs (12 runs give 132 comparisons). SIGTERM, SIGHUP and Ctrl-C stop the server it started, also when they come while it starts or stops the server. Its errors name the base URL without a user name and password. POSIX only.
 - Measured on llama.cpp with Qwen 3.5 4B: with nothing changed, 2 of 132 ordered comparisons alarmed over 12 runs; with answers cut at 180 tokens, 4 of 132, all with the same run as the target. See [DESIGN.md](DESIGN.md#measured-false-alarm-behaviour).
 
-Changes that affect existing users:
+Changes in behaviour:
 
 - `parity check` writes the base URL without a user name and password, in the report and in `run.json`.
 - `parity check` refuses a `--base-url` that is not an http or https URL with a host, before it sends or writes anything. Exit code 2.

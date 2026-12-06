@@ -142,13 +142,13 @@ Most lines name the file where the behaviour is, or the findings document where 
 - `tools/release.py` on a Python older than 3.10.12 or 3.11.4 refuses an archive that holds a link, because those versions cannot unpack links safely. The official macOS archives hold links (18 in llama.cpp b13024, 10 in Ollama v0.40.21), so fetching a release needs Python 3.10.12, 3.11.4 or newer; it was run on 3.14 only.
 - The download of a release counts against the 900 s a server has to start. On a slow line, fill the cache first with `--fetch-only`.
 - The cache refuses a different asset for a tag it has already unpacked, and a different Modelfile or model name for a model it has already created; use another `--cache` for those. The unpacked Ollama releases of week 11 took 3.6 GB.
-- Measured on one machine, with one model per server. `.github/workflows/real-server.yml`, added in 0.4.0, runs a llama.cpp release build and a bisection on Linux; its first run is pending.
+- Measured on one machine, with one model per server. `.github/workflows/real-server.yml`, added in 0.4.0, runs a llama.cpp release build and a planted bisection on Linux, green on 2026-12-06.
 - Not built: `--repeat` for noisy checks, probes in parallel, and resuming an interrupted bisection (it starts again; downloads are cached).
 
 ## Platforms and release
 
-- Every measurement, and every run against a real server, was on one Mac with Apple Silicon. On Linux only the test suite has run, in CI.
-- `.github/workflows/real-server.yml` (Linux: a llama.cpp release build with Qwen 3.5 0.8B, prompt parity and a planted bisection) and `.github/workflows/release.yml` (a GitHub release from a pushed version tag) were added in 0.4.0; first run pending.
+- Every measurement, and every run against a real server, was on one Mac with Apple Silicon. On Linux the test suite runs in CI, and one small case runs against a real server (next line).
+- `.github/workflows/real-server.yml` (Linux: a llama.cpp release build with Qwen 3.5 0.8B, prompt parity and a planted bisection) and `.github/workflows/release.yml` (a GitHub release from a pushed version tag) were added in 0.4.0. The first ran green on GitHub on 2026-12-06 (Linux, Python 3.14): 13 of 13 prompts equal with thinking off and with thinking on, 13 of 13 different without an option, and the planted release named in 3 of 3 trials with 6 of 16 releases run each. That is one model of 0.8 billion weights on CPU, prompt parity only: no generated text is checked on Linux. The second had not run when this was written.
 - `.github/workflows/ci.yml` (Linux and macOS, Python 3.10 and 3.14) runs the test suite without a model's tokenizer files, so the tests that need them are skipped there. Locally without them, 18 of 1009 are skipped (991 passed at 0.4.0). CI ran version 0.2.0 green on its four jobs, each with 794 passed and 18 skipped. CI ran version 0.3.0 green on its four jobs on [pull request 1](https://github.com/tomaionescu/endpoint-parity/pull/1), each with 931 passed and 18 skipped. On Python 3.10.4, 4 more tests are skipped: they need the limit on the length of a number that Python added in 3.10.7. Without that limit a number of any length is read, and nothing crashes.
 - Version 0.4.0 is not a PyPI package. Install it from a clone, or use it as a GitHub Action.
 

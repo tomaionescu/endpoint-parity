@@ -31,7 +31,7 @@ section 6 what was not done. The outputs are in [docs/evidence/week11](evidence/
   whole runs against the bug zoo behind `tools/planted.py`. Since the review (section 5) it also tests
   releases that did not run a check, the `--out` rule and the signal handling.
 - `tests/test_release.py`: 13 tests of `tools/release.py`, with the network stubbed.
-- Two workflows, added and not yet run: `.github/workflows/real-server.yml` (section 3.5) and
+- Two workflows. The first ran green on GitHub on 2026-12-06, after this document's measurements; the second runs on a version tag: `.github/workflows/real-server.yml` (section 3.5) and
   `.github/workflows/release.yml` (a pushed tag `vX.Y.Z` builds the wheel and the source archive and
   creates a GitHub release with that version's section of CHANGELOG.md).
 
@@ -181,7 +181,8 @@ which would explain this; its fix under review (pull request 33760) does not cha
 issue about the 0.8B default was found in a search of issue titles and text on 2026-12-06. Not reported;
 whether it is intended is not known. It is not saved as an
 evidence folder. `.github/workflows/real-server.yml` is written to repeat it on Linux (it expects 13 fail without an
-option and 13 pass with each), together with a planted bisection; it was added and its first run is pending.
+option and 13 pass with each), together with a planted bisection. Its first run on GitHub, on 2026-12-06, gave exactly that, and named the planted
+release in 3 of 3 trials.
 
 ## 4. What this means
 
@@ -240,8 +241,8 @@ The four bisections of section 3 were run again with the fixed code and gave the
 - Releases missing from the lists, such as Ollama v0.20.1, have no `ollama-darwin.tgz` or do not exist.
   The lists are what the GitHub API returned.
 - Linux or another platform: `tools/release.py` uses the macOS arm64 asset names by default. The
-  workflow `.github/workflows/real-server.yml` runs a Linux llama.cpp release build; it was added and its
-  first run is pending.
+  workflow `.github/workflows/real-server.yml` runs a Linux llama.cpp release build; its first run was green
+  on 2026-12-06 (prompt parity and a planted bisection only).
 - `--repeat` for noisy checks, probes in parallel, and resuming an interrupted bisection (it starts
   again; downloads are cached).
 - `tools/release.py`'s unit tests stub the network; the downloads themselves were exercised only by the

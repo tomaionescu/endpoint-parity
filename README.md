@@ -8,7 +8,7 @@ model. They build the prompt and parse the model's output back into structured
 `tool_calls`. When that goes wrong the request still returns HTTP 200. The only
 symptom is an agent that loops, or a tool call printed as text.
 
-**Status: version 0.4.0, week 11 of a 12-week plan. Early and incomplete.** See [What works today](#what-works-today), [DESIGN.md](DESIGN.md) for how it decides and what was measured, and [LIMITATIONS.md](LIMITATIONS.md) for what it cannot tell you.
+**Status: version 0.4.0. The 12-step plan it was built along is finished and [reviewed](docs/week12-review.md). It is an open-source project maintained at about 2 hours a week; there is no hosted or paid version and none is planned. Early and incomplete.** See [What works today](#what-works-today), [DESIGN.md](DESIGN.md) for how it decides and what was measured, and [LIMITATIONS.md](LIMITATIONS.md) for what it cannot tell you.
 
 ## Try it in one minute, without a model
 
@@ -418,7 +418,7 @@ Outputs: `exit-code` (0, 1 or 2, as for `parity check`) and `report` (the path o
 
 What was run: the self-test in `.github/workflows/action-selftest.yml` starts the bug zoo and runs the Action from this repository (`uses: ./`), once clean and once with a fault. It ran green on GitHub on [pull request 1](https://github.com/tomaionescu/endpoint-parity/pull/1), where the Action posted its comment; a step of the self-test fails if the pull request ever holds more than one such comment. Everything else about the comment path is tested against mock servers (`tests/test_action.py`, `tests/test_comment.py`). The Action has not been run against a real model server, on a pull request from a fork, or from another repository.
 
-`.github/workflows/real-server.yml`, added in 0.4.0, runs `parity check` and a planted bisection against a llama.cpp release build on Linux, without the Action. Its first run is pending.
+`.github/workflows/real-server.yml`, added in 0.4.0, runs `parity check` and a planted bisection against a llama.cpp release build on Linux, without the Action. It ran green on 2026-12-06.
 
 ## How this differs from Model Serving Minefield
 
