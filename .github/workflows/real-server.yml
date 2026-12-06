@@ -1,0 +1,80 @@
+name: real server
+
+# The checks against a real llama.cpp release build with a real (small) model, on Linux:
+# prompt parity in text and token ids, the one known difference, and a bisection of a planted regression.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  LLAMACPP: b13024
+  GGUF: https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/resolve/1c0b5292de5ccd62235595d1557c0d70d46c3d9d/Qwen3.5-0.8B-Q4_0.gguf
+  GGUF_SHA256: 57d1997790d1744fba5b40a7317df71ea5e2acee28c47e78f0cce39c0703f8cf
+  TOKENIZER: https://huggingface.co/Qwen/Qwen3.5-0.8B/resolve/2fc06364715b967f1860aea9cf38778875588b17
+  URL: http://127.0.0.1:8081/v1
+
+jobs:
+  llamacpp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          python-version: "3.14"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ci-models
+          key: qwen3.5-0.8b-q4_0-57d19977-tokenizer-2fc06364
+      - name: Model and tokenizer files, pinned revisions, checksums checked
+        run: |
+          mkdir -p ci-models/tokenizer
+          test -f ci-models/model.gguf || curl -sSfL --retry 3 -o ci-models/model.gguf "$GGUF"
+          for f in chat_template.jinja tokenizer.json tokenizer_config.json; do
+            test -f "ci-models/tokenizer/$f" || curl -sSfL --retry 3 -o "ci-models/tokenizer/$f" "$TOKENIZER/$f"
+          done
+          sha256sum -c - <<SUMS
+          $GGUF_SHA256  ci-models/model.gguf
+          273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80  ci-models/tokenizer/chat_template.jinja
+          5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42  ci-models/tokenizer/tokenizer.json
+          49e2b6e395f959f077f1e992b338919c0d4a9732fc6e613995e06557f843500c  ci-models/tokenizer/tokenizer_config.json
+          SUMS
+      - name: Start the llama.cpp release build (archive checked against GitHub's digest)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          uv run --extra reference python tools/release.py llamacpp "$LLAMACPP" --cache ci-llamacpp --asset 'llama-{tag}-bin-ubuntu-x64.tar.gz' \
+            -- -m ci-models/model.gguf --alias qwen --port 8081 --jinja -c 16384 > server.log 2>&1 &
+          for i in $(seq 180); do curl -sf http://127.0.0.1:8081/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:8081/health || { cat server.log; exit 1; }
+      - name: Prompt parity, text and token ids, thinking off and on
+        run: |
+          for thinking in false true; do
+            uv run --extra reference parity check --base-url "$URL" --model qwen --reference ci-models/tokenizer \
+              --reference-options "{\"enable_thinking\": $thinking}" --prompt-only --out "out-$thinking"
+            grep -q "13 pass" "out-$thinking/report.md"
+          done
+      - name: "The known difference: without an option the server turns thinking on, the template leaves it off"
+        run: |
+          code=0
+          uv run --extra reference parity check --base-url "$URL" --model qwen --reference ci-models/tokenizer --prompt-only --out out-default || code=$?
+          test "$code" = 1
+          grep -q "13 fail" out-default/report.md
+      - name: Stop the server
+        run: |
+          pkill -f llama-server
+          for i in $(seq 30); do curl -sf http://127.0.0.1:8081/health || break; sleep 1; done
+      - name: Bisect a planted template regression across 16 made-up releases, 3 trials
+        run: |
+          server="$(find "$PWD/ci-llamacpp" -name llama-server -type f) -m $PWD/ci-models/model.gguf --alias qwen --port 8081 --jinja -c 16384"
+          sed "s/{{- '<|im_start|>assistant\\\\n' }}/{{- '<|im_start|>assistant' }}/" ci-models/tokenizer/chat_template.jinja > planted.jinja
+          if cmp -s planted.jinja ci-models/tokenizer/chat_template.jinja; then echo "nothing was planted"; exit 1; fi
+          uv run --extra reference python tools/bisect_trials.py --good "$server" --bad "$server --chat-template-file $PWD/planted.jinja" \
+            --base-url "$URL" --model qwen --out trials --releases 16 --trials 3 \
+            -- --reference ci-models/tokenizer --reference-options '{"enable_thinking": false}' --prompt-only
+          python3 -c "import json; s = json.load(open('trials/summary.json')); print(s); assert s['right'] == 3 and max(s['releases_run']) <= 6"
+      - if: always()
+        run: tail -n 60 server.log || true

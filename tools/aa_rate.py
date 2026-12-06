@@ -29,64 +29,17 @@ import json
 import os
 import random
 import shlex
-import signal
-import subprocess
 import time
-from contextlib import contextmanager
 from dataclasses import replace
 from itertools import permutations
 from pathlib import Path
 
-import httpx
-
-from endpoint_parity import runner, stats
+from endpoint_parity import runner, server, stats
 from endpoint_parity.cli import CORE
 from endpoint_parity.fixture import load_dir
+from endpoint_parity.server import _exit, ready, stop  # noqa: F401  (kept as this script's names)
 
-STARTUP = 900  # seconds a server may take to load its model
 SHUFFLES = 2000
-_held: list | None = None  # while a list, SIGTERM, SIGHUP and SIGINT wait in it
-_raised: list = []  # signals already raised: Python ignores the exit if it lands in a __del__ or a weakref callback
-
-
-def ready(base_url: str) -> bool:
-    """/health decides: llama-server answers /v1/models while it still loads the model. /v1/models only without /health."""
-    root = base_url.rstrip("/").removesuffix("/v1")
-    try:
-        status = httpx.get(root + "/health", timeout=2).status_code
-        if status == 404:
-            status = httpx.get(base_url.rstrip("/") + "/models", timeout=2).status_code
-    except httpx.HTTPError:
-        return False
-    return status == 200
-
-
-def wait_ready(process: subprocess.Popen, base_url: str) -> None:
-    deadline = time.monotonic() + STARTUP
-    while not ready(base_url):
-        if process.poll() is not None:
-            raise RuntimeError(f"the server command exited with code {process.returncode} before it answered")
-        if time.monotonic() > deadline:
-            raise RuntimeError(f"the server did not answer within {STARTUP} seconds")
-        time.sleep(0.5)
-
-
-def stop(process: subprocess.Popen, base_url: str) -> None:
-    """Stop the server and everything it started, then make sure nothing answers any more."""
-    for sig, grace in ((signal.SIGTERM, 30), (signal.SIGKILL, 10)):
-        try:
-            os.killpg(process.pid, sig)  # the group: a server that starts runners of its own takes them along
-        except (ProcessLookupError, PermissionError):
-            break  # nothing is left in the group; macOS answers EPERM when only unreaped zombies are
-        try:
-            process.wait(grace)
-        except subprocess.TimeoutExpired:
-            pass
-    deadline = time.monotonic() + 10
-    while ready(base_url):
-        if time.monotonic() > deadline:
-            raise RuntimeError(f"something still answers at {stats.public_url(base_url)} after the server was stopped")
-        time.sleep(0.2)
 
 
 def measure(args: argparse.Namespace) -> list[dict]:
@@ -97,24 +50,11 @@ def measure(args: argparse.Namespace) -> list[dict]:
         fixtures = [replace(fx, max_tokens=args.max_tokens) for fx in fixtures]
     runs = []
     for k in range(args.runs):
-        if ready(args.base_url):
-            raise RuntimeError(f"something already answers at {stats.public_url(args.base_url)}: "
-                               "the run would not be on a fresh server")
-        with open(out / f"run-{k}.log", "wb") as log:
-            process = None
-            try:
-                with holding():
-                    process = subprocess.Popen(shlex.split(args.server_cmd), stdout=log, stderr=subprocess.STDOUT,
-                                               stdin=subprocess.DEVNULL, start_new_session=True)
-                wait_ready(process, args.base_url)
-                started = time.monotonic()
-                run = runner.sample(fixtures, args.base_url, args.model, args.samples, args.temperature, 100000 * (k + 1),
-                                    api_key=os.environ.get("PARITY_API_KEY"), concurrency=args.concurrency)
-                run["seconds"] = round(time.monotonic() - started, 1)
-            finally:  # also on an error or Ctrl-C: no server is left running
-                with holding():
-                    if process is not None:
-                        stop(process, args.base_url)
+        with open(out / f"run-{k}.log", "wb") as log, server.running(shlex.split(args.server_cmd), args.base_url, log):
+            started = time.monotonic()
+            run = runner.sample(fixtures, args.base_url, args.model, args.samples, args.temperature, 100000 * (k + 1),
+                                api_key=os.environ.get("PARITY_API_KEY"), concurrency=args.concurrency)
+            run["seconds"] = round(time.monotonic() - started, 1)
         (out / f"run-{k}.json").write_text(json.dumps(run, indent=1) + "\n", encoding="utf-8")
         print(f"run {k}: {len(run['results'])} requests in {run['seconds']} s", flush=True)
         runs.append(run)
@@ -184,28 +124,6 @@ def load_runs(directory: Path) -> list[dict]:
     return [json.loads(path.read_text(encoding="utf-8")) for path in paths]
 
 
-def _exit(signum: int, frame) -> None:
-    if _held is not None:
-        _held.append(signum)
-    else:
-        _raised.append(signum)
-        raise SystemExit(128 + signum)  # unwinds through measure()'s finally, which stops the server
-
-
-@contextmanager
-def holding():
-    """SIGTERM, SIGHUP and SIGINT wait while the server starts or stops: they must not orphan it or cut stop() short.
-    Python runs signal handlers in the main thread, so this holds whichever thread the signal reaches."""
-    global _held
-    _held = []
-    try:
-        yield
-    finally:
-        came, _held = _raised + _held, None  # an exit Python ignored is raised again here, where the server still gets stopped
-        if came:
-            raise SystemExit(128 + came[0])
-
-
 def main(argv: list[str] | None = None) -> dict:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--server-cmd", help="the command that starts the server, as one string")
@@ -228,13 +146,8 @@ def main(argv: list[str] | None = None) -> dict:
         if args.runs < 2 or args.samples < 1 or not args.temperature > 0:
             parser.error("--runs must be at least 2, --samples at least 1 and --temperature above 0")
         directory = Path(args.out)
-        # The server runs in a session of its own, so a kill, a closed terminal or Ctrl-C reaches only this script.
-        previous = {sig: signal.signal(sig, _exit) for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
-        try:
+        with server.signals():  # the server runs in a session of its own, so a signal reaches only this script
             runs = measure(args)
-        finally:
-            for sig, handler in previous.items():
-                signal.signal(sig, handler)
     summary = summarise(runs)
     (directory / "summary.json").write_text(json.dumps(summary, indent=1) + "\n", encoding="utf-8")
     print(json.dumps({key: value for key, value in summary.items() if key != "pair_results"}, indent=1))

@@ -209,9 +209,11 @@ def _message_checks(fx: Fixture, mode: str, message: dict, finish: str | None, l
         else:
             add("tool.not_called", "inconclusive", "the model did not call a tool")
     wanted_name = fx.expect.get("tool_name")
-    if wanted_name and calls and wanted_name not in names and all(n in offered for n in names):
-        add("tool.wrong_name", "fail" if isinstance(fx.tool_choice, dict) else "inconclusive",
-            f"expected a call to {wanted_name!r}, got {names}")
+    named = isinstance(fx.tool_choice, dict)  # a named tool_choice allows calls to that tool only
+    wrong = any(n != wanted_name for n in names) if named else wanted_name not in names
+    if wanted_name and calls and wrong and all(n in offered for n in names):
+        add("tool.wrong_name", "fail" if named else "inconclusive",
+            f"expected a call to {wanted_name!r}{' and to no other tool' if named else ''}, got {names}")
 
     if not calls and not content.strip():
         # A reasoning model can spend its whole answer thinking, or stop right after.

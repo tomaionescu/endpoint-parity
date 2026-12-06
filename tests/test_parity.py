@@ -152,6 +152,10 @@ def calling(name, arguments='{"city": "Paris"}'):
 
 
 TEXT = {"role": "assistant", "content": "I would rather not call a tool."}
+BOTH = {"role": "assistant", "content": None, "tool_calls": [
+    {"id": f"c{i}", "type": "function", "function": {"name": name, "arguments": '{"city": "Lisbon"}'}} for i, name in enumerate(("get_weather", "get_time"))]}
+TWICE = {"role": "assistant", "content": None, "tool_calls": [
+    {"id": f"c{i}", "type": "function", "function": {"name": "get_time", "arguments": '{"city": "Lisbon"}'}} for i in range(2)]}
 MARKUP = {"role": "assistant", "content": '<tool_call>\n{"name": "get_weather", "argum'}
 # A gpt-oss call as the model writes it, and what is left when a server strips the special tokens.
 HARMONY = {"role": "assistant", "content": '<|channel|>commentary to=functions.get_weather <|constrain|>json<|message|>{"city": "Paris"}<|call|>'}
@@ -181,6 +185,10 @@ PLAIN = {"role": "assistant", "content": "It is 22 degrees. The channel, the mes
     ("tool-result-string", "keep", PLAIN, "stop", set()),
     ("tool-named", "keep", calling("get_time"), "stop", set()),  # OpenAI and vLLM send "stop" here
     ("tool-named", "keep", calling("get_weather"), "tool_calls", {("tool.wrong_name", "fail")}),
+    ("tool-named", "keep", BOTH, "tool_calls", {("tool.wrong_name", "fail")}),  # the named tool and another one: llama.cpp before b12999
+    ("tool-named", "keep", TWICE, "tool_calls", set()),  # the named tool twice is still only the named tool
+    ("tool-named", "required", BOTH, "tool_calls", set()),  # not named: the wanted tool among the calls is enough
+    ("tool-named", "required", calling("get_weather"), "tool_calls", {("tool.wrong_name", "inconclusive")}),
     ("tool-auto", "keep", calling("get_weather"), "stop", {("finish_reason.mismatch", "warn")}),
     ("tool-result-string", "keep", calling("get_weather"), "tool_calls", {("tool.unexpected_call", "inconclusive")}),
     ("tool-result-string", "keep", {"role": "assistant", "content": "It is warm."}, "stop", {("content.missing_fact", "inconclusive")}),
@@ -189,6 +197,14 @@ PLAIN = {"role": "assistant", "content": "It is 22 degrees. The channel, the mes
 ])
 def test_outcome_of_each_check(fixture, tool_choice, message, finish, expected):
     assert judge(fixture, message, finish, tool_choice) == expected
+
+
+def test_wrong_name_says_which_tool_was_wanted_and_which_were_called():
+    fx = BY_ID["tool-named"]
+    body = {"choices": [{"index": 0, "message": BOTH, "finish_reason": "tool_calls"}]}
+    attempts = {"nonstream": Attempt(fx.id, "nonstream", 200, json.dumps(body)), "stream": Attempt(fx.id, "stream", 200, zoo.to_stream(body))}
+    detail = "expected a call to 'get_time' and to no other tool, got ['get_weather', 'get_time']"
+    assert {v.mode: v.detail for v in evaluate(fx, attempts) if v.check == "tool.wrong_name"} == {"nonstream": detail, "stream": detail}
 
 
 @pytest.mark.parametrize("marker", ["<|channel|>", "<|message|>", "<|call|>", "<|constrain|>", "to=functions."])
@@ -983,6 +999,43 @@ def test_render_refusal_reports_the_servers_own_words(monkeypatch):
     verdicts = asyncio.run(run([BY_ID["plain-chat"]], "http://x/v1", "m", reference=FakeReference()))
     [refused] = [v for v in verdicts if v.check == "parity.render_failed"]
     assert refused.outcome == "skipped" and "HTTP 400" in refused.detail and "Cannot continue an assistant message" in refused.detail
+
+
+def test_said_leaves_the_password_of_the_base_url_out():
+    from endpoint_parity.parity import said
+
+    request = httpx.Request("POST", "http://user:hunter2@x/tokenize")
+    with pytest.raises(httpx.HTTPStatusError) as refused:
+        httpx.Response(404, text="no such route", request=request).raise_for_status()
+    assert "hunter2" in str(refused.value)  # httpx's own message carries it
+    assert said(refused.value) == "HTTP 404: no such route"
+    error = httpx.ConnectError("All connection attempts failed for 'http://user:hunter2@127.0.0.1:9/tokenize'")
+    assert said(error) == "ConnectError: All connection attempts failed for 'http://127.0.0.1:9/tokenize'"
+
+
+@pytest.mark.parametrize("refused", ["/apply-template", "/tokenize"])
+@pytest.mark.parametrize("how", ["404", "no connection"])
+def test_a_refused_render_or_tokenize_route_keeps_the_password_out_of_the_verdicts(monkeypatch, refused, how):
+    def handler(request):
+        path = request.url.path
+        if path == refused:
+            if how == "404":
+                return httpx.Response(404, text="not here")
+            raise httpx.ConnectError(f"cannot reach http://user:hunter2@x{path}", request=request)
+        if path == "/props":
+            return httpx.Response(200, json={"chat_template": "x"})
+        if path == "/apply-template":
+            return httpx.Response(200, json={"prompt": "PROMPT plain-chat"})
+        if path == "/tokenize":
+            return httpx.Response(200, json={"tokens": [6, 10]})
+        return chat_ok(request)
+
+    monkeypatch.setattr("endpoint_parity.runner.httpx.AsyncClient",
+                        lambda **kw: REAL_CLIENT(transport=httpx.MockTransport(handler), **kw))
+    verdicts = asyncio.run(run([BY_ID["plain-chat"]], "http://user:hunter2@x/v1", "m", reference=FakeReference()))
+    failed = "parity.render_failed" if refused == "/apply-template" else "parity.tokenize_failed"
+    assert [v.check for v in verdicts if v.mode == "render"][-1] == failed
+    assert not [v for v in verdicts if "hunter2" in v.detail]
 
 
 def test_edge_fixture_sends_no_chat_request(monkeypatch, tmp_path):

@@ -1,14 +1,16 @@
-# Design of endpoint-parity 0.3.0
+# Design of endpoint-parity 0.4.0
 
 This file says how the tool decides, which sources each decision rests on, what
 was measured and with which command, and what the plan asked for that does not
 exist yet. Paths are relative to the repository. Where this file and the code
 disagree, the code is right and this file is wrong.
 
-All numbers in section 7, except the WATCH.md dates and gaps (2026-12-02), were produced on 2026-12-05 on one Mac with Apple
+All numbers in section 7, except the WATCH.md dates and gaps (2026-12-02) and the week-11 test counts, were produced on 2026-12-05 on one Mac with Apple
 Silicon and Python 3.14.7 (the test suite also on 3.10.4; at 0.1.0 on 3.10.21). The ones that need
 a server used llama.cpp build b12774 and Qwen 3.5 4B (Q4_K_M GGUF), except the week-10 rows, which
-used gpt-oss-20b (MXFP4 GGUF).
+used gpt-oss-20b (MXFP4 GGUF). The week-11 numbers (section 10, and the 0.4.0 test counts in section 7)
+were produced on 2026-12-06 on the same machine with Python 3.14.7. They used official llama.cpp builds
+b12774 to b13024 and Ollama releases v0.17.4 to v0.40.21, with the models named in section 10.
 Numbers quoted from the weekly findings documents are marked with the document
 they come from; they were not re-run for this file.
 
@@ -87,7 +89,7 @@ or names a function. "Truncated" means `finish_reason` is `length`.
 | `tool.unexpected_call` | checks.py | `fail` if no tools were offered, otherwise `inconclusive` |
 | `tool.required_missing` | checks.py | `fail`: `expect.tool_call: required`, forced, not truncated, no call and no markup |
 | `tool.not_called` | checks.py | `inconclusive`: a call was expected and none came, in every other case |
-| `tool.wrong_name` | checks.py | `fail` if `tool_choice` names a function, otherwise `inconclusive` |
+| `tool.wrong_name` | checks.py | `tool_choice` names a function: `fail` when any call goes to another offered tool, also beside a call to the named one (since 0.4.0; before, only when the named tool was missing). Otherwise `inconclusive` when the expected tool is missing and every call is to an offered tool |
 | `content.empty` | checks.py | `inconclusive` |
 | `content.missing_fact` | checks.py | `inconclusive` |
 | `stream.shape_differs` | checks.py | `inconclusive`, mode `both` |
@@ -216,7 +218,8 @@ triage.py, `check`). For each fixture:
    or `tool.not_called` verdict (any outcome), nothing is marked, and every
    mode's answer ended by itself (`finish_reason` `stop` or `tool_calls`).
 4. If neither, no verdict. So an ignored forced `tool_choice`
-   (`tool.required_missing`), a call to another offered tool (`tool.wrong_name`)
+   (`tool.required_missing`), a call to another offered tool, with a named
+   `tool_choice` also beside a call to the named one (`tool.wrong_name`)
    and an answer cut off by `max_tokens` are not triaged, each on purpose
    (docs/week3-findings.md, section 2).
 5. If the reference has no parser for the model's layout, one `skipped`
@@ -688,7 +691,7 @@ The week-10 rows used `llama-server -m gpt-oss-20b-MXFP4.gguf --port 8081 --jinj
 | Zoo detection | 32 faults on every saved answer they change, 64 transcripts: 1193 of 1193 cases react as they should. Per class below. 2.8 s. At 0.2.0: 31 faults, 51 transcripts, 906 of 906, 2.1 s | `uv run python tools/zoo_matrix.py` | printed table; docs/week7-findings.md, section 3 |
 | Zoo demo | `parity check` against `parity zoo --transcripts zoo/transcripts/clean --fault merged-calls`: exit code 1 in 0.3 s, environment already installed. `uv sync` on a fresh clone was not timed | `uv run parity zoo --transcripts zoo/transcripts/clean --fault merged-calls`, then `uv run parity check --base-url http://127.0.0.1:8089/v1 --model zoo` | none |
 | Stream checker throughput | Median time per 10,000 chunks: clean set 28.5 ms (13 streams, 92 chunks); llama.cpp 1.1.0 27.8 ms (13 streams, 1,724 chunks); llama.cpp with `--skip-chat-parsing` 27.0 ms (12 streams, 1,839 chunks); Ollama 0.40.19 25.7 ms (13 streams, 2,137 chunks). So 25.7 to 28.5 ms, about 350,000 to 389,000 chunks per second. The checker only, no network | `uv run python tools/bench_stream.py` | printed |
-| Tests | 949 tests at 0.3.0, on Python 3.14.7 with the `reference`, `mistral` and `harmony` extras: 949 passed with `PARITY_REFERENCE_DIR` set to the Qwen 3.5 tokenizer files (57 s); 931 passed and 18 skipped without it (51 s). tests/test_properties.py with the explore profile: 441 passed (62.1 s). On Python 3.10.4: 945 passed and 4 skipped with the tokenizer files, 927 passed and 22 skipped without. In CI (Linux and macOS, Python 3.10 and 3.14) 0.3.0 gave 931 passed and 18 skipped on each of the four jobs. At 0.2.0: 812 tests; 794 passed and 18 skipped without tokenizer files on 3.14.7; on 3.10.4, 808 passed and 4 skipped with the tokenizer files, 790 passed and 22 skipped without (the 4 need the limit on the length of a number that Python added in 3.10.7); CI ran 0.2.0 green on its four jobs (Linux and macOS, Python 3.10 and 3.14); the counts in the CI logs were not read. At 0.1.0 the suite had 594 tests: 576 passed and 18 skipped on Python 3.10.21 and 3.14.7, with the same counts in CI on Linux and macOS. The runs with tokenizer files and the explore profile were on macOS only | `uv run --extra reference --extra mistral --extra harmony pytest -q`; for the explore profile `HYPOTHESIS_PROFILE=explore uv run --extra reference --extra mistral --extra harmony pytest -q tests/test_properties.py` | printed |
+| Tests | 1009 tests at 0.4.0 (2026-12-06), on Python 3.14.7 with the `reference`, `mistral` and `harmony` extras: 1009 passed with `PARITY_REFERENCE_DIR` set to the Qwen 3.5 4B tokenizer files (87 s); 991 passed and 18 skipped without it (85 s). tests/test_properties.py with the explore profile: 441 passed (75 s). On Python 3.10.4: 1005 passed and 4 skipped with the tokenizer files, 987 passed and 22 skipped without. CI had not run 0.4.0 when this row was written. 949 tests at 0.3.0, on Python 3.14.7 with the `reference`, `mistral` and `harmony` extras: 949 passed with `PARITY_REFERENCE_DIR` set to the Qwen 3.5 tokenizer files (57 s); 931 passed and 18 skipped without it (51 s). tests/test_properties.py with the explore profile: 441 passed (62.1 s). On Python 3.10.4: 945 passed and 4 skipped with the tokenizer files, 927 passed and 22 skipped without. In CI (Linux and macOS, Python 3.10 and 3.14) 0.3.0 gave 931 passed and 18 skipped on each of the four jobs. At 0.2.0: 812 tests; 794 passed and 18 skipped without tokenizer files on 3.14.7; on 3.10.4, 808 passed and 4 skipped with the tokenizer files, 790 passed and 22 skipped without (the 4 need the limit on the length of a number that Python added in 3.10.7); CI ran 0.2.0 green on its four jobs (Linux and macOS, Python 3.10 and 3.14); the counts in the CI logs were not read. At 0.1.0 the suite had 594 tests: 576 passed and 18 skipped on Python 3.10.21 and 3.14.7, with the same counts in CI on Linux and macOS. The runs with tokenizer files and the explore profile were on macOS only | `uv run --extra reference --extra mistral --extra harmony pytest -q`; for the explore profile `HYPOTHESIS_PROFILE=explore uv run --extra reference --extra mistral --extra harmony pytest -q tests/test_properties.py` | printed |
 | Repeat runs for `compare`, normal | 12 runs, each on a freshly started server, 260 requests each, 5330 s in total (375 to 538 s per run). 2 of 132 ordered comparisons alarm, both on `call.made`. Run 0 as baseline: 0 of 11; as target: 0 of 11. Section 6, "Measured false-alarm behaviour" | `uv run python tools/aa_rate.py --server-cmd "llama-server -m path/to/Qwen3.5-4B-Q4_K_M.gguf --port 8081 --jinja -c 16384 -np 4" --base-url http://127.0.0.1:8081/v1 --model qwen --runs 12 --samples 10 --temperature 0.7 --concurrency 4 --out DIR` | docs/evidence/week9/aa-llamacpp-qwen3.5-4b |
 | Repeat runs for `compare`, answers cut | 12 runs as above with every `max_tokens` set to 180, 3534 s in total (243 to 347 s per run). 4 of 132 ordered comparisons alarm, all on `text.answer` and all with run 0 as target. Run 0 as baseline: 0 of 11; as target: 4 of 11 | the same with `--max-tokens 180` | docs/evidence/week9/aa-llamacpp-qwen3.5-4b-max-tokens-180 |
 | A known change (a request setting, not a server change) seen by `compare` | Normal runs as baseline against cut runs as target, 132 pairs with different seed bases: all 132 alarm on `call.made`, `call.valid` and `text.answer`; largest p 7e-6 | a script, in docs/evidence/week9/README.md | docs/evidence/week9 |
@@ -797,10 +800,10 @@ Only decisions with a real alternative are listed.
 
 ## 9. Plan versus repository
 
-The plan is the 12-week roadmap. This table covers weeks 1 to 10 and most of the
+The plan is the 12-week roadmap. This table covers weeks 1 to 11 and most of the
 list of what the repository must contain.
 
-| Planned | In the repository on 2026-12-05 |
+| Planned | In the repository on 2026-12-06 |
 |---|---|
 | Week 1: fixture format, runner, 10 fixtures against llama.cpp, zoo skeleton | Done: 13 core fixtures, runner, zoo |
 | Fixtures: about 60 (fallback 40) | 17 files: 13 core, 1 edge, 3 Mistral. Below the fallback |
@@ -820,7 +823,7 @@ list of what the repository must contain.
 | Week 7: property tests, zoo injections, mistral-common adapter | Done: 14 properties, 31 faults (32 since week 10), `--reference mistral:...` |
 | Week 8: DESIGN.md with measured numbers | This file |
 | Week 8: limitations | [LIMITATIONS.md](LIMITATIONS.md) |
-| Week 8: v0.1.0 release | Released as 0.1.0; the version is now 0.3.0. A wheel builds, and the repository is public with a `v0.1.0` tag. Not on PyPI. The wheel does not contain the zoo transcripts, so the zoo demo needs a clone |
+| Week 8: v0.1.0 release | Released as 0.1.0; the version is now 0.4.0. A wheel builds, and the repository is public with a `v0.1.0` tag. Not on PyPI. The wheel does not contain the zoo transcripts, so the zoo demo needs a clone |
 | Acceptance: zero spec-violation alarms in 5 A/A runs | Met on llama.cpp with Qwen 3.5 4B: 0 in 10. Not run on Ollama |
 | Acceptance 2: a planted template fault caught by token parity on llama.cpp with real weights | The planted newline fault was caught on 13 of 13 fixtures by the text comparison. The token-id step did not run, because text is compared first, so "caught by token parity" is met only at the text level (section 7) |
 | Acceptance 3: zoo streaming faults all caught, legal streams warn only | Done: 906 of 906 at 0.2.0, 1193 of 1193 at 0.3.0 |
@@ -831,10 +834,114 @@ list of what the repository must contain.
 | User can copy a workflow YAML example | Done as a GitHub Action (`action.yml`), with the usage in README.md. A self-test workflow runs it against the bug zoo; that workflow ran green on GitHub on [pull request 1](https://github.com/tomaionescu/endpoint-parity/pull/1), where the Action posted its comment. Never run with a real model server, from a fork or from another repository |
 | Tests: unit tests for oracles, property tests, the zoo as an integration suite | Present: tests/test_parity.py, tests/test_properties.py; the zoo table is compared with docs/week7-findings.md by a test |
 | Tests: acceptance tests pinned by version and template hash | Partly. Recorded answers from pinned server versions are replayed by the tests. Tests with real tokenizer files skip without `PARITY_REFERENCE_DIR`. No template hash is pinned |
-| CI on Linux and macOS | .github/workflows/ci.yml exists (Linux and macOS, Python 3.10 and 3.14). It runs the test suite on each push, without tokenizer files. Its first run failed on Python 3.14.4, where two tests assumed a parser limit that version does not have (INCIDENTS.md). Nothing was run against a real server on Linux |
+| CI on Linux and macOS | .github/workflows/ci.yml exists (Linux and macOS, Python 3.10 and 3.14). It runs the test suite on each push, without tokenizer files. Its first run failed on Python 3.14.4, where two tests assumed a parser limit that version does not have (INCIDENTS.md). Nothing was run against a real server on Linux. `.github/workflows/real-server.yml` (a llama.cpp release build with Qwen 3.5 0.8B on Linux) was added in 0.4.0; first run pending |
 | README section on how this differs from Minefield, with the trap ids the tool emits | The section exists. No trap ids |
 | KNOWN-BUGS.md, WATCH.md, INCIDENTS.md | Present |
 | vLLM, GLM-5.1, Kimi, gpt-oss with harmony, Gemma | gpt-oss with harmony: done on llama.cpp (`--reference harmony`); not run on Ollama or vLLM. vLLM, GLM-5.1, Kimi, Gemma: not done |
 | Statistics layer and `compare` (weeks 9 and 10) | Built in week 9: `parity sample`, `parity compare`, an exact stratified test per check class at 0.05 / 5, a simulation of false alarms and power (tools/rate_sim.py) and a repeat-run protocol on a freshly started server (tools/aa_rate.py), measured on llama.cpp with Qwen 3.5 4B (section 6). The plan's 40 fixtures x 5 paraphrases became 13 fixtures x seeds: no paraphrases were written, and each request gets its own seed at a temperature above 0. The plan's pooled Fisher test was replaced by the stratified test (section 6) |
 | Week 10 work outside the plan | A GitHub Action that comments on the pull request (`action.yml`, `src/endpoint_parity/comment.py`); the zoo fault `harmony-in-content`; recorded gpt-oss answers |
-| Still not done after week 10 | Qwen 3.5 27B and Gemma 4; vLLM and SGLang; gpt-oss on Ollama; about 60 fixtures; results in SQLite and trap ids; a scheduled watch; triage of a gpt-oss call left as text; a PyPI release |
+| Week 11: bisection across llama.cpp and Ollama releases | Done: `parity bisect` (section 10). Run on 139 official llama.cpp releases (a named `tool_choice` with Qwen 3.5 4B fixed from b12999, the release of upstream PR 33701; with gpt-oss-20b both ends fail) and on 87 official Ollama releases (two fixes located, at 0.17.6 and 0.20.0). Linux and other platforms: not run; a Linux workflow that bisects a planted regression on a llama.cpp release build was added, first run pending |
+| Bisection: a planted regression found, with steps, requests and the right release over 10 trials | Done: 10 of 10 trials named the planted release, 8 of 64 releases run per trial, 138 to 190 requests per trial (section 10) |
+| Bisection: releases that cannot be run | Stepped over to the nearest runnable release; a release that did not run a key's check is stepped over for that key. A change next to them is bracketed and exits 1. Tested against the bug zoo only; no real release failed to start in the three real bisections |
+| Bisection: checks on generated text | Only with `--on`; no repeats per release (`--repeat` not built). The one real case was checked against the upstream commit |
+| Week 11 work outside the plan | `src/endpoint_parity/server.py` (moved out of tools/aa_rate.py); `tools/release.py`, `tools/planted.py`, `tools/bisect_trials.py`; the stricter `tool.wrong_name`; two workflows, `.github/workflows/real-server.yml` and `.github/workflows/release.yml`, added, first run pending |
+| Still not done after week 11 | Qwen 3.5 27B and Gemma 4; vLLM and SGLang; gpt-oss on Ollama; about 60 fixtures; results in SQLite and trap ids; a scheduled watch; triage of a gpt-oss call left as text; a PyPI release; repeats, parallel probes and resume for `parity bisect` |
+
+## 10. Bisection across releases
+
+`parity bisect` (src/endpoint_parity/bisect.py, `bisect_cmd` in cli.py) finds the
+release at which a check starts or stops failing. The releases come from a file,
+oldest first, one per line (`#` starts a comment, also after a name). The server command holds
+`{release}`; it is split into arguments without a shell and `{release}` is
+replaced in each argument. Every release that is needed gets a fresh server
+(src/endpoint_parity/server.py, `running`), the fixtures run as in `parity check`,
+and the server and everything it started are stopped. SIGTERM, SIGHUP, Ctrl-C and SIGQUIT (`Ctrl-\`) stop the server and
+exit (`server.signals`); a signal the process was started to ignore (nohup, a background job) stays ignored.
+
+### The decision rule
+
+1. Run the first and the last release. If either cannot be run, exit 2: both ends are needed.
+2. Take every counted failing key (fixture, mode, check) that only one end has. Only the last fails it:
+   `appears`. Only the first fails it: `disappears`, a fix.
+   A key that fails at one end and was not run at the other is not located: it goes to `unchecked` in
+   `bisect.json` and to a "Not located:" line in `bisect.md`.
+3. For each key, binary search over the releases between (`search`). A release is "like the last" when the
+   key's failing state equals the last release's. A release that did not run the key's check says nothing about
+   it and is stepped over for that key (`state`). Each release is run once and cached, however many keys need it.
+4. Group the keys into one row per (last release before, first release after, direction) (`locate`).
+
+The rule assumes that each key changes once between the two ends. A key that flips more than once gets one
+of its flips named; `bisect.md` says so under the table. A key that fails at both ends, or at neither, is not
+looked for, even if it changes in between.
+
+### What is counted, and why
+
+By default: checks that start with `parity.`, and the 9 stream spec rules (`stream.S001` to `S004`,
+`S007` to `S011`; `stats.FAILS["stream.spec"]`). Prompt parity generates no text, and a spec rule is about
+how the server streams, so both should give the same verdict on the same build each time. Of the spec rules, `S004`, `S009` and part of
+`S010` can only fire on a streamed tool call, so they are as repeatable as the model's decision to call a tool. Checks on what the
+model wrote (`tool.*`, `content.*`) are counted only with `--on PREFIX` (repeatable; it replaces the default).
+Each build gets `temperature: 0` and `seed: 0`, but two builds can write different text for reasons that have
+nothing to do with the check, so such a bisection is only as repeatable as the model.
+
+### Releases that cannot be run
+
+A release is "not run" when its server command exits, is not found, or does not answer within 900 s
+(`server.STARTUP`), or when no request got an answer that could be checked (every verdict `skipped`, or
+every answered one `http.rejected`; `usable`). The search then tries the nearest release on either side of
+the middle that can be run. If none between two releases can be run, the row brackets them and `bisect.md`
+says how many between could not be run. A server that already answers at the URL before the command starts
+is an error (exit 2), not a release that could not be run: its verdicts would be someone else's.
+
+A release that was run can still not have run one key's check. A check counts as run on a release only if there
+is a verdict for it: for `parity.` checks a verdict of that exact check that is not `skipped` (the token
+comparison runs only after the text passed); for other checks, the fixture's request in that mode got an answer,
+with no `transport`, `http.rejected`, `response.shape`, `stream.error_event` or `skipped` verdict (`state`).
+Such a release is stepped over for that key, as one that does not start, and can leave the row bracketed.
+Before the week-11 review a check that was not run read as one that passes, so a build that rejected one fixture
+could be named as the release that fixed it (INCIDENTS.md). A `tool.` check still does not fail when the model
+made no call; that is the repeatability of the model, above.
+
+### Exit codes
+
+| Code | When (cli.py, `bisect_cmd`) |
+|---|---|
+| 2 | Bad arguments; no `{release}` in the server command; the releases file is missing, names fewer than two releases or one twice; `--prompt-only` without `--reference`; `--out` already holds a bisection (`bisect.json` or `probes/`); something already answers at the URL; an end could not be run; nothing to locate (both ends fail the same counted checks) |
+| 1 | A change could only be bracketed: the releases between could not be run or did not run its check |
+| 0 | Every change lies between two neighbouring releases |
+
+### Output
+
+`--out` gets `bisect.md`, `bisect.json` (tool version, base URL without user name and password, model,
+releases, counted checks, changes, `unchecked` (the keys that could not be located), one probe per release run with its failing keys, requests and seconds,
+and the totals), and per release `probes/NNN-RELEASE.json` (the verdicts) and `probes/NNN-RELEASE.log` (the
+server's output). Requests are counted by an httpx hook (`runner.run(on_request=...)`): every request the
+checker sends, retries and render and tokenize calls included, not the readiness polls.
+
+### Alternatives rejected
+
+| Chosen | Rejected | Why | Where |
+|---|---|---|---|
+| The tool runs the search and judges each release by the counted checks | A git-bisect style loop where the user marks each release good or bad | A person marking releases makes the number of steps and the verdicts hard to repeat; the checks already give a verdict per release | bisect.py |
+| Official release builds, downloaded and checked against GitHub's digest | Bisecting commits by building from source | A build from source needs a toolchain and a build per step; an official build needs neither (the time saved was not measured). Release granularity was enough in the one case checked: the llama.cpp release b12999 is the fix commit itself. A change between two releases can only be bracketed | tools/release.py |
+| One run per release, and checks on generated text only with `--on` | A bisection for noisy checks that repeats each release and decides by rate | Not built. The default checks generate no text. A noisy check would need `parity sample` per release and a rule for a release that is neither clearly good nor bad | LIMITATIONS.md, "Bisection" |
+
+### Measured
+
+Measured on 2026-12-06 on one Mac with Apple Silicon, Python 3.14.7, first with the week-11 code before the review
+and again with the fixed code. The results were the same; the timings below and the evidence are from the second
+run, in which the release builds were already in the cache. Evidence and the full commands are in
+[docs/evidence/week11/README.md](docs/evidence/week11/README.md); the findings in
+[docs/week11-findings.md](docs/week11-findings.md).
+
+| What | Result | Command | Evidence |
+|---|---|---|---|
+| Planted regression, 10 trials | Homebrew llama.cpp 1.1.0 build b12774, Qwen 3.5 4B; the bad server uses the template without the newline after the final `<\|im_start\|>assistant`. 64 made-up releases, first bad drawn with seed 0. 10 of 10 trials named the planted release. 8 of 64 releases run per trial (2 ends and 6). 138 to 190 requests per trial (27 for a good release, 14 for a bad one, whose text differs so the token step does not run), 1653 in total. 9.2 to 11.5 s per trial, 95.4 s in total, model file already in the page cache | `uv run --extra reference python tools/bisect_trials.py --good "..." --bad "..." --base-url http://127.0.0.1:8081/v1 --model qwen3.5-4b --out DIR -- --reference path/to/qwen-tokenizer-files --prompt-only` | docs/evidence/week11/planted |
+| llama.cpp, named `tool_choice`, Qwen 3.5 4B | 139 releases b12774 to b13024. 9 run, 18 requests, 121.6 s (the first run, with 7 downloads: 146.9 s). `tool-named` `tool.wrong_name`, both modes, disappears between b12997 and b12999. Upstream PR 33701 was merged as commit `66f43d51f`; GitHub's compare API says b12999 is that commit and b12997 is 2 commits behind it (the other is a UI change, #32929). There is no b12998 | `uv run parity bisect --releases docs/evidence/week11/llamacpp-releases.txt --server-cmd "python tools/release.py llamacpp {release} --cache path/to/cache -- -m path/to/Qwen3.5-4B-Q4_K_M.gguf --alias qwen3.5-4b --port 8081 --jinja -c 16384 -np 2" --base-url http://127.0.0.1:8081/v1 --model qwen3.5-4b --only tool-named --on tool. --out OUT` | docs/evidence/week11/llamacpp-tool-named |
+| llama.cpp, the same with gpt-oss-20b (MXFP4) | Both ends fail `tool.wrong_name` in both modes (got `['get_weather']`): nothing to locate, exit code 2. 2 releases run, 4 requests, 10.7 s. The week-10 fault is still there on b13024 | the same with `-m path/to/gpt-oss-20b-MXFP4.gguf --alias gpt-oss-20b -np 1` and `--model gpt-oss-20b` | docs/evidence/week11/llamacpp-gpt-oss-tool-named |
+| Ollama, prompt parity of the Qwen 3.5 renderer | 87 releases v0.17.4 to v0.40.21, the random-weight stand-in with `RENDERER qwen3.5`. 11 run, 165 requests, 14.7 s with the releases cached (the first run, with downloads: 117.0 s). Counted failures: 11 at v0.17.4 and v0.17.5, 3 from v0.17.6 to v0.19.0, 2 from v0.20.0 on. Two rows: 8 fixtures' `parity.prompt` disappears between v0.17.5 and v0.17.6 (issue 14493, found by hand in week 4); `tool-nested-args` `parity.prompt` disappears between v0.19.0 and v0.20.0 | `uv run --extra reference parity bisect --releases docs/evidence/week11/ollama-releases.txt --server-cmd "python tools/release.py ollama {release} --cache path/to/cache --port 11500 --model standin --modelfile docs/evidence/week11/ollama-standin/Modelfile" --base-url http://127.0.0.1:11500/v1 --model standin --reference path/to/qwen-tokenizer-files --prompt-only --out OUT` | docs/evidence/week11/ollama-qwen |
+| The bug zoo behind tools/planted.py, 20 releases, `no-done` from r13 | 7 releases run, `stream.S002` on 13 streamed fixtures appears between r12 and r13, 182 requests in 3.9 s, exit code 0 | the example in README.md, "Find the release that changed a check" | none |
+
+In none of the three real bisections did a release fail to start, and `unchecked` is empty in all three, so
+stepping over a release that cannot be run or did not run a check is tested against the bug zoo only
+(tests/test_bisect.py).

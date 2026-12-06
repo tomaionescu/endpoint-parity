@@ -1,6 +1,6 @@
 # Limitations
 
-What a run of version 0.3.0 cannot tell you, and what was not built or not measured.
+What a run of version 0.4.0 cannot tell you, and what was not built or not measured.
 Most lines name the file where the behaviour is, or the findings document where the measurement is.
 
 ## What a pass does not mean
@@ -15,8 +15,8 @@ Most lines name the file where the behaviour is, or the findings document where 
 
 ## Servers and models covered
 
-- Measured servers: llama.cpp 1.1.0 and Ollama 0.40.19, plus older Ollama releases in the watch. vLLM, SGLang, LM Studio and hosted providers were not measured. The vLLM render route was read in source, not run ([docs/week2-findings.md](docs/week2-findings.md)).
-- Measured models: Qwen 3.5 4B, one Mistral 7B Instruct v0.3 GGUF file, one gpt-oss-20b GGUF file (on llama.cpp only), and a random-weight stand-in for the watch. Qwen 3.5 27B and Gemma: not done.
+- Measured servers: llama.cpp 1.1.0 and Ollama 0.40.19, plus older Ollama releases in the watch, and in week 11 official llama.cpp builds b12774 to b13024 and Ollama releases v0.17.4 to v0.40.21, of which only the ones `parity bisect` needed were run ([docs/week11-findings.md](docs/week11-findings.md)). vLLM, SGLang, LM Studio and hosted providers were not measured. The vLLM render route was read in source, not run ([docs/week2-findings.md](docs/week2-findings.md)).
+- Measured models: Qwen 3.5 4B, one Mistral 7B Instruct v0.3 GGUF file, one gpt-oss-20b GGUF file (on llama.cpp only), a random-weight stand-in for the watch, and in week 11 one Qwen 3.5 0.8B GGUF file (prompt parity on llama.cpp b13024 only). Qwen 3.5 27B and Gemma: not done.
 - A finding is about one model file on one machine. Do not read it as a claim about other files, sizes or families ([KNOWN-BUGS.md](KNOWN-BUGS.md)).
 - Mistral was not tested on Ollama, and only the `v3` tokenizer name was run against a server ([docs/week7-findings.md](docs/week7-findings.md)).
 - The core set has 13 fixtures; the plan asked for about 60. Fixtures that end with an assistant tool call are in `src/endpoint_parity/fixtures/edge`, because servers disagree on the right answer, and they need `--reference`.
@@ -61,7 +61,7 @@ Most lines name the file where the behaviour is, or the findings document where 
 - Ollama with gpt-oss was not run. Its template layer writes tool calls in a third form (read in its source, not run).
 - PyPI has no `openai-harmony` wheel for Intel Macs; there it is built from source, which needs Rust. Not tried.
 - The library downloads a 3.6 MB vocabulary on first use. Without the network and without a cached copy or `TIKTOKEN_ENCODINGS_BASE`, the harmony tests skip and `--reference harmony` exits 2. A network that drops packets without an answer was not tried.
-- The finding that llama.cpp ignores a named `tool_choice` for gpt-oss is from one request, one model file and one build; a later build was read in source, not run.
+- The finding that llama.cpp ignores a named `tool_choice` for gpt-oss is from one request, one model file and build b12774. In week 11 the same request failed the same way on build b13024, once per mode ([docs/week11-findings.md](docs/week11-findings.md)); the builds between were not run for gpt-oss.
 
 ## The GitHub Action
 
@@ -129,11 +129,28 @@ Most lines name the file where the behaviour is, or the findings document where 
 - The pooled arithmetic of `tools/power.py` is kept for comparison with the roadmap; `compare` does not use it.
 - Repeat runs of `parity check` (week 8): 10 runs (5 without and 5 with `--reference`) on llama.cpp with Qwen 3.5 4B gave no spec failure and no warning, and in each set of 5 the other 4 runs had the same verdicts as the first; the detail text is not compared ([docs/evidence/week8](docs/evidence/week8)). The plan asked for 20. Ollama was not measured, and given its state-dependent answers this result must not be read as covering it. One of the 5 runs without `--reference` took 101.2 s against 44.8 to 57.0 s for the others; the cause is not known.
 
+## Bisection
+
+`parity bisect` is described in [DESIGN.md, section 10](DESIGN.md#10-bisection-across-releases) and measured in [docs/week11-findings.md](docs/week11-findings.md). What it cannot tell you:
+
+- POSIX only: it stops each server through its process group. One server at a time, on one port.
+- It assumes each check changes once between the two ends. A check that flips more than once gets one flip named, not all of them.
+- A release marked "not run" does not say why unless you read its server log in `probes/`. A release that needs a newer model format looks the same as a broken build.
+- Checks on generated text (`--on tool.` and the like) are in principle not deterministic across builds, even at temperature 0 and seed 0. The one real case, on llama.cpp, was checked against the upstream commit; the general case is not checked. A `tool.` check also does not fail when the model simply made no call.
+- A check counts as run on a release only if there is a verdict for it: for prompt parity a verdict of that exact check that is not `skipped`, for other checks an answer to the fixture's request in that mode. A release that did not run a check is stepped over for it, so a change next to such releases can only be bracketed (exit code 1). A check that fails at one end and was not run at the other is not located: it is listed under `unchecked` in `bisect.json` and on a "Not located:" line in `bisect.md`.
+- `tools/release.py` uses the macOS arm64 asset names by default. It trusts the SHA-256 digest GitHub publishes, which comes from the same place as the file: it protects against a corrupted download, not against a compromised release. Without `GITHUB_TOKEN`, GitHub's API allows 60 calls an hour. Its unit tests (tests/test_release.py) stub the network; the downloads themselves were exercised by the three real bisections of week 11.
+- `tools/release.py` on a Python older than 3.10.12 or 3.11.4 refuses an archive that holds a link, because those versions cannot unpack links safely. The official macOS archives hold links (18 in llama.cpp b13024, 10 in Ollama v0.40.21), so fetching a release needs Python 3.10.12, 3.11.4 or newer; it was run on 3.14 only.
+- The download of a release counts against the 900 s a server has to start. On a slow line, fill the cache first with `--fetch-only`.
+- The cache refuses a different asset for a tag it has already unpacked, and a different Modelfile or model name for a model it has already created; use another `--cache` for those. The unpacked Ollama releases of week 11 took 3.6 GB.
+- Measured on one machine, with one model per server. `.github/workflows/real-server.yml`, added in 0.4.0, runs a llama.cpp release build and a bisection on Linux; its first run is pending.
+- Not built: `--repeat` for noisy checks, probes in parallel, and resuming an interrupted bisection (it starts again; downloads are cached).
+
 ## Platforms and release
 
 - Every measurement, and every run against a real server, was on one Mac with Apple Silicon. On Linux only the test suite has run, in CI.
-- `.github/workflows/ci.yml` (Linux and macOS, Python 3.10 and 3.14) runs the test suite without a model's tokenizer files, so the tests that need them are skipped there. Locally without them, 18 of 949 are skipped. CI ran version 0.2.0 green on its four jobs, each with 794 passed and 18 skipped. CI ran version 0.3.0 green on its four jobs on [pull request 1](https://github.com/tomaionescu/endpoint-parity/pull/1), each with 931 passed and 18 skipped. On Python 3.10.4, 4 more tests are skipped: they need the limit on the length of a number that Python added in 3.10.7. Without that limit a number of any length is read, and nothing crashes.
-- Version 0.3.0 is not a PyPI package. Install it from a clone, or use it as a GitHub Action.
+- `.github/workflows/real-server.yml` (Linux: a llama.cpp release build with Qwen 3.5 0.8B, prompt parity and a planted bisection) and `.github/workflows/release.yml` (a GitHub release from a pushed version tag) were added in 0.4.0; first run pending.
+- `.github/workflows/ci.yml` (Linux and macOS, Python 3.10 and 3.14) runs the test suite without a model's tokenizer files, so the tests that need them are skipped there. Locally without them, 18 of 1009 are skipped (991 passed at 0.4.0). CI ran version 0.2.0 green on its four jobs, each with 794 passed and 18 skipped. CI ran version 0.3.0 green on its four jobs on [pull request 1](https://github.com/tomaionescu/endpoint-parity/pull/1), each with 931 passed and 18 skipped. On Python 3.10.4, 4 more tests are skipped: they need the limit on the length of a number that Python added in 3.10.7. Without that limit a number of any length is read, and nothing crashes.
+- Version 0.4.0 is not a PyPI package. Install it from a clone, or use it as a GitHub Action.
 
 ## Terms of service
 

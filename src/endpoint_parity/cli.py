@@ -1,5 +1,5 @@
 """Command line: `parity check` runs the fixtures, `parity sample` and `parity compare` measure pass rates,
-`parity zoo` starts the mock server."""
+`parity bisect` finds the release where a check changed, `parity zoo` starts the mock server."""
 
 from __future__ import annotations
 
@@ -42,7 +42,8 @@ def markdown(verdicts: list[Verdict], base_url: str, model: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def check(args: argparse.Namespace) -> int:
+def _load(args: argparse.Namespace):
+    """The fixtures and the reference the options name, or an exit code after the error was printed."""
     try:
         fixtures = load_dir(Path(args.fixtures))
     except FixtureError as err:
@@ -84,6 +85,14 @@ def check(args: argparse.Namespace) -> int:
         fixtures = [f for f in fixtures if f.modes]
         if not fixtures:
             return 2
+    return fixtures, reference
+
+
+def check(args: argparse.Namespace) -> int:
+    loaded = _load(args)
+    if isinstance(loaded, int):
+        return loaded
+    fixtures, reference = loaded
     verdicts = asyncio.run(run(
         fixtures, args.base_url, args.model,
         api_key=os.environ.get(args.api_key_env),
@@ -197,6 +206,35 @@ def compare_cmd(args: argparse.Namespace) -> int:
     return 1 if result.alarm else 0
 
 
+def bisect_cmd(args: argparse.Namespace) -> int:
+    from . import bisect
+    if "{release}" not in args.server_cmd:
+        print("error: --server-cmd must contain {release}, which is replaced by each release name", file=sys.stderr)
+        return 2
+    loaded = _load(args)
+    if isinstance(loaded, int):
+        return loaded
+    fixtures, reference = loaded
+
+    def one(on_request):
+        return run(fixtures, args.base_url, args.model, api_key=os.environ.get(args.api_key_env), concurrency=args.concurrency,
+                   timeout=args.timeout, reference=reference, prompt_only=args.prompt_only, on_request=on_request)
+
+    out = Path(args.out)
+    try:
+        report = bisect.bisect(bisect.read_releases(Path(args.releases)), args.server_cmd, args.base_url, args.model, out, one, args.on)
+    except (OSError, ValueError, RuntimeError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 2
+    text = bisect.markdown(report)
+    print(text)
+    (out / "bisect.md").write_text(text, encoding="utf-8")
+    (out / "bisect.json").write_text(json.dumps(report, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    if not report["changes"]:
+        return 2  # nothing to locate: the question was wrong, not answered
+    return 0 if all(row["first_after"] - row["last_before"] == 1 for row in report["changes"]) else 1
+
+
 def serve_zoo(args: argparse.Namespace) -> int:
     server = zoo.make_server(Path(args.transcripts), args.fault, args.port, args.fault_rate)
     rate = f", rate {args.fault_rate:g}" if args.fault and args.fault_rate != 1 else ""
@@ -256,6 +294,30 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("target")
     m.add_argument("--out", help="directory for compare.md and compare.json")
     m.set_defaults(func=compare_cmd)
+
+    b = sub.add_parser("bisect", help="find the release at which a check starts or stops failing",
+                       description="Runs the fixtures on the first and the last release, then binary-searches the releases between "
+                                   "for every check that only one end fails. Exit code 0: every change is between two neighbouring "
+                                   "releases; 1: a change could only be bracketed, the releases between could not be run or did not run its check; "
+                                   "2: nothing to locate, or a setup error.")
+    b.add_argument("--releases", required=True, help="file naming the releases, oldest first, one per line (# starts a comment, also after a name)")
+    b.add_argument("--server-cmd", required=True, help="the command that starts the server of one release, as one string; "
+                   "{release} is replaced by the release name. Run without a shell, stopped after each release")
+    b.add_argument("--base-url", required=True, help="where that server answers, for example http://127.0.0.1:8081/v1")
+    b.add_argument("--model", required=True)
+    b.add_argument("--out", required=True, help="new or empty directory for bisect.md, bisect.json and, per release, the verdicts and the server log")
+    b.add_argument("--on", action="append", help="count only checks whose name starts with this (repeatable). Default: prompt parity "
+                   "and stream spec violations (of those, S004, S009 and part of S010 need a streamed tool call). A check on what the model "
+                   "wrote, such as tool., is only as repeatable as the model")
+    b.add_argument("--fixtures", default=str(CORE), help="directory of .yaml fixtures")
+    b.add_argument("--only", action="append", help="run only this fixture id (repeatable)")
+    b.add_argument("--api-key-env", default="PARITY_API_KEY", help="environment variable holding the API key")
+    b.add_argument("--concurrency", type=int, default=2)
+    b.add_argument("--timeout", type=float, default=120.0, help="seconds per request")
+    b.add_argument("--reference", help="as for check: turns on prompt parity")
+    b.add_argument("--reference-options", help="as for check")
+    b.add_argument("--prompt-only", action="store_true", help="send no chat request; only compare prompts (needs --reference)")
+    b.set_defaults(func=bisect_cmd)
 
     z = sub.add_parser("zoo", help="start the mock server that replays transcripts and injects bugs")
     z.add_argument("--transcripts", required=True, help="directory of transcript .json files")

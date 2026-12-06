@@ -8,7 +8,7 @@ model. They build the prompt and parse the model's output back into structured
 `tool_calls`. When that goes wrong the request still returns HTTP 200. The only
 symptom is an agent that loops, or a tool call printed as text.
 
-**Status: version 0.3.0, week 10 of a 12-week plan. Early and incomplete.** See [What works today](#what-works-today), [DESIGN.md](DESIGN.md) for how it decides and what was measured, and [LIMITATIONS.md](LIMITATIONS.md) for what it cannot tell you.
+**Status: version 0.4.0, week 11 of a 12-week plan. Early and incomplete.** See [What works today](#what-works-today), [DESIGN.md](DESIGN.md) for how it decides and what was measured, and [LIMITATIONS.md](LIMITATIONS.md) for what it cannot tell you.
 
 ## Try it in one minute, without a model
 
@@ -116,6 +116,52 @@ uv run parity compare clean.json faulty.json
 gets the fault on all of its requests or on none.
 
 How the test works, and what it cannot see: [DESIGN.md, section 6](DESIGN.md#6-statistics).
+
+## Find the release that changed a check
+
+`parity bisect` takes a list of releases, oldest first, and a command that
+starts the server of one release. It runs the first and the last release, and
+for every counted check that fails on only one of them it finds, by binary
+search, the last release before the change and the first one after it. Each
+release it needs gets a fresh server, which is stopped afterwards.
+
+To see it without a model, make 20 releases of the bug zoo in which a stream
+fault (`no-done`) appears at `r13`. `tools/planted.py` starts the clean zoo for
+releases before `--first-bad` and the faulty one from there on:
+
+```bash
+printf 'r%02d\n' $(seq 0 19) > releases.txt
+uv run parity bisect --releases releases.txt \
+  --server-cmd "python tools/planted.py {release} --first-bad r13 --good 'python -m endpoint_parity.cli zoo --transcripts zoo/transcripts/clean --port 8089' --bad 'python -m endpoint_parity.cli zoo --transcripts zoo/transcripts/clean --port 8089 --fault no-done'" \
+  --base-url http://127.0.0.1:8089/v1 --model zoo --out bisect-out
+```
+
+It runs 7 of the 20 releases, names `r12` and `r13` with `stream.S002` on the
+13 streamed fixtures, and exits 0.
+
+On real releases, `tools/release.py` downloads an official llama.cpp or Ollama
+build when it is first needed, checks its SHA-256 against the digest GitHub
+publishes, and starts it:
+
+```bash
+uv run python tools/release.py list ggml-org/llama.cpp b12774 b13024 --asset 'llama-{tag}-bin-macos-arm64.tar.gz' > releases.txt
+uv run parity bisect --releases releases.txt \
+  --server-cmd "python tools/release.py llamacpp {release} --cache path/to/cache -- -m path/to/model.gguf --alias my-model --port 8081 --jinja" \
+  --base-url http://127.0.0.1:8081/v1 --model my-model --only tool-named --on tool. --out bisect-out
+```
+
+- Counted by default: prompt parity (`parity.*`), which needs no generated text, and the 9 stream spec rules. Of those, `S004`, `S009` and part of `S010` can only fire on a streamed tool call, so they are as repeatable as the model's decision to call a tool. `--on PREFIX` (repeatable) counts other checks; a check on generated text is only as repeatable as the model.
+- A release whose server does not start, or where no request got an answer, is "not run" and stepped over. A release that did not run a check (for example, its server refused that fixture's request) is stepped over for that check. A check that fails at one end and was not run at the other is not located; `bisect.md` lists it on a "Not located:" line.
+- Exit code 0: every change lies between two neighbouring releases. 1: a change could only be bracketed: the releases between could not be run or did not run its check. 2: nothing to locate (both ends fail the same counted checks), an end could not be run, or a setup error.
+- `--out` must be a directory that holds no earlier bisection (no `bisect.json`, no `probes/`); otherwise exit code 2.
+- It assumes each check changes once between the two ends. POSIX only.
+- The download of a release counts against the 900 s a server has to start. On a slow line, fill the cache first: `uv run python tools/release.py llamacpp TAG --cache path/to/cache --fetch-only` for each release.
+
+Two real results, on 2026-12-06. On llama.cpp, a named `tool_choice` with Qwen
+3.5 4B is fixed from b12999, found by running 9 of 139 releases; that is the release of
+the upstream fix, PR 33701. On Ollama, prompt parity of the Qwen 3.5 renderer
+over 87 releases names the fix of issue 14493 at 0.17.6 and a fix at 0.20.0
+for a nested `required` list. Details in [docs/week11-findings.md](docs/week11-findings.md).
 
 ## Compare the server's prompt with the model's own template
 
@@ -227,8 +273,9 @@ adds who caused a missing tool call, when that can be shown: its text starts wit
 - A prompt difference explained in words.
 - A per-release log of prompt parity for Ollama ([WATCH.md](WATCH.md)).
 - Rate statistics: `parity sample` and `parity compare`, an exact stratified test of pass rates in five check classes, baseline run against target run ([Compare two servers or two releases](#compare-two-servers-or-two-releases)).
+- `parity bisect`: the release at which a check starts or stops failing, with official llama.cpp and Ollama builds fetched by `tools/release.py` ([Find the release that changed a check](#find-the-release-that-changed-a-check)).
 
-Not built yet: prompt parity for vLLM, bisecting across runtime releases.
+Not built yet: prompt parity for vLLM.
 
 ## First real run
 
@@ -274,7 +321,8 @@ Ollama issue [14493](https://github.com/ollama/ollama/issues/14493), details in 
 
 - Two of its prompt bugs (wrong tool-call layout, reasoning not closed before a
   call) reproduce on 0.17.4 and 0.17.5 and are fixed from 0.17.6 on, with
-  thinking on. With thinking off, 0.40.19 still drops past reasoning.
+  thinking on. With thinking off, 0.40.19 still drops past reasoning. In week 11,
+  `parity bisect` over 87 releases named 0.17.6 again ([docs/week11-findings.md](docs/week11-findings.md)).
 - The third (no new assistant turn) is still in 0.40.19, but only for a
   conversation that ends with a tool call. With a tool result after the call,
   every release tested opens the new turn.
@@ -370,6 +418,8 @@ Outputs: `exit-code` (0, 1 or 2, as for `parity check`) and `report` (the path o
 
 What was run: the self-test in `.github/workflows/action-selftest.yml` starts the bug zoo and runs the Action from this repository (`uses: ./`), once clean and once with a fault. It ran green on GitHub on [pull request 1](https://github.com/tomaionescu/endpoint-parity/pull/1), where the Action posted its comment; a step of the self-test fails if the pull request ever holds more than one such comment. Everything else about the comment path is tested against mock servers (`tests/test_action.py`, `tests/test_comment.py`). The Action has not been run against a real model server, on a pull request from a fork, or from another repository.
 
+`.github/workflows/real-server.yml`, added in 0.4.0, runs `parity check` and a planted bisection against a llama.cpp release build on Linux, without the Action. Its first run is pending.
+
 ## How this differs from Model Serving Minefield
 
 [Model Serving Minefield](https://github.com/Blackwellboy/model-serving-minefield)
@@ -392,13 +442,15 @@ uv run --extra reference python tools/aa_runs.py URL MODEL 5 [path/to/tokenizer-
 uv run python tools/power.py   # the pooled Fisher exact test arithmetic the roadmap planned; nothing is measured
 uv run python tools/rate_sim.py   # simulated false-alarm rate and power of `parity compare`; no network, about 30 seconds
 uv run python tools/aa_rate.py --server-cmd "llama-server -m FILE --port 8081 --jinja -c 16384 -np 4" --base-url http://127.0.0.1:8081/v1 --model NAME --out DIR   # sample one server 12 times, each on a freshly started server, and count how often compare alarms; POSIX only
+uv run --extra reference python tools/bisect_trials.py --good "SERVER COMMAND" --bad "SERVER COMMAND WITH A FAULT" --base-url URL --model NAME --out DIR -- --reference path/to/tokenizer-files --prompt-only   # 10 bisections of a planted regression over 64 made-up releases, through tools/planted.py
+uv run python tools/release.py list ggml-org/llama.cpp FIRST LAST --asset 'llama-{tag}-bin-macos-arm64.tar.gz'   # official releases with that build, lowest version first; `llamacpp TAG` and `ollama TAG` download one, check its digest and start it; with `--fetch-only` they only download and unpack
 ```
 
 The tests that compare with a real tokenizer run only when `PARITY_REFERENCE_DIR` names a directory with a model's
 tokenizer files (they were written for Qwen 3.5); without it they are skipped. The Mistral tests are skipped without
 the `mistral` extra, and the harmony tests without the `harmony` extra or without the vocabulary download.
 
-`tools/power.py`, `tools/rate_sim.py` and `tools/aa_rate.py` import the package, so run them with `uv run python`, not a bare `python`.
+`tools/power.py`, `tools/rate_sim.py`, `tools/aa_rate.py` and `tools/bisect_trials.py` import the package, and `tools/release.py` imports httpx, so run them with `uv run python`, not a bare `python`.
 
 To save real answers as zoo transcripts: `parity check ... --record some/dir`.
 

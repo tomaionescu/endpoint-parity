@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.4.0 (2026-12-06)
+
+New:
+
+- `parity bisect`: finds the release at which a check starts or stops failing. It reads releases oldest first from `--releases`, starts a fresh server for each one it needs from `--server-cmd` (with `{release}` in it), runs the first and the last, and locates every counted check that fails at only one end by binary search. Counted by default: `parity.*` and the 9 stream spec rules; `--on PREFIX` counts others. A release whose server does not start, or where no request got an answer, is stepped over; a release that did not run a check is stepped over for that check. A check that fails at one end and was not run at the other is not located: it is listed under `unchecked` in `bisect.json` and on a "Not located:" line in `bisect.md`. Writes `bisect.md`, `bisect.json` and, per release, the verdicts and the server log, into an `--out` that holds no earlier bisection. In the releases file `#` starts a comment, also after a name. Exit code 0; 1 when a change could only be bracketed because the releases between could not be run or did not run its check; 2 when there is nothing to locate, an end could not be run, `--out` already holds a bisection, or on a setup error. POSIX only. See [README.md](README.md#find-the-release-that-changed-a-check) and [DESIGN.md, section 10](DESIGN.md#10-bisection-across-releases).
+- `src/endpoint_parity/server.py`: starting, waiting for and stopping a server, moved out of `tools/aa_rate.py`. A server that already answers at the URL before the command starts is an error. SIGTERM, SIGHUP, Ctrl-C and SIGQUIT (`Ctrl-\`) stop the server; a signal the process was started to ignore (nohup, a background job) stays ignored.
+- `tools/release.py`: lists official llama.cpp and Ollama releases that have a given build, and starts one as the server command of `parity bisect`, after downloading it once and checking its SHA-256 against the digest GitHub publishes. macOS arm64 asset names by default. An Ollama release gets a model folder and a home folder of its own, so nothing of an installed Ollama is read or changed. `--fetch-only` downloads and unpacks, then exits. The cache refuses a different asset for a tag already unpacked, and a different Modelfile or model name for a model already created.
+- `tools/planted.py` (a made-up line of releases with a regression at a known one) and `tools/bisect_trials.py` (N bisections of such a regression).
+- Measured: a planted regression found in 10 of 10 trials over 64 made-up releases; on llama.cpp a named `tool_choice` with Qwen 3.5 4B fixed from b12999, the release of upstream PR 33701; on Ollama two fixes in the Qwen 3.5 renderer, at 0.17.6 and 0.20.0. Evidence in `docs/evidence/week11`; see [docs/week11-findings.md](docs/week11-findings.md).
+- Measured: llama.cpp b13024 with Qwen 3.5 0.8B renders the generation prompt with thinking on when no option is sent; the model's own template leaves it off. A difference of defaults, not a rendering fault ([KNOWN-BUGS.md](KNOWN-BUGS.md#llamacpp)).
+- Added: `.github/workflows/real-server.yml` (prompt parity and a planted bisection against a llama.cpp release build with Qwen 3.5 0.8B, on Linux) and `.github/workflows/release.yml` (a pushed tag `vX.Y.Z` builds the wheel and the source archive and creates a GitHub release with that version's section of this file). First run pending for both.
+
+Changes that affect existing users:
+
+- `tool.wrong_name` is stricter with a named `tool_choice`: it now fails when any call goes to another offered tool, also when the named tool is called as well (before, only when the named tool was missing). The detail says `expected a call to 'get_time' and to no other tool, got [...]`. With any other `tool_choice` nothing changed.
+- `tools/aa_rate.py` imports its server code from `endpoint_parity.server`. Its behaviour is unchanged, except that SIGQUIT (`Ctrl-\`) now also stops the server, and a signal the process was started to ignore stays ignored.
+
+Fixed:
+
+- A password in `--base-url` (`http://user:pass@host`) could be written into verdict details when the tokenize route or the render or replay request failed with an httpx error that quotes the URL (`parity.tokenize_failed`, `skipped` triage lines), and so into `run.json`, `report.md` and the probe files of `parity bisect`. Present in 0.1.0 to 0.3.0; found by the week-11 review. Such details now leave out the user name and password.
+
 ## 0.3.0 (2026-12-05)
 
 New:

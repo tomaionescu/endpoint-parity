@@ -30,7 +30,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 import endpoint_parity
-from endpoint_parity import checks, cli, runner, sse, stats, zoo
+from endpoint_parity import checks, cli, runner, server, sse, stats, zoo
 from endpoint_parity.cli import CORE, main
 from endpoint_parity.fixture import load_dir
 
@@ -48,6 +48,13 @@ def tool(name: str):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+@pytest.fixture(autouse=True)
+def no_signal_left_over(monkeypatch):
+    # A signal a test raised must not make the next test's holding() exit.
+    monkeypatch.setattr(server, "_raised", [])
+    monkeypatch.setattr(server, "_held", None)
 
 
 # --- the stratified test ---
@@ -1058,7 +1065,7 @@ def test_load_runs_goes_by_run_number(tmp_path):
 def test_ready_goes_by_health_and_asks_models_only_without_it(monkeypatch, health, models, answer):
     """llama-server answers /v1/models with 200 while /health still says 503 during the model load."""
     aa = tool("aa_rate")
-    monkeypatch.setattr(aa.httpx, "get", lambda url, timeout: httpx.Response(health if url.endswith("/health") else models))
+    monkeypatch.setattr(server.httpx, "get", lambda url, timeout: httpx.Response(health if url.endswith("/health") else models))
     assert aa.ready("http://x/v1") is answer
 
 
@@ -1127,8 +1134,8 @@ def test_aa_rate_stop_fails_when_something_still_answers(monkeypatch):
     aa = tool("aa_rate")
     process = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True)
     clock = iter(range(0, 1000, 5))
-    monkeypatch.setattr(aa, "time", SimpleNamespace(monotonic=lambda: next(clock), sleep=lambda seconds: None))
-    monkeypatch.setattr(aa, "ready", lambda url: True)  # another server on the same port
+    monkeypatch.setattr(server, "time", SimpleNamespace(monotonic=lambda: next(clock), sleep=lambda seconds: None))
+    monkeypatch.setattr(server, "ready", lambda url: True)  # another server on the same port
     with pytest.raises(RuntimeError, match=r"something still answers at http://127\.0\.0\.1:9/v1 after") as error:
         aa.stop(process, "http://user:hunter2@127.0.0.1:9/v1")
     assert "hunter2" not in str(error.value) and process.poll() is not None
@@ -1168,7 +1175,7 @@ def test_a_signal_while_the_server_starts_or_stops_waits_until_it_is_stopped(tmp
     command, url = zoo_server
     started, stopped = [], []
 
-    class Popen(aa.subprocess.Popen):
+    class Popen(subprocess.Popen):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
             started.append(self.pid)
@@ -1183,8 +1190,8 @@ def test_a_signal_while_the_server_starts_or_stops_waits_until_it_is_stopped(tmp
         stopped.append(process.pid)
 
     real_stop = aa.stop
-    monkeypatch.setattr(aa.subprocess, "Popen", Popen)
-    monkeypatch.setattr(aa, "stop", stop)
+    monkeypatch.setattr(server.subprocess, "Popen", Popen)
+    monkeypatch.setattr(server, "stop", stop)
     # A SIGINT that is not held fails this test; pytest's own handler would stop the whole session instead.
     outer = signal.signal(signal.SIGINT, lambda *args: pytest.fail("SIGINT was not held"))
     try:
@@ -1240,8 +1247,8 @@ def test_stop_takes_eperm_from_killpg_as_an_empty_group(monkeypatch):
         if sig == signal.SIGKILL:
             raise PermissionError(1, "Operation not permitted")
 
-    monkeypatch.setattr(aa.os, "killpg", killpg)
-    monkeypatch.setattr(aa, "ready", lambda url: False)
+    monkeypatch.setattr(server.os, "killpg", killpg)
+    monkeypatch.setattr(server, "ready", lambda url: False)
     aa.stop(type("Process", (), {"pid": 1234567, "wait": lambda self, grace: 0})(), "http://x/v1")
     assert sent == [signal.SIGTERM, signal.SIGKILL]
 

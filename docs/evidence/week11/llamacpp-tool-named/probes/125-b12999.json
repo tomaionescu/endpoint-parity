@@ -1,0 +1,16 @@
+[
+ {
+  "fixture": "tool-named",
+  "mode": "nonstream",
+  "check": "ok",
+  "outcome": "pass",
+  "detail": ""
+ },
+ {
+  "fixture": "tool-named",
+  "mode": "stream",
+  "check": "ok",
+  "outcome": "pass",
+  "detail": ""
+ }
+]

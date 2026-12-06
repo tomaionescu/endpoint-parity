@@ -164,5 +164,5 @@ async def check(client: httpx.AsyncClient, base_url: str, model: str, fixtures: 
                                   chat_failed=any(v.outcome == "fail" for v in replayed)))
         except Exception as err:  # triage is extra information; it must never take the run's other verdicts down
             out.append(Verdict(fx.id, "replay" if replay else "both", "triage.replay" if replay else "triage.content",
-                               "skipped", f"{type(err).__name__}: {err}"))
+                               "skipped", parity.said(err)))
     return out

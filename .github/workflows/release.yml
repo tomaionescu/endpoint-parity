@@ -1,0 +1,37 @@
+name: release
+
+# A pushed tag vX.Y.Z builds the wheel and the source archive, checks that the tag is the package's version,
+# and attaches both to a GitHub release whose text is that version's CHANGELOG.md section.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # to create the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          python-version: "3.14"
+      - name: Build, and check the tag against the version
+        run: |
+          uv build
+          version="${GITHUB_REF_NAME#v}"
+          test -f "dist/endpoint_parity-$version-py3-none-any.whl"
+          test -f "dist/endpoint_parity-$version.tar.gz"
+          awk -v v="## $version " 'index($0, v) == 1 {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          test -s notes.md
+      - name: The wheel works without the repository
+        run: |
+          cd "$RUNNER_TEMP"
+          uvx --from "$GITHUB_WORKSPACE"/dist/*.whl parity --version
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag

@@ -7,6 +7,7 @@ the serving layer or from the reference being configured differently.
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from datetime import date
 
@@ -104,6 +105,13 @@ async def server_tokens_of(client: httpx.AsyncClient, root: str, text: str, add_
     return tokens
 
 
+def said(err: Exception) -> str:
+    """An error as a verdict detail. httpx puts the request URL, and with it a password in --base-url, into its message."""
+    if isinstance(err, httpx.HTTPStatusError):
+        return f"HTTP {err.response.status_code}: {err.response.text[:200]}"
+    return re.sub(r"//[^/?#\s'\"]*@", "//", f"{type(err).__name__}: {err}")
+
+
 async def _by_ids(client: httpx.AsyncClient, root: str, kind: str, model: str, fx: Fixture, reference) -> Verdict:
     """Parity for a reference that gives token ids (mistral-common): compare with the ids the server makes of its prompt."""
     try:
@@ -117,13 +125,12 @@ async def _by_ids(client: httpx.AsyncClient, root: str, kind: str, model: str, f
     try:
         prompt = await server_prompt(client, root, kind, model, fx, {})
     except (httpx.HTTPError, KeyError, TypeError, ValueError) as err:
-        said = f"HTTP {err.response.status_code}: {err.response.text[:200]}" if isinstance(err, httpx.HTTPStatusError) else f"{type(err).__name__}: {err}"
-        return Verdict(fx.id, "render", "parity.render_failed", "skipped", f"{kind} render route: {said}")
+        return Verdict(fx.id, "render", "parity.render_failed", "skipped", f"{kind} render route: {said(err)}")
     try:
         # add_special: llama.cpp adds the BOS token itself when it generates, so the ids it would run include it.
         got = await server_tokens_of(client, root, prompt, add_special=True)
     except (httpx.HTTPError, KeyError, TypeError, ValueError) as err:
-        return Verdict(fx.id, "render", "parity.tokenize_failed", "skipped", f"{type(err).__name__}: {err}")
+        return Verdict(fx.id, "render", "parity.tokenize_failed", "skipped", said(err))
     difference = first_difference(want, got, context=8, show=reference.show)
     if difference is None:
         return Verdict(fx.id, "render", "parity.tokens", "pass", "")
@@ -154,8 +161,7 @@ async def check(client: httpx.AsyncClient, base_url: str, model: str, fixtures: 
             got = await server_prompt(client, root, kind, model, fx, reference.template_options)
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as err:
             # The server's own words say why it refused, for example a conversation it will not continue.
-            said = f"HTTP {err.response.status_code}: {err.response.text[:200]}" if isinstance(err, httpx.HTTPStatusError) else f"{type(err).__name__}: {err}"
-            verdicts.append(Verdict(fx.id, "render", "parity.render_failed", "skipped", f"{kind} render route: {said}"))
+            verdicts.append(Verdict(fx.id, "render", "parity.render_failed", "skipped", f"{kind} render route: {said(err)}"))
             continue
         # A reference that prints no date unless given one takes the server's, so only its place and spelling are compared.
         day = reference.server_date(got) if hasattr(reference, "server_date") else None
@@ -170,7 +176,7 @@ async def check(client: httpx.AsyncClient, base_url: str, model: str, fixtures: 
         try:
             server_tokens = await server_tokens_of(client, root, got, add_special=False)
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as err:
-            verdicts.append(Verdict(fx.id, "render", "parity.tokenize_failed", "skipped", f"{type(err).__name__}: {err}"))
+            verdicts.append(Verdict(fx.id, "render", "parity.tokenize_failed", "skipped", said(err)))
             continue
         difference = first_difference(reference.tokens(want), server_tokens, context=8, show=reference.show)
         verdicts.append(Verdict(fx.id, "render", "parity.tokens", "fail" if difference else "pass",

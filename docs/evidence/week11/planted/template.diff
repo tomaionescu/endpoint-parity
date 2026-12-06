@@ -1,0 +1,11 @@
+--- chat_template.jinja
++++ planted.jinja
+@@ -145,7 +145,7 @@
+     {%- endif %}
+ {%- endfor %}
+ {%- if add_generation_prompt %}
+-    {{- '<|im_start|>assistant\n' }}
++    {{- '<|im_start|>assistant' }}
+     {%- if enable_thinking is defined and enable_thinking is false %}
+         {{- '<think>\n\n</think>\n\n' }}
+     {%- else %}

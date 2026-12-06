@@ -1,0 +1,358 @@
+{
+ "tool_version": "0.4.0",
+ "base_url": "http://127.0.0.1:8081/v1",
+ "model": "qwen3.5-4b",
+ "releases": [
+  "r000",
+  "r001",
+  "r002",
+  "r003",
+  "r004",
+  "r005",
+  "r006",
+  "r007",
+  "r008",
+  "r009",
+  "r010",
+  "r011",
+  "r012",
+  "r013",
+  "r014",
+  "r015",
+  "r016",
+  "r017",
+  "r018",
+  "r019",
+  "r020",
+  "r021",
+  "r022",
+  "r023",
+  "r024",
+  "r025",
+  "r026",
+  "r027",
+  "r028",
+  "r029",
+  "r030",
+  "r031",
+  "r032",
+  "r033",
+  "r034",
+  "r035",
+  "r036",
+  "r037",
+  "r038",
+  "r039",
+  "r040",
+  "r041",
+  "r042",
+  "r043",
+  "r044",
+  "r045",
+  "r046",
+  "r047",
+  "r048",
+  "r049",
+  "r050",
+  "r051",
+  "r052",
+  "r053",
+  "r054",
+  "r055",
+  "r056",
+  "r057",
+  "r058",
+  "r059",
+  "r060",
+  "r061",
+  "r062",
+  "r063"
+ ],
+ "counted": [
+  "parity.",
+  "stream.S001",
+  "stream.S002",
+  "stream.S003",
+  "stream.S004",
+  "stream.S007",
+  "stream.S008",
+  "stream.S009",
+  "stream.S010",
+  "stream.S011"
+ ],
+ "changes": [
+  {
+   "change": "appears",
+   "last_before": 54,
+   "first_after": 55,
+   "keys": [
+    [
+     "plain-chat",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "system-prompt",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-auto",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-description-html-chars",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-history-nested-args",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-history-reasoning",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-named",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-nested-args",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-parallel",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-required",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-result-parts",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-result-string",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-unicode-args",
+     "render",
+     "parity.prompt"
+    ]
+   ]
+  }
+ ],
+ "unchecked": [],
+ "probes": [
+  {
+   "index": 0,
+   "release": "r000",
+   "failing": [],
+   "reason": null,
+   "requests": 27,
+   "seconds": 1.8
+  },
+  {
+   "index": 31,
+   "release": "r031",
+   "failing": [],
+   "reason": null,
+   "requests": 27,
+   "seconds": 1.2
+  },
+  {
+   "index": 47,
+   "release": "r047",
+   "failing": [],
+   "reason": null,
+   "requests": 27,
+   "seconds": 1.2
+  },
+  {
+   "index": 51,
+   "release": "r051",
+   "failing": [],
+   "reason": null,
+   "requests": 27,
+   "seconds": 1.2
+  },
+  {
+   "index": 53,
+   "release": "r053",
+   "failing": [],
+   "reason": null,
+   "requests": 27,
+   "seconds": 1.2
+  },
+  {
+   "index": 54,
+   "release": "r054",
+   "failing": [],
+   "reason": null,
+   "requests": 27,
+   "seconds": 1.2
+  },
+  {
+   "index": 55,
+   "release": "r055",
+   "failing": [
+    [
+     "plain-chat",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "system-prompt",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-auto",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-description-html-chars",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-history-nested-args",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-history-reasoning",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-named",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-nested-args",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-parallel",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-required",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-result-parts",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-result-string",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-unicode-args",
+     "render",
+     "parity.prompt"
+    ]
+   ],
+   "reason": null,
+   "requests": 14,
+   "seconds": 1.1
+  },
+  {
+   "index": 63,
+   "release": "r063",
+   "failing": [
+    [
+     "plain-chat",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "system-prompt",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-auto",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-description-html-chars",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-history-nested-args",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-history-reasoning",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-named",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-nested-args",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-parallel",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-required",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-result-parts",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-result-string",
+     "render",
+     "parity.prompt"
+    ],
+    [
+     "tool-unicode-args",
+     "render",
+     "parity.prompt"
+    ]
+   ],
+   "reason": null,
+   "requests": 14,
+   "seconds": 1.1
+  }
+ ],
+ "requests": 190,
+ "seconds": 9.9
+}

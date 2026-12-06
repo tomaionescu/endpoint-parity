@@ -66,6 +66,7 @@ async def run(
     record_dir: Path | None = None,
     reference=None,
     prompt_only: bool = False,
+    on_request=None,
 ) -> list[Verdict]:
     url = base_url.rstrip("/") + "/chat/completions"
     gate = asyncio.Semaphore(concurrency)
@@ -82,7 +83,8 @@ async def run(
             _record(record_dir, fx, attempts)
         return evaluate(fx, attempts), attempts
 
-    async with httpx.AsyncClient(timeout=timeout, headers=auth) as client:  # the key also goes to the render routes
+    hooks = {"request": [on_request]} if on_request else None  # an async function called before every request, retries included
+    async with httpx.AsyncClient(timeout=timeout, headers=auth, event_hooks=hooks) as client:  # the key also goes to the render routes
         results = await asyncio.gather(*(one(client, fx) for fx in fixtures))
         verdicts = [verdict for verdicts, _ in results for verdict in verdicts]
         if reference is not None:

@@ -1,0 +1,16 @@
+[
+ {
+  "fixture": "tool-named",
+  "mode": "nonstream",
+  "check": "tool.wrong_name",
+  "outcome": "fail",
+  "detail": "expected a call to 'get_time' and to no other tool, got ['get_weather', 'get_time']"
+ },
+ {
+  "fixture": "tool-named",
+  "mode": "stream",
+  "check": "tool.wrong_name",
+  "outcome": "fail",
+  "detail": "expected a call to 'get_time' and to no other tool, got ['get_weather', 'get_time']"
+ }
+]
