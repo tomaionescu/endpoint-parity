@@ -41,3 +41,4 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+faulthandler_timeout = 300  # a test that hangs prints where, instead of running until the job is killed

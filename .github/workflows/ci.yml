@@ -15,6 +15,7 @@ jobs:
         os: [ubuntu-latest, macos-latest]
         python: ["3.10", "3.14"]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -23,4 +24,4 @@ jobs:
       # The harmony tests skip themselves when the vocabulary cannot be downloaded; here that must fail the job instead.
       - run: uv run --extra harmony python -c "from endpoint_parity.reference import HarmonyReference; HarmonyReference()"
       # The tests that need a model's tokenizer files skip themselves: those files are not in this repository.
-      - run: uv run --extra reference --extra mistral --extra harmony pytest -q
+      - run: uv run --extra reference --extra mistral --extra harmony pytest -q -v
