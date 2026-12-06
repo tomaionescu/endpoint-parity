@@ -35,9 +35,10 @@ uv run parity zoo --fault merged-calls
 ```
 
 Without `--transcripts` the zoo replays the clean answers, which ship in the wheel, so once the
-package is installed the demo needs no clone (checked from a locally built wheel). There is no PyPI
-package; `uvx --from git+https://github.com/tomaionescu/endpoint-parity parity zoo --fault merged-calls`
-should work without a clone, but was not run in that form.
+package is installed the demo needs no clone. There is no PyPI package; without a clone, put
+`uvx --from git+https://github.com/tomaionescu/endpoint-parity@v0.5.0` in place of `uv run` in both
+commands (checked on 2026-12-06 in that form and with the wheel of the
+[0.5.0 release](https://github.com/tomaionescu/endpoint-parity/releases/tag/v0.5.0)).
 
 In a second terminal:
 
