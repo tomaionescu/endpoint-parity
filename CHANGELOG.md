@@ -22,7 +22,7 @@ New:
 
 - `check`, `sample` and `compare` list their exit codes in `--help`; `parity zoo --help` sorts the faults into legal streams, legal streams some client mishandles, and serving bugs.
 - `uv.lock` is in the repository, and every `uv run` in `action.yml` and the workflows has `--locked`. Up to 0.5.0 the lock was ignored by git and dependencies resolved fresh on every run. The build backend is not in the lock.
-- Workflows: every action pinned by a commit SHA, a time limit on every job, and a newer push to the same branch cancels the older run (except on `main`). `real-server.yml` runs the real-tokenizer tests with the 0.8B files it already downloads. None of these workflow changes has run on GitHub yet.
+- Workflows: every action pinned by a commit SHA, a time limit on every job, and a newer push to the same branch cancels the older run (except on `main`). `real-server.yml` runs the real-tokenizer tests with the 0.8B files it already downloads. All three workflows ran green on GitHub on 2026-12-08 (commit 19b34d7).
 - `pyproject.toml` has project URLs (source, issues, changelog), so the wheel's metadata links to the repository.
 - Tests: 1056 (42 new). Run on 2026-12-08 on macOS, Python 3.14.7: 1038 passed and 18 skipped without tokenizer files; 1056 passed with the Qwen 3.5 4B files. On Python 3.10.4: 1034 passed and 22 skipped without them. `tools/zoo_matrix.py`: 1193 of 1193, unchanged.
 - `.gitignore` lists the files the README examples write (`clean.json`, `faulty.json`, `releases.txt`, `bisect-out/` and others), so a source archive built in a used working tree leaves them out.

@@ -439,7 +439,7 @@ Outputs: `exit-code` (0, 1 or 2, as for `parity check`) and `report` (the path o
 - On a pull request from a fork the token is read-only. The report is then in the job summary only, and a warning says so. The same holds for Dependabot.
 - Do not switch the workflow to `pull_request_target` to get the comment on forks: the job would start a server from the fork's code with a write token and your secrets.
 - A problem with the comment or the job summary never changes the job result. It shows as a warning, and the job result is still the check's exit code.
-- Pin a commit SHA instead of the tag if you want this repository's code not to move. Up to 0.5.0 its dependencies still moved: they were resolved when the job ran, in a step that holds your API key. Since Unreleased the Action runs with `uv run --locked` against the `uv.lock` in this repository, so a SHA also pins the library versions; this has not run on GitHub yet. The build backend (hatchling and what it needs) is not in the lock and still resolves when the job runs, in that same step.
+- Pin a commit SHA instead of the tag if you want this repository's code not to move. Up to 0.5.0 its dependencies still moved: they were resolved when the job ran, in a step that holds your API key. Since Unreleased the Action runs with `uv run --locked` against the `uv.lock` in this repository, so a SHA also pins the library versions; the Action's self-test ran green on GitHub on 2026-12-08 (commit 19b34d7) this way. The build backend (hatchling and what it needs) is not in the lock and still resolves when the job runs, in that same step.
 - The step deletes `report.md` and `run.json` in `out` before the check, so a report from an earlier run in the same workspace is never posted.
 - For prompt parity, add `reference: path/to/tokenizer-files` and `extras: reference`; the tokenizer files must then be in the job. For gpt-oss, `reference: harmony` and `extras: harmony`.
 
@@ -494,7 +494,7 @@ To save real answers as zoo transcripts: `parity check ... --record some/dir`.
 CI (`.github/workflows/ci.yml`) runs the test suite on Linux and macOS, Python 3.10 and 3.14, with a 20-minute limit per job. In 0.5.0 it got a job `wheel` (Linux) that runs the lint above, builds the wheel with `uv build`, and runs the zoo demo from the built wheel in an empty folder, expecting exit code 1 and `stream.S009`. All five jobs ran green on GitHub on 2026-12-06 at 0.5.0. At 0.4.0 the macOS job with Python 3.14 did not finish ([INCIDENTS.md](INCIDENTS.md)).
 Since Unreleased every `uv run` in the workflows has `--locked`, every action is pinned by a commit SHA, every job has a
 time limit, a newer push to the same branch cancels the older run (except on `main`), and `real-server.yml` also runs
-the real-tokenizer tests with the Qwen 3.5 0.8B files it downloads. These workflow changes have not run on GitHub yet;
+the real-tokenizer tests with the Qwen 3.5 0.8B files it downloads. All three workflows ran green on GitHub on 2026-12-08 (commit 19b34d7);
 the real-tokenizer tests were run locally with the same three files.
 
 ## Contributing and security
