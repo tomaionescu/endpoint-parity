@@ -27,7 +27,8 @@ None of these was reported upstream by this project.
 ## Try it in one minute, without a model
 
 The repository ships a mock server (the "bug zoo") that replays saved answers
-and can inject known serving bugs.
+and can inject known serving bugs. The commands need [uv](https://docs.astral.sh/uv/getting-started/installation/);
+the package needs Python 3.10 or newer.
 
 ```bash
 uv sync
@@ -59,7 +60,8 @@ uv run parity check --base-url http://localhost:8080/v1 --model your-model --out
 
 - The API key, if any, is read from the `PARITY_API_KEY` environment variable. It is never written to disk.
 - Requests use `temperature: 0`, `seed: 0` and `max_tokens: 1024`. A full run is 26 chat requests: 13 fixtures, each non-streamed and streamed.
-- Exit code 0: no failure. 1: at least one failure. 2: bad arguments, no request got an answer, or the endpoint rejected every request (wrong URL, model or key). Code 2 is checked first.
+- `--timeout` (default 120) is the seconds one attempt may take. An answer of 429 or 5xx is tried up to 3 times; a request that timed out is not tried again.
+- Exit code 0: no failure. 1: at least one failure. 2: bad arguments, no request got an answer, or the endpoint rejected every request (wrong URL, model or key). Code 2 is checked first, and an `error:` line on stderr says which.
 
 **Only point this at endpoints you own or are allowed to test.** Some commercial
 providers forbid benchmarking in their terms of service.
@@ -437,7 +439,8 @@ Outputs: `exit-code` (0, 1 or 2, as for `parity check`) and `report` (the path o
 - On a pull request from a fork the token is read-only. The report is then in the job summary only, and a warning says so. The same holds for Dependabot.
 - Do not switch the workflow to `pull_request_target` to get the comment on forks: the job would start a server from the fork's code with a write token and your secrets.
 - A problem with the comment or the job summary never changes the job result. It shows as a warning, and the job result is still the check's exit code.
-- Pin a commit SHA instead of the tag if you want this repository's code not to move. Its dependencies still move: they are resolved when the job runs, in a step that holds your API key.
+- Pin a commit SHA instead of the tag if you want this repository's code not to move. Up to 0.5.0 its dependencies still moved: they were resolved when the job ran, in a step that holds your API key. Since Unreleased the Action runs with `uv run --locked` against the `uv.lock` in this repository, so a SHA also pins the library versions; this has not run on GitHub yet. The build backend (hatchling and what it needs) is not in the lock and still resolves when the job runs, in that same step.
+- The step deletes `report.md` and `run.json` in `out` before the check, so a report from an earlier run in the same workspace is never posted.
 - For prompt parity, add `reference: path/to/tokenizer-files` and `extras: reference`; the tokenizer files must then be in the job. For gpt-oss, `reference: harmony` and `extras: harmony`.
 
 What was run: the self-test in `.github/workflows/action-selftest.yml` starts the bug zoo and runs the Action from this repository (`uses: ./`), once clean and once with a fault. It ran green on GitHub on [pull request 1](https://github.com/tomaionescu/endpoint-parity/pull/1), where the Action posted its comment; a step of the self-test fails if the pull request ever holds more than one such comment. Everything else about the comment path is tested against mock servers (`tests/test_action.py`, `tests/test_comment.py`). The Action has not been run against a real model server, on a pull request from a fork, or from another repository.
@@ -479,7 +482,9 @@ uv run python tools/release.py list ggml-org/llama.cpp FIRST LAST --asset 'llama
 ```
 
 The tests that compare with a real tokenizer run only when `PARITY_REFERENCE_DIR` names a directory with a model's
-tokenizer files (they were written for Qwen 3.5); without it they are skipped. The Mistral tests are skipped without
+tokenizer files; without it they are skipped. They were written for Qwen 3.5 and pass with the files of Qwen/Qwen3.5-4B
+(revision 851bf6e) and Qwen/Qwen3.5-0.8B (revision 2fc0636), run on 2026-12-08. Up to 0.5.0 one of them failed with the
+0.8B files, whose template has thinking off by default; it now sets thinking on. The Mistral tests are skipped without
 the `mistral` extra, and the harmony tests without the `harmony` extra or without the vocabulary download.
 
 `tools/power.py`, `tools/rate_sim.py`, `tools/aa_rate.py` and `tools/bisect_trials.py` import the package, and `tools/release.py` imports httpx, so run them with `uv run python`, not a bare `python`.
@@ -487,6 +492,10 @@ the `mistral` extra, and the harmony tests without the `harmony` extra or withou
 To save real answers as zoo transcripts: `parity check ... --record some/dir`.
 
 CI (`.github/workflows/ci.yml`) runs the test suite on Linux and macOS, Python 3.10 and 3.14, with a 20-minute limit per job. In 0.5.0 it got a job `wheel` (Linux) that runs the lint above, builds the wheel with `uv build`, and runs the zoo demo from the built wheel in an empty folder, expecting exit code 1 and `stream.S009`. All five jobs ran green on GitHub on 2026-12-06 at 0.5.0. At 0.4.0 the macOS job with Python 3.14 did not finish ([INCIDENTS.md](INCIDENTS.md)).
+Since Unreleased every `uv run` in the workflows has `--locked`, every action is pinned by a commit SHA, every job has a
+time limit, a newer push to the same branch cancels the older run (except on `main`), and `real-server.yml` also runs
+the real-tokenizer tests with the Qwen 3.5 0.8B files it downloads. These workflow changes have not run on GitHub yet;
+the real-tokenizer tests were run locally with the same three files.
 
 ## Contributing and security
 

@@ -12,6 +12,11 @@ permissions:
 env:
   UV_PYTHON_PREFERENCE: only-managed
 
+# A newer push to the same branch or pull request cancels the older run; on main every run finishes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   tests:
     strategy:
@@ -22,22 +27,22 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           python-version: ${{ matrix.python }}
       # The harmony tests skip themselves when the vocabulary cannot be downloaded; here that must fail the job instead.
-      - run: uv run --extra harmony python -c "from endpoint_parity.reference import HarmonyReference; HarmonyReference()"
+      - run: uv run --locked --extra harmony python -c "from endpoint_parity.reference import HarmonyReference; HarmonyReference()"
       # The tests that need a model's tokenizer files skip themselves: those files are not in this repository.
-      - run: uv run --extra reference --extra mistral --extra harmony pytest -q
+      - run: uv run --locked --extra reference --extra mistral --extra harmony pytest -q
 
   # The one-minute demo of the README, from the built wheel in an empty folder: the wheel must carry what it needs.
   wheel:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           python-version: "3.14"
       - run: uvx ruff@0.17.6 check --isolated --select E9,F src tools tests

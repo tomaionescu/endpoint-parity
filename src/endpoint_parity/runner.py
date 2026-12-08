@@ -26,8 +26,16 @@ async def _once(client: httpx.AsyncClient, url: str, headers: dict, body: dict) 
         response = await client.post(url, json=body, headers=headers)
         return response.status_code, response.content
     async with client.stream("POST", url, json=body, headers=headers) as response:
-        # aiter_bytes undoes gzip from a proxy, as response.content does above.
-        return response.status_code, b"".join([chunk async for chunk in response.aiter_bytes()])
+        chunks = []
+        try:
+            # aiter_bytes undoes gzip from a proxy, as response.content does above.
+            async for chunk in response.aiter_bytes():
+                chunks.append(chunk)
+        except (httpx.RemoteProtocolError, httpx.ReadError):  # closed early, or reset
+            # Cut after the server began to answer: what arrived is its answer, and the stream checks see the cut.
+            if not chunks:
+                raise
+        return response.status_code, b"".join(chunks)
 
 
 async def _send(client: httpx.AsyncClient, url: str, headers: dict, fx: Fixture, model: str, mode: str,
@@ -35,19 +43,21 @@ async def _send(client: httpx.AsyncClient, url: str, headers: dict, fx: Fixture,
     attempt = Attempt(fixture=fx.id, mode=mode)
     body = fx.body(model, stream=mode == "stream", temperature=temperature, seed=seed)
     for attempt.retries in range(RETRIES):
-        started = time.monotonic()
+        started, timed_out = time.monotonic(), False
         try:
             # httpx timeouts are per read; a stream that trickles forever needs a total limit.
             attempt.status, raw = await asyncio.wait_for(_once(client, url, headers, body), timeout)
         except (httpx.HTTPError, asyncio.TimeoutError) as err:
             attempt.status, attempt.transport_error = None, f"{type(err).__name__}: {err}".rstrip(": ")
+            timed_out = isinstance(err, (asyncio.TimeoutError, httpx.TimeoutException))
         else:
             attempt.raw = raw.decode("utf-8", "replace")
             # Overload is the network's fault, not a conformance failure.
             overloaded = attempt.status == 429 or attempt.status >= 500
             attempt.transport_error = f"HTTP {attempt.status}" if overloaded else None
         attempt.latency_ms = int((time.monotonic() - started) * 1000)
-        if attempt.transport_error is None:
+        # A server that did not answer in time will not answer a retry either: --timeout is the whole wait.
+        if attempt.transport_error is None or timed_out:
             break
         if attempt.retries < RETRIES - 1:
             await asyncio.sleep(0.5 * 2**attempt.retries + random.random() / 4)

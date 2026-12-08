@@ -439,6 +439,7 @@ def test_releases_that_answer_nothing_checkable_or_not_in_time_are_stepped_over(
     arguments, url, out = line
     monkeypatch.setattr(server, "STARTUP", 2)
     (tmp_path / "empty").mkdir()
+    (tmp_path / "empty" / "no-such-fixture.json").write_text("{}")  # the zoo starts, and has no answer for any fixture
     port = url.rsplit(":", 1)[1].removesuffix("/v1")
     empty = shlex.join([sys.executable, "-u", "-m", "endpoint_parity.cli", "zoo", "--transcripts", str(tmp_path / "empty"), "--port", port])
     assert main(arguments(5, 4, routed={1: "sleep 60", 2: empty})) == 0

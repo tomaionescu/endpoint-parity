@@ -18,6 +18,11 @@ classifiers = [
     "Topic :: Software Development :: Testing",
 ]
 
+[project.urls]
+Source = "https://github.com/tomaionescu/endpoint-parity"
+Issues = "https://github.com/tomaionescu/endpoint-parity/issues"
+Changelog = "https://github.com/tomaionescu/endpoint-parity/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
 # Needed only for prompt parity: the model's own tokenizer and chat template.
 reference = ["transformers>=4.50", "jinja2>=3.1"]

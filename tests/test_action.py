@@ -20,9 +20,9 @@ CLEAN = ROOT / "zoo" / "transcripts" / "clean"
 ACTION = yaml.safe_load((ROOT / "action.yml").read_text(encoding="utf-8"))
 SELFTEST = yaml.safe_load((ROOT / ".github" / "workflows" / "action-selftest.yml").read_text(encoding="utf-8"))
 STEPS = ACTION["runs"]["steps"]
-TOKEN = "ghs_not_a_real_token"
+TOKEN = "ghs" + "_not_a_real_token"  # built from pieces: no token-shaped string in the files
 
-# Stands in for `uv run --project DIR --no-dev [--extra X]... CMD ARGS`: logs its arguments, then runs CMD
+# Stands in for `uv run --project DIR --locked --no-dev [--extra X]... CMD ARGS`: logs its arguments, then runs CMD
 # with this Python; `parity` exits with $FAKE_UV_EXIT instead, if that is set, and the report step with
 # $FAKE_UV_REPORT_EXIT, as a failed install would.
 FAKE_UV = """
@@ -36,7 +36,7 @@ if os.environ.get("FAKE_UV_REPORT_EXIT") and "endpoint_parity.comment" in args:
     sys.exit(int(os.environ["FAKE_UV_REPORT_EXIT"]))
 rest = args[1:]
 while rest[0].startswith("--"):
-    rest = rest[1:] if rest[0] == "--no-dev" else rest[2:]
+    rest = rest[1:] if rest[0] in ("--no-dev", "--locked") else rest[2:]
 command, *rest = rest
 os.execv(sys.executable, [sys.executable, "-m", "endpoint_parity.cli", *rest] if command == "parity" else [sys.executable, *rest])
 """
@@ -189,7 +189,7 @@ def test_a_failing_endpoint_gets_its_report_and_comment_before_the_job_fails(tmp
                                                   ("POST", "/repos/o/r/issues/5/comments", f"Bearer {TOKEN}")]
     assert "stream.S009" in seen[1][3]
     assert all(TOKEN not in s.stdout + s.stderr for s in steps)
-    assert [call["args"][:4] for call in uv_calls(tmp_path)] == [["run", "--project", str(ROOT), "--no-dev"]] * 2
+    assert [call["args"][:5] for call in uv_calls(tmp_path)] == [["run", "--project", str(ROOT), "--locked", "--no-dev"]] * 2
 
 
 def test_a_clean_endpoint_passes_and_comment_false_sends_nothing(tmp_path, api):
@@ -213,17 +213,17 @@ def test_inputs_reach_uv_as_single_arguments_never_as_shell_code(tmp_path):
     assert [s.returncode for s in steps] == [0, 0, 3]
     assert outputs["exit-code"] == "3"
     check, report = (call["args"] for call in uv_calls(tmp_path))
-    assert check == ["run", "--project", str(ROOT), "--no-dev", "--extra", "reference", "--extra", "mistral", "parity",
+    assert check == ["run", "--project", str(ROOT), "--locked", "--no-dev", "--extra", "reference", "--extra", "mistral", "parity",
                      "check", "--base-url", hostile["base-url"], "--model", hostile["model"], "--out", "out dir",
                      "--reference", hostile["reference"], "--reference-options", hostile["reference-options"]]
-    assert report == ["run", "--project", str(ROOT), "--no-dev", "python", "-m", "endpoint_parity.comment"]
+    assert report == ["run", "--project", str(ROOT), "--locked", "--no-dev", "python", "-m", "endpoint_parity.comment"]
     assert not list(tmp_path.glob("pwned*"))
 
 
 def test_empty_optional_inputs_add_no_arguments_and_the_key_goes_only_to_the_check(tmp_path):
     run_action(tmp_path, {"base-url": "http://h/v1", "model": "m", "api-key": "sk-secret"}, FAKE_UV_EXIT="1")
     check, report = uv_calls(tmp_path)
-    assert check["args"][4:] == ["parity", "check", "--base-url", "http://h/v1", "--model", "m", "--out", "parity-out"]
+    assert check["args"][5:] == ["parity", "check", "--base-url", "http://h/v1", "--model", "m", "--out", "parity-out"]
     assert (check["key"], report["key"]) == ("sk-secret", None)
     keys = [{key for key, value in s.get("env", {}).items() if "api-key" in str(value)} for s in run_steps(ACTION)]
     assert keys == [{"PARITY_API_KEY"}, set(), set()]
@@ -250,7 +250,7 @@ def test_a_failed_report_step_warns_and_leaves_the_job_result_to_the_check(tmp_p
 def test_extras_are_split_on_spaces_and_never_expanded_as_file_names(tmp_path):
     (tmp_path / "report.md").write_text("", encoding="utf-8")
     run_action(tmp_path, {"base-url": "http://h/v1", "model": "m", "extras": " harmony  * "}, FAKE_UV_EXIT="0")
-    assert uv_calls(tmp_path)[0]["args"][4:8] == ["--extra", "harmony", "--extra", "*"]
+    assert uv_calls(tmp_path)[0]["args"][5:9] == ["--extra", "harmony", "--extra", "*"]
 
 
 def test_a_line_break_in_out_cannot_overwrite_the_exit_code(tmp_path):
@@ -265,3 +265,40 @@ def test_ci_runs_the_tests_with_every_optional_extra():
         "[project.optional-dependencies]", 1)[1].split("\n[", 1)[0], re.M)
     assert extras == ["reference", "mistral", "harmony"]
     assert set(re.findall(r"--extra (\S+)", pytest_line)) == set(extras)
+
+
+def test_a_report_left_from_an_earlier_run_is_never_posted(tmp_path, api):
+    url, seen = api
+    (tmp_path / "parity-out").mkdir()
+    for name in ("report.md", "run.json"):
+        (tmp_path / "parity-out" / name).write_text("OLD REPORT FROM AN EARLIER RUN\n", encoding="utf-8")
+    (tmp_path / "empty").mkdir()
+    server = zoo.make_server(tmp_path / "empty")  # no transcripts: every request is rejected, so check exits 2
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        steps, outputs = run_action(tmp_path, {"base-url": f"http://127.0.0.1:{server.server_address[1]}/v1", "model": "zoo",
+                                               "github-token": TOKEN}, GITHUB_EVENT_PATH=event(tmp_path), GITHUB_API_URL=url)
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert outputs["exit-code"] == "2"
+    assert not list((tmp_path / "parity-out").iterdir())
+    summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
+    assert "No report was written" in summary and "OLD REPORT" not in summary + seen[-1][3]
+
+
+def test_every_workflow_pins_its_actions_by_commit_and_has_a_time_limit():
+    for path in (ROOT / ".github" / "workflows").glob("*.yml"):
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        for name, job in workflow["jobs"].items():
+            assert job.get("timeout-minutes"), f"{path.name}: job {name} has no timeout-minutes"
+            used = [step["uses"] for step in job["steps"] if "uses" in step and step["uses"] != "./"]
+            assert all(re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", uses) for uses in used), (path.name, used)
+
+
+def test_every_uv_run_uses_the_lock_file():
+    texts = [(ROOT / "action.yml").read_text(encoding="utf-8")]
+    texts += [path.read_text(encoding="utf-8") for path in (ROOT / ".github" / "workflows").glob("*.yml")]
+    runs = [line for text in texts for line in text.splitlines() if re.search(r"\buv run\b", line)]
+    assert runs and all("--locked" in line for line in runs), [line for line in runs if "--locked" not in line]
+    assert "uv.lock" not in (ROOT / ".gitignore").read_text(encoding="utf-8").split()

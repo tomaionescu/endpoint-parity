@@ -9,8 +9,12 @@ If the tool says `fail` where the server is right, or `pass` where it is wrong, 
 
 - the command you ran and the tool's version (`parity --version`),
 - the server and its exact version or build, and the model file or tag,
-- the `report.md` and `run.json` of the run (they hold the requests and the answers; the API key is never
-  written, but read them for anything private before you attach them).
+- the `report.md` and `run.json` of the run (they hold the verdicts, with short quotes from the answers),
+- for a wrong verdict, the answer itself: run the fixture again with `--only FIXTURE --record DIR` and attach
+  `DIR/FIXTURE.json`, which holds the full answer as the server sent it (written only when both answers
+  were HTTP 200 and the non-streamed one is JSON).
+
+The API key is never written, but read these files for anything private before you attach them.
 
 Each confirmed wrong verdict gets a row in [INCIDENTS.md](INCIDENTS.md) and a test.
 

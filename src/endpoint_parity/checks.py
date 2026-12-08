@@ -211,7 +211,7 @@ def _message_checks(fx: Fixture, mode: str, message: dict, finish: str | None, l
     wanted_name = fx.expect.get("tool_name")
     named = isinstance(fx.tool_choice, dict)  # a named tool_choice allows calls to that tool only
     wrong = any(n != wanted_name for n in names) if named else wanted_name not in names
-    if wanted_name and calls and wrong and all(n in offered for n in names):
+    if wanted_name and calls and wrong and all(isinstance(n, str) and n in offered for n in names):
         add("tool.wrong_name", "fail" if named else "inconclusive",
             f"expected a call to {wanted_name!r}{' and to no other tool' if named else ''}, got {names}")
 

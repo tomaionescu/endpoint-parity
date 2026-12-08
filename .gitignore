@@ -3,6 +3,13 @@ __pycache__/
 .pytest_cache/
 dist/
 parity-out/
-uv.lock
 .DS_Store
 .hypothesis/
+# What the README's examples write in the folder they are run from, so that a source archive built here leaves it out
+/baseline.json
+/target.json
+/clean.json
+/faulty.json
+/releases.txt
+/compare-out/
+/bisect-out/

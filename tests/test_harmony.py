@@ -163,7 +163,7 @@ def test_server_date_context_tokens_and_show(reference):
 def test_a_missing_extra_or_vocabulary_is_a_setup_error(monkeypatch):
     import openai_harmony
     monkeypatch.setitem(sys.modules, "openai_harmony", None)  # import then raises ImportError
-    with pytest.raises(ValueError, match=r"needs the harmony extra: pip install 'endpoint-parity\[harmony\]'"):
+    with pytest.raises(ValueError, match=r"needs the harmony extra: run with `uv run --extra harmony`"):
         HarmonyReference()
     monkeypatch.setitem(sys.modules, "openai_harmony", openai_harmony)
 

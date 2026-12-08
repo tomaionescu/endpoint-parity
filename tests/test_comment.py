@@ -7,7 +7,7 @@ from endpoint_parity import comment
 from endpoint_parity.comment import LIMIT, MARKER, body, main
 
 REAL_CLIENT = httpx.Client
-TOKEN = "ghs_not_a_real_token"
+TOKEN = "ghs" + "_not_a_real_token"  # built from pieces: no token-shaped string in the files
 
 
 def github(monkeypatch, tmp_path, event={"pull_request": {"number": 7}}, report="# Endpoint Parity report\n", **env):
@@ -220,3 +220,10 @@ def test_runs_outside_github_without_a_link(monkeypatch, tmp_path):
     monkeypatch.delenv("GITHUB_RUN_ID")
     assert main() == 0
     assert "[Run" not in (tmp_path / "summary.md").read_text(encoding="utf-8")
+
+
+def test_the_summary_is_cut_at_its_own_limit(monkeypatch, tmp_path):
+    monkeypatch.setattr(comment, "SUMMARY_LIMIT", 100)
+    github(monkeypatch, tmp_path, report="| row | fail |\n" * 20, COMMENT="false")
+    assert main() == 0
+    assert "Report cut at 100 characters" in (tmp_path / "summary.md").read_text(encoding="utf-8")

@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+Fixed:
+
+- A request that timed out is no longer sent again. Before, `--timeout` counted per attempt and a timeout was tried 3 times, so a server that never answers cost about 6 minutes per request at the default 120 s. 429 and 5xx are still tried up to 3 times. The `--help` of `check`, `sample` and `bisect` now says "seconds per attempt".
+- A streamed answer that the server cuts after its first bytes is now judged on what arrived (for example `stream.S002` for the missing `[DONE]`), not `skipped`. A server that cut every stream exited 0 before. A cut before the first byte is still a transport error.
+- A tool call whose `function.name` is a JSON list or object crashed `check` and `sample` (exit 1, no report). It is now `tool.unknown_name` fail.
+- `check` with an `--out` or `--record` that cannot be written ran every request and then crashed with exit 1. Both directories are now made and checked before the first request; on a problem it prints `error: cannot write --out: ...` and exits 2.
+- The Action posted a `report.md` left in `out` by an earlier run when the new run wrote none (exit code 2). The check step now deletes `report.md` and `run.json` in `out` first.
+- `--only` with an id that names no fixture is an error (exit 2) also when another `--only` id matches. Before, the unknown id was dropped without a word. Applies to `check`, `sample` and `bisect`.
+- `--timeout` must be a finite number above 0 (exit 2). Before, `nan` crashed and `0` skipped every request.
+- `parity zoo` on a port in use prints `error: cannot listen on ...` and exits 2, not a traceback. With a `--transcripts` directory that holds no `.json` file it exits 2; before, it started and answered 404 to every request. Its start line is flushed, so it shows in a log file.
+- `check` exits 2 with an `error:` line on stderr when no request got an answer. Before, only the report said so.
+- `--reference` with a path that is not a directory says so; before, the error came from transformers and spoke of repo ids.
+- The errors for a missing extra told users to `pip install 'endpoint-parity[...]'`, a package that is not on PyPI. They now say `uv run --extra ...`.
+- CONTRIBUTING.md and SECURITY.md said `report.md` and `run.json` hold the requests and answers. They hold verdicts with short quotes; the `--record` transcripts hold the full answers.
+- One real-tokenizer test failed with the Qwen 3.5 0.8B files, whose template has thinking off by default. It now sets thinking on and passes with the 0.8B and the 4B files.
+
+New:
+
+- `check`, `sample` and `compare` list their exit codes in `--help`; `parity zoo --help` sorts the faults into legal streams, legal streams some client mishandles, and serving bugs.
+- `uv.lock` is in the repository, and every `uv run` in `action.yml` and the workflows has `--locked`. Up to 0.5.0 the lock was ignored by git and dependencies resolved fresh on every run. The build backend is not in the lock.
+- Workflows: every action pinned by a commit SHA, a time limit on every job, and a newer push to the same branch cancels the older run (except on `main`). `real-server.yml` runs the real-tokenizer tests with the 0.8B files it already downloads. None of these workflow changes has run on GitHub yet.
+- `pyproject.toml` has project URLs (source, issues, changelog), so the wheel's metadata links to the repository.
+- Tests: 1056 (42 new). Run on 2026-12-08 on macOS, Python 3.14.7: 1038 passed and 18 skipped without tokenizer files; 1056 passed with the Qwen 3.5 4B files. On Python 3.10.4: 1034 passed and 22 skipped without them. `tools/zoo_matrix.py`: 1193 of 1193, unchanged.
+- `.gitignore` lists the files the README examples write (`clean.json`, `faulty.json`, `releases.txt`, `bisect-out/` and others), so a source archive built in a used working tree leaves them out.
+
 ## 0.5.0 (2026-12-06)
 
 Work after the plan and its [review](docs/week12-review.md).
@@ -23,6 +50,8 @@ Fixed:
 - CI: the job on macOS with Python 3.14 never finished from the 0.4.0 push on. The runner's Homebrew Python gets no connection for about 35 seconds each time a new process of it listens on a port, and the week-11 tests start many servers. CI now uses uv's own Python (`UV_PYTHON_PREFERENCE: only-managed`), with which the same server answered within 1 s on that runner. With it all four test jobs ran green on GitHub on 2026-12-06 ([INCIDENTS.md](INCIDENTS.md)).
 
 ## 0.4.0 (2026-12-06)
+
+Not tagged; its code is in the tag `v0.5.0`. The version was set in commit fb5a1d6.
 
 New:
 
@@ -63,6 +92,8 @@ Changes in behaviour:
 - `--reference harmony` means the harmony library. A tokenizer folder named `harmony` must be given as `./harmony`.
 
 ## 0.2.0 (2026-12-05)
+
+Not tagged; its code is in the tag `v0.3.0`. The version was set in commit ae55e1e.
 
 New:
 

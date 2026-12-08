@@ -60,8 +60,10 @@ runs:
         read -ra names <<< "$EXTRAS"  # split on spaces only: no file-name patterns
         extras=()
         for e in "${names[@]}"; do extras+=(--extra "$e"); done
+        # A report left by an earlier run in this workspace must not be posted under this run's exit code.
+        rm -f -- "$OUT/report.md" "$OUT/run.json" || true
         code=0
-        uv run --project "$GITHUB_ACTION_PATH" --no-dev "${extras[@]}" parity "${args[@]}" || code=$?
+        uv run --project "$GITHUB_ACTION_PATH" --locked --no-dev "${extras[@]}" parity "${args[@]}" || code=$?
         echo "report=$OUT/report.md" >> "$GITHUB_OUTPUT"
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"  # last: a line break in --out cannot overwrite it
     - shell: bash
@@ -73,7 +75,7 @@ runs:
         GITHUB_TOKEN: ${{ inputs.github-token }}
       # A failure here must not decide the job: the last step does, with the check's exit code.
       run: >-
-        uv run --project "$GITHUB_ACTION_PATH" --no-dev python -m endpoint_parity.comment
+        uv run --project "$GITHUB_ACTION_PATH" --locked --no-dev python -m endpoint_parity.comment
         || echo "::warning::endpoint-parity: the report step failed, so there is no job summary or comment.
         The job result is still the check's exit code."
     - shell: bash

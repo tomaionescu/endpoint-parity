@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import errno
 import json
 import math
 import os
@@ -59,11 +60,10 @@ def _load(args: argparse.Namespace):
     except FixtureError as err:
         print(f"error: {err} (--fixtures takes a directory or one of: core, edge, mistral, prompt)", file=sys.stderr)
         return 2
+    if _unknown(args.only, fixtures):
+        return 2
     if args.only:
         fixtures = [f for f in fixtures if f.id in args.only]
-        if not fixtures:
-            print(f"error: no fixture named {args.only}", file=sys.stderr)
-            return 2
     reference = None
     if args.prompt_only and not args.reference:
         print("error: --prompt-only needs --reference", file=sys.stderr)
@@ -80,6 +80,8 @@ def _load(args: argparse.Namespace):
                 reference = MistralReference(args.reference.removeprefix("mistral:"))
             elif args.reference == "harmony":  # a directory of that name is ./harmony
                 reference = HarmonyReference(**options)
+            elif not Path(args.reference).is_dir():
+                raise ValueError(f"no directory {args.reference} (give a directory of tokenizer files, mistral:VERSION or harmony)")
             else:
                 reference = Reference(Path(args.reference), **options)
                 if not reference.tokenizer.chat_template:
@@ -98,11 +100,28 @@ def _load(args: argparse.Namespace):
     return fixtures, reference
 
 
+def _unknown(only: list[str] | None, fixtures: list) -> bool:
+    """Print an error for each --only id that names no fixture: a typo next to a good id would check less than asked."""
+    unknown = sorted(set(only or ()) - {f.id for f in fixtures})
+    if unknown:
+        print(f"error: no fixture named {', '.join(unknown)}", file=sys.stderr)
+    return bool(unknown)
+
+
 def check(args: argparse.Namespace) -> int:
     loaded = _load(args)
     if isinstance(loaded, int):
         return loaded
     fixtures, reference = loaded
+    for option, name in (("--out", args.out), ("--record", args.record)):
+        try:  # before the first request: a bad path found after the run would lose the whole run
+            if name:
+                Path(name).mkdir(parents=True, exist_ok=True)
+                if not os.access(name, os.W_OK | os.X_OK):
+                    raise PermissionError(f"{name} is not writable")
+        except OSError as err:
+            print(f"error: cannot write {option}: {err}", file=sys.stderr)
+            return 2
     verdicts = asyncio.run(run(
         fixtures, args.base_url, args.model,
         api_key=os.environ.get(args.api_key_env),
@@ -126,11 +145,14 @@ def check(args: argparse.Namespace) -> int:
         run_json = {"tool_version": __version__, "base_url": public_url(args.base_url), "model": args.model,
                     "verdicts": [v.to_dict() for v in verdicts]}
         (out / "run.json").write_text(json.dumps(run_json, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    result = worst(verdicts)
-    if result == "fail":
+    if worst(verdicts) == "fail":
         return 1
-    # Nothing was actually checked if every request died on the network.
-    return 2 if all(v.outcome == "skipped" for v in verdicts) else 0
+    if all(v.outcome == "skipped" for v in verdicts):
+        # Nothing was actually checked if every request died on the network.
+        first = next((f"{v.check}: {v.detail}" for v in verdicts), "no verdict")
+        print(f"error: no request got an answer, so nothing was checked. First: {first}", file=sys.stderr)
+        return 2
+    return 0
 
 
 def sample_cmd(args: argparse.Namespace) -> int:
@@ -141,10 +163,13 @@ def sample_cmd(args: argparse.Namespace) -> int:
         print("error: --samples must be at least 1", file=sys.stderr)
         return 2
     try:
-        fixtures = [f for f in load_dir(pack(args.fixtures)) if f.modes and (not args.only or f.id in args.only)]
+        loaded = load_dir(pack(args.fixtures))
     except FixtureError as err:
         print(f"error: {err} (--fixtures takes a directory or one of: core, edge, mistral, prompt)", file=sys.stderr)
         return 2
+    if _unknown(args.only, loaded):
+        return 2
+    fixtures = [f for f in loaded if f.modes and (not args.only or f.id in args.only)]
     if not fixtures:
         print("error: no fixture with a chat request to sample" + (f" named {args.only}" if args.only else ""), file=sys.stderr)
         return 2
@@ -246,9 +271,20 @@ def bisect_cmd(args: argparse.Namespace) -> int:
 
 
 def serve_zoo(args: argparse.Namespace) -> int:
-    server = zoo.make_server(Path(args.transcripts), args.fault, args.port, args.fault_rate)
+    if not any(Path(args.transcripts).glob("*.json")):
+        # Otherwise every request gets a 404, and check blames the endpoint.
+        print(f"error: no transcript .json files in {args.transcripts}", file=sys.stderr)
+        return 2
+    try:
+        server = zoo.make_server(Path(args.transcripts), args.fault, args.port, args.fault_rate)
+    except (OSError, OverflowError) as err:  # OverflowError: a port above 65535
+        busy = "; is a zoo still running? Pass another --port" if getattr(err, "errno", None) == errno.EADDRINUSE else ""
+        print(f"error: cannot listen on 127.0.0.1:{args.port}: {getattr(err, 'strerror', None) or err}{busy}", file=sys.stderr)
+        return 2
     rate = f", rate {args.fault_rate:g}" if args.fault and args.fault_rate != 1 else ""
-    print(f"bug zoo on http://127.0.0.1:{server.server_address[1]}/v1 (fault: {args.fault or 'none'}{rate}), Ctrl-C to stop")
+    # Flushed: with the output sent to a file, the line would otherwise wait for a buffer that never fills.
+    print(f"bug zoo on http://127.0.0.1:{server.server_address[1]}/v1 (fault: {args.fault or 'none'}{rate}), Ctrl-C to stop",
+          flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -264,19 +300,27 @@ def _usable(url: str) -> bool:
     return parsed.scheme in ("http", "https") and bool(parsed.host)
 
 
+TIMEOUT_HELP = ("seconds per attempt (default 120). An answer of 429 or 5xx is tried up to 3 times; "
+                "a request that timed out is not tried again")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="parity", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    c = sub.add_parser("check", help="run the fixtures against an endpoint you own")
+    c = sub.add_parser("check", help="run the fixtures against an endpoint you own",
+                       description="Sends each fixture to the endpoint, non-streamed and streamed, and checks the answers; "
+                                   "with --reference also compares the prompt the server builds with the model's own template. "
+                                   "Exit code 0: no failure; 1: at least one failure; 2: bad arguments, no request got an "
+                                   "answer, or the endpoint rejected every request (code 2 is checked first).")
     c.add_argument("--base-url", required=True, help="for example http://localhost:8080/v1")
     c.add_argument("--model", required=True)
     c.add_argument("--fixtures", default=str(CORE), help="directory of .yaml fixtures, or a set that comes with the tool: core (default), edge, mistral, prompt")
     c.add_argument("--only", action="append", help="run only this fixture id (repeatable)")
     c.add_argument("--api-key-env", default="PARITY_API_KEY", help="environment variable holding the API key")
     c.add_argument("--concurrency", type=int, default=2)
-    c.add_argument("--timeout", type=float, default=120.0, help="seconds per request")
+    c.add_argument("--timeout", type=float, default=120.0, help=TIMEOUT_HELP)
     c.add_argument("--out", help="directory for report.md and run.json")
     c.add_argument("--reference", help="directory with the model's tokenizer files, or mistral:v3 (v1, v2, v3, v3-tekken, v7 or a tokenizer file named with its version) "
                    "for Mistral's own tokenizer, or harmony for OpenAI's harmony renderer (gpt-oss); turns on prompt parity")
@@ -285,7 +329,10 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--record", help="directory to save raw answers as bug-zoo transcripts")
     c.set_defaults(func=check)
 
-    s = sub.add_parser("sample", help="send every fixture many times at a temperature above 0 and save the verdicts")
+    s = sub.add_parser("sample", help="send every fixture many times at a temperature above 0 and save the verdicts",
+                       description="Sends every fixture in every mode it lists --samples times, each request with a seed of "
+                                   "its own, and writes the verdicts to a sample file for `parity compare`. Exit code 0: the "
+                                   "file was written; 2: bad arguments, or no request got an accepted answer.")
     s.add_argument("--base-url", required=True, help="for example http://localhost:8080/v1")
     s.add_argument("--model", required=True)
     s.add_argument("--out", required=True, help="the sample file to write (.json)")
@@ -295,11 +342,14 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--fixtures", default=str(CORE), help="directory of .yaml fixtures, or a set that comes with the tool: core (default), edge, mistral, prompt")
     s.add_argument("--only", action="append", help="sample only this fixture id (repeatable)")
     s.add_argument("--concurrency", type=int, default=2)
-    s.add_argument("--timeout", type=float, default=120.0, help="seconds per request")
+    s.add_argument("--timeout", type=float, default=120.0, help=TIMEOUT_HELP)
     s.add_argument("--api-key-env", default="PARITY_API_KEY", help="environment variable holding the API key")
     s.set_defaults(func=sample_cmd)
 
-    m = sub.add_parser("compare", help="compare the pass rates of two sample files")
+    m = sub.add_parser("compare", help="compare the pass rates of two sample files",
+                       description="Says for each class of checks whether the target passes less often than the baseline, "
+                                   "more than chance can explain. Exit code 0: no alarm; 1: at least one alarm; 2: the files "
+                                   "cannot be read or compared, or --out cannot be written.")
     m.add_argument("baseline")
     m.add_argument("target")
     m.add_argument("--out", help="directory for compare.md and compare.json")
@@ -323,7 +373,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--only", action="append", help="run only this fixture id (repeatable)")
     b.add_argument("--api-key-env", default="PARITY_API_KEY", help="environment variable holding the API key")
     b.add_argument("--concurrency", type=int, default=2)
-    b.add_argument("--timeout", type=float, default=120.0, help="seconds per request")
+    b.add_argument("--timeout", type=float, default=120.0, help=TIMEOUT_HELP)
     b.add_argument("--reference", help="as for check: turns on prompt parity")
     b.add_argument("--reference-options", help="as for check")
     b.add_argument("--prompt-only", action="store_true", help="send no chat request; only compare prompts (needs --reference)")
@@ -332,7 +382,10 @@ def main(argv: list[str] | None = None) -> int:
     z = sub.add_parser("zoo", help="start the mock server that replays transcripts and injects bugs")
     z.add_argument("--transcripts", default=CLEAN and str(CLEAN), required=CLEAN is None,
                    help="directory of transcript .json files (default: the clean answers that come with the tool)")
-    z.add_argument("--fault", choices=sorted(zoo.FAULTS))
+    z.add_argument("--fault", choices=sorted(zoo.FAULTS), metavar="FAULT",
+                   help="change the answers in one way. Legal streams a client must read: " + ", ".join(zoo.LEGAL)
+                        + ". Legal streams some client mishandles (a warning): " + ", ".join(zoo.COMPAT_FAULTS)
+                        + ". Serving bugs: " + ", ".join(sorted(set(zoo.FAULTS) - set(zoo.LEGAL) - set(zoo.COMPAT_FAULTS))))
     z.add_argument("--fault-rate", type=float, default=1.0,
                    help="share of seeds that get the fault, decided per seed (default 1: all); every `parity check` request "
                         "has seed 0, so check gets the fault on all requests or on none")
@@ -342,6 +395,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if getattr(args, "concurrency", 1) < 1:
         parser.error("--concurrency must be at least 1")
+    if not 0 < getattr(args, "timeout", 1) < math.inf:  # also refuses nan
+        parser.error("--timeout must be a finite number of seconds above 0")
     if not 0 <= getattr(args, "fault_rate", 1) <= 1:
         parser.error("--fault-rate must be between 0 and 1")
     if getattr(args, "base_url", None) is not None and not _usable(args.base_url):

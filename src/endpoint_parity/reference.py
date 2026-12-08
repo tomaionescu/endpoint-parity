@@ -130,7 +130,7 @@ class Reference:
         try:
             from transformers import AutoTokenizer
         except ImportError as err:
-            raise ValueError("prompt parity needs the reference extra: pip install 'endpoint-parity[reference]'") from err
+            raise ValueError("prompt parity needs the reference extra: run with `uv run --extra reference`") from err
         reserved = sorted({"conversation", "tools", "add_generation_prompt", "continue_final_message", "tokenize"}
                           & template_options.keys())
         if reserved:
@@ -192,7 +192,7 @@ class MistralReference:
         try:
             from mistral_common.tokens.tokenizers.mistral import MistralTokenizer
         except ImportError as err:
-            raise ValueError("a mistral reference needs the mistral extra: pip install 'endpoint-parity[mistral]'") from err
+            raise ValueError("a mistral reference needs the mistral extra: run with `uv run --extra mistral`") from err
         if name in self.VERSIONS:
             maker, options = self.VERSIONS[name]
             self.tokenizer = getattr(MistralTokenizer, maker)(**options)
@@ -249,7 +249,7 @@ class HarmonyReference:
         try:
             import openai_harmony
         except ImportError as err:
-            raise ValueError("a harmony reference needs the harmony extra: pip install 'endpoint-parity[harmony]'") from err
+            raise ValueError("a harmony reference needs the harmony extra: run with `uv run --extra harmony`") from err
         if reasoning_effort not in self.EFFORTS:
             raise ValueError(f"reasoning_effort must be one of {', '.join(self.EFFORTS)}, not {reasoning_effort!r}")
         self.h = openai_harmony

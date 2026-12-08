@@ -21,6 +21,11 @@ env:
   TOKENIZER: https://huggingface.co/Qwen/Qwen3.5-0.8B/resolve/2fc06364715b967f1860aea9cf38778875588b17
   URL: http://127.0.0.1:8081/v1
 
+# A newer push to the same branch or pull request cancels the older run; on main every run finishes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   llamacpp:
     runs-on: ubuntu-latest
@@ -47,11 +52,14 @@ jobs:
           5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42  ci-models/tokenizer/tokenizer.json
           49e2b6e395f959f077f1e992b338919c0d4a9732fc6e613995e06557f843500c  ci-models/tokenizer/tokenizer_config.json
           SUMS
+      # The tests that need a model's tokenizer files skip themselves in ci.yml; here they have the files.
+      - name: The tests against the real tokenizer and template, no server
+        run: PARITY_REFERENCE_DIR=ci-models/tokenizer uv run --locked --extra reference pytest -q tests/test_parity.py -k "real_reference or reads_back_what_the_real"
       - name: Start the llama.cpp release build (archive checked against GitHub's digest)
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          uv run --extra reference python tools/release.py llamacpp "$LLAMACPP" --cache ci-llamacpp --asset 'llama-{tag}-bin-ubuntu-x64.tar.gz' \
+          uv run --locked --extra reference python tools/release.py llamacpp "$LLAMACPP" --cache ci-llamacpp --asset 'llama-{tag}-bin-ubuntu-x64.tar.gz' \
             -- -m ci-models/model.gguf --alias qwen --port 8081 --jinja -c 16384 > server.log 2>&1 &
           for i in $(seq 180); do curl -sf http://127.0.0.1:8081/health && break; sleep 1; done
           curl -sf http://127.0.0.1:8081/health || { cat server.log; exit 1; }
@@ -59,7 +67,7 @@ jobs:
         continue-on-error: ${{ inputs.llamacpp != '' }}  # a tag tried by hand may differ: show every step
         run: |
           for thinking in false true; do
-            uv run --extra reference parity check --base-url "$URL" --model qwen --reference ci-models/tokenizer \
+            uv run --locked --extra reference parity check --base-url "$URL" --model qwen --reference ci-models/tokenizer \
               --reference-options "{\"enable_thinking\": $thinking}" --prompt-only --out "out-$thinking"
             grep -q "13 pass" "out-$thinking/report.md"
           done
@@ -67,14 +75,14 @@ jobs:
         continue-on-error: ${{ inputs.llamacpp != '' }}  # a tag tried by hand may differ: show every step
         run: |
           code=0
-          uv run --extra reference parity check --base-url "$URL" --model qwen --reference ci-models/tokenizer --prompt-only --out out-default || code=$?
+          uv run --locked --extra reference parity check --base-url "$URL" --model qwen --reference ci-models/tokenizer --prompt-only --out out-default || code=$?
           test "$code" = 1
           grep -q "13 fail" out-default/report.md
       - name: "The prompt-only fixtures: 14 equal, and the two known differences of this build"
         continue-on-error: ${{ inputs.llamacpp != '' }}  # a tag tried by hand may differ: show every step
         run: |
           code=0
-          uv run --extra reference parity check --base-url "$URL" --model qwen --fixtures prompt \
+          uv run --locked --extra reference parity check --base-url "$URL" --model qwen --fixtures prompt \
             --reference ci-models/tokenizer --reference-options '{"enable_thinking": false}' --prompt-only --out out-prompt || code=$?
           cat out-prompt/report.md
           test "$code" = 1
@@ -90,7 +98,7 @@ jobs:
           server="$(find "$PWD/ci-llamacpp" -name llama-server -type f) -m $PWD/ci-models/model.gguf --alias qwen --port 8081 --jinja -c 16384"
           sed "s/{{- '<|im_start|>assistant\\\\n' }}/{{- '<|im_start|>assistant' }}/" ci-models/tokenizer/chat_template.jinja > planted.jinja
           if cmp -s planted.jinja ci-models/tokenizer/chat_template.jinja; then echo "nothing was planted"; exit 1; fi
-          uv run --extra reference python tools/bisect_trials.py --good "$server" --bad "$server --chat-template-file $PWD/planted.jinja" \
+          uv run --locked --extra reference python tools/bisect_trials.py --good "$server" --bad "$server --chat-template-file $PWD/planted.jinja" \
             --base-url "$URL" --model qwen --out trials --releases 16 --trials 3 \
             -- --reference ci-models/tokenizer --reference-options '{"enable_thinking": false}' --prompt-only
           python3 -c "import json; s = json.load(open('trials/summary.json')); print(s); assert s['right'] == 3 and max(s['releases_run']) <= 6"

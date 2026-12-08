@@ -1074,7 +1074,8 @@ def test_modes_must_still_be_known(tmp_path):
 def test_real_reference_closes_a_final_tool_call_and_knows_its_generation_prompt():
     from endpoint_parity.reference import Reference
 
-    reference = Reference(Path(os.environ["PARITY_REFERENCE_DIR"]))
+    # Thinking on, as the evidence was rendered: the 4B template has it on by default, the 0.8B one off.
+    reference = Reference(Path(os.environ["PARITY_REFERENCE_DIR"]), enable_thinking=True)
     [fx] = load_dir(EDGE)
     assert reference.prompt(fx) == EVIDENCE["call-last"]["ref_genprompt"]
     assert reference.prompt(fx).endswith("</tool_call><|im_end|>\n" + OPEN)
@@ -1156,6 +1157,8 @@ def test_cli_prompt_only_and_fixtures_without_modes(monkeypatch, capsys, tmp_pat
     monkeypatch.setattr("endpoint_parity.reference.Reference", lambda directory, **options: FakeReference())
     monkeypatch.setattr(FakeReference, "tokenizer", type("T", (), {"chat_template": "x"}), raising=False)
     base = ["check", "--base-url", "http://x/v1", "--model", "m", "--only", "plain-chat"]
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "r").mkdir()  # --reference must name a directory
     assert main(base + ["--reference", "r", "--prompt-only"]) == 0
     assert paths.count("/v1/chat/completions") == 1  # the render request only
     paths.clear()
@@ -1677,8 +1680,12 @@ def test_cli_takes_a_mistral_reference(capsys):
 
 @pytest.mark.parametrize("given, chosen", [("harmony", "harmony"), ("models/harmony", "directory"),
                                            ("harmony-tokenizer", "directory"), ("./harmony", "directory")])
-def test_only_the_bare_word_harmony_is_the_harmony_reference(monkeypatch, capsys, given, chosen):
+def test_only_the_bare_word_harmony_is_the_harmony_reference(monkeypatch, capsys, tmp_path, given, chosen):
     from endpoint_parity import reference
+
+    monkeypatch.chdir(tmp_path)
+    if chosen == "directory":
+        (tmp_path / given).mkdir(parents=True)
 
     def pick(name):
         def make(*args, **kwargs):
@@ -1735,3 +1742,245 @@ def test_zoo_without_transcripts_serves_the_clean_set(monkeypatch):
 
     monkeypatch.setattr(cli.zoo, "make_server", lambda directory, *rest: served.append(directory) or Server())
     assert main(["zoo"]) == 0 and served == [cli.CLEAN]
+
+
+# ---- retries, cut streams and setup errors -------------------------------------------------
+
+from collections import Counter
+
+
+def fake_endpoint(handler, monkeypatch, retries=None):
+    """Route the runner's client to `handler` and record the back-off sleeps instead of sleeping; RETRIES stays as
+    shipped unless `retries` is given."""
+    sleeps = []
+
+    async def no_sleep(seconds):
+        sleeps.append(seconds)
+
+    real = REAL_CLIENT
+    monkeypatch.setattr("endpoint_parity.runner.httpx.AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    if retries is not None:
+        monkeypatch.setattr("endpoint_parity.runner.RETRIES", retries)
+    monkeypatch.setattr("endpoint_parity.runner.asyncio.sleep", no_sleep)
+    return sleeps
+
+
+def test_overload_is_retried_with_a_growing_wait(monkeypatch):
+    seen = Counter()
+
+    def handler(request):
+        t = zoo.load_transcript(CLEAN, request.headers["X-Parity-Fixture"])
+        stream = json.loads(request.content)["stream"]
+        seen[stream] += 1
+        if seen[stream] < 3:
+            return httpx.Response(503, text="busy")
+        return httpx.Response(200, text=t["stream"]) if stream else httpx.Response(200, json=t["nonstream"])
+
+    sleeps = fake_endpoint(handler, monkeypatch)
+    verdicts = asyncio.run(run([BY_ID["tool-required"]], "http://x/v1", "m"))
+    assert found(verdicts) == set() and seen == {False: 3, True: 3}
+    assert len(sleeps) == 4 and all(0.5 <= s < 0.75 for s in sleeps[0::2]) and all(1 <= s < 1.25 for s in sleeps[1::2])
+
+
+def test_overload_that_lasts_gets_3_attempts_and_is_skipped(monkeypatch):
+    sent = []
+    fake_endpoint(lambda request: sent.append(request) or httpx.Response(503, text="busy"), monkeypatch)
+    verdicts = asyncio.run(run([BY_ID["plain-chat"]], "http://x/v1", "m"))
+    assert {(v.check, v.outcome) for v in verdicts} == {("transport", "skipped")} and len(sent) == 6  # 3 per mode, as documented
+
+
+def test_a_request_that_timed_out_is_not_sent_again(monkeypatch):
+    sent = []
+
+    async def handler(request):
+        sent.append(request)
+        await asyncio.Event().wait()  # never answers
+
+    fake_endpoint(handler, monkeypatch)
+    verdicts = asyncio.run(run([BY_ID["plain-chat"]], "http://x/v1", "m", timeout=0.2))
+    assert {(v.check, v.outcome) for v in verdicts} == {("transport", "skipped")} and len(sent) == 2  # one per mode
+
+
+def test_a_read_timeout_from_httpx_is_not_sent_again_either(monkeypatch):
+    sent = []
+
+    def handler(request):
+        sent.append(request)
+        raise httpx.ReadTimeout("timed out", request=request)  # httpx's own per-read limit, before --timeout
+
+    fake_endpoint(handler, monkeypatch)
+    verdicts = asyncio.run(run([BY_ID["plain-chat"]], "http://x/v1", "m"))
+    assert {(v.check, v.outcome) for v in verdicts} == {("transport", "skipped")} and len(sent) == 2  # one per mode
+
+
+class CutStream(httpx.AsyncByteStream):
+    """A streamed body that ends with a broken connection after `data`."""
+
+    def __init__(self, data: bytes, error=httpx.RemoteProtocolError):
+        self.data, self.error = data, error
+
+    async def __aiter__(self):
+        if self.data:
+            yield self.data
+        raise self.error("peer closed connection without sending complete message body")
+
+
+@pytest.mark.parametrize("error", [httpx.RemoteProtocolError, httpx.ReadError])  # a normal close, a reset
+def test_a_stream_cut_after_its_first_bytes_is_judged_on_what_arrived(monkeypatch, error):
+    def handler(request):
+        t = zoo.load_transcript(CLEAN, "plain-chat")
+        if not json.loads(request.content)["stream"]:
+            return httpx.Response(200, json=t["nonstream"])
+        first = t["stream"].split("\n\n", 1)[0] + "\n\n"
+        return httpx.Response(200, headers={"Content-Type": "text/event-stream"}, stream=CutStream(first.encode(), error))
+
+    fake_endpoint(handler, monkeypatch)
+    verdicts = asyncio.run(run([BY_ID["plain-chat"]], "http://x/v1", "m"))
+    assert ("plain-chat", "stream", "stream.S002", "fail") in found(verdicts)
+    assert not [v for v in verdicts if v.mode == "nonstream" and v.outcome != "pass"]
+
+
+def test_a_stream_cut_before_any_byte_is_still_a_transport_error(monkeypatch):
+    def handler(request):
+        if not json.loads(request.content)["stream"]:
+            return httpx.Response(200, json=zoo.load_transcript(CLEAN, "plain-chat")["nonstream"])
+        return httpx.Response(200, headers={"Content-Type": "text/event-stream"}, stream=CutStream(b""))
+
+    fake_endpoint(handler, monkeypatch, retries=1)
+    verdicts = asyncio.run(run([BY_ID["plain-chat"]], "http://x/v1", "m"))
+    assert {(v.mode, v.check, v.outcome) for v in verdicts if v.outcome != "pass"} == {("stream", "transport", "skipped")}
+
+
+def test_recording_keeps_no_rejected_answer(monkeypatch, tmp_path):
+    fake_endpoint(lambda request: httpx.Response(400, json={"error": {"message": "bad model"}}), monkeypatch, retries=1)
+    asyncio.run(run([BY_ID["plain-chat"]], "http://x/v1", "m", record_dir=tmp_path / "rec"))
+    assert not (tmp_path / "rec").exists() or not list((tmp_path / "rec").iterdir())
+
+
+def test_check_exits_2_and_says_why_when_no_request_got_an_answer(monkeypatch, capsys):
+    monkeypatch.setattr("endpoint_parity.runner.RETRIES", 1)
+    assert main(["check", "--base-url", "http://127.0.0.1:9/v1", "--model", "m", "--only", "plain-chat", "--timeout", "2"]) == 2
+    assert "error: no request got an answer" in capsys.readouterr().err
+
+
+def test_a_pipe_in_a_detail_cannot_break_the_report_table():
+    from endpoint_parity.checks import Verdict
+    from endpoint_parity.cli import markdown
+
+    row = markdown([Verdict("f", "stream", "x", "fail", "a|b\nc")], "http://h/v1", "m").splitlines()[-1]
+    assert row == "| f | fail | stream | x | a\\|b c |"
+    assert len(row.replace("\\|", "").strip("|").split("|")) == 5
+
+
+@pytest.mark.parametrize("option", ["--out", "--record"])
+def test_check_refuses_a_directory_it_cannot_write_before_sending_anything(option, tmp_path, monkeypatch, capsys):
+    from endpoint_parity import cli
+
+    monkeypatch.setattr(cli, "run", lambda *a, **kw: pytest.fail("a request was sent"))
+    (tmp_path / "afile").write_text("x", encoding="utf-8")
+    base = ["check", "--base-url", "http://127.0.0.1:9/v1", "--model", "m", "--only", "plain-chat"]
+    for target in (tmp_path / "afile", tmp_path / "afile" / "sub"):
+        assert main([*base, option, str(target)]) == 2
+        assert f"error: cannot write {option}" in capsys.readouterr().err
+    locked = tmp_path / "locked"
+    locked.mkdir(mode=0o500)
+    if not os.access(locked, os.W_OK):  # root can write anyway
+        assert main([*base, option, str(locked)]) == 2
+        assert f"error: cannot write {option}" in capsys.readouterr().err
+
+
+def test_an_only_id_that_names_no_fixture_is_an_error_also_next_to_one_that_does(tmp_path, monkeypatch, capsys):
+    from endpoint_parity import cli
+
+    monkeypatch.setattr(cli, "run", lambda *a, **kw: pytest.fail("a request was sent"))
+    monkeypatch.setattr(cli, "sample", lambda *a, **kw: pytest.fail("a request was sent"))
+    base = ["--base-url", "http://127.0.0.1:9/v1", "--model", "m", "--only", "plain-chat", "--only", "plain-chatt"]
+    assert main(["check", *base]) == 2
+    assert "no fixture named plain-chatt" in capsys.readouterr().err
+    assert main(["sample", *base, "--out", str(tmp_path / "s.json")]) == 2
+    assert "no fixture named plain-chatt" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("command", [["check"], ["sample", "--out", "s.json"],
+                                     ["bisect", "--releases", "r", "--server-cmd", "x {release}", "--out", "o"]])
+@pytest.mark.parametrize("timeout", ["nan", "inf", "0", "-1"])
+def test_timeout_must_be_a_finite_number_above_0(command, timeout, capsys):
+    with pytest.raises(SystemExit) as err:
+        main([*command, "--base-url", "http://127.0.0.1:9/v1", "--model", "m", "--timeout", timeout])
+    assert err.value.code == 2 and "--timeout must be" in capsys.readouterr().err
+
+
+def test_zoo_on_a_busy_port_exits_2_with_one_line(capsys):
+    import socket
+
+    with socket.socket() as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+        assert main(["zoo", "--port", str(busy.getsockname()[1])]) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("error: cannot listen on 127.0.0.1:") and "Traceback" not in err
+
+
+def test_zoo_refuses_a_transcripts_directory_without_transcripts(tmp_path, monkeypatch, capsys):
+    from endpoint_parity import cli
+
+    monkeypatch.setattr(cli.zoo, "make_server", lambda *a: pytest.fail("the zoo started"))
+    for directory in (tmp_path / "nosuchdir", tmp_path):
+        assert main(["zoo", "--transcripts", str(directory)]) == 2
+        assert "error: no transcript .json files in" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("fixture", ["tool-named", "tool-required", "tool-auto"])
+@pytest.mark.parametrize("name", [["get_time"], {"name": "get_time"}])
+def test_a_call_name_that_is_not_a_string_fails_and_does_not_crash(fixture, name):
+    message = {"role": "assistant", "content": None,
+               "tool_calls": [{"id": "c1", "type": "function", "function": {"name": name, "arguments": "{}"}}]}
+    assert ("tool.unknown_name", "fail") in judge(fixture, message, "tool_calls")
+
+
+def test_a_reference_directory_that_does_not_exist_is_named_as_such(tmp_path, capsys):
+    missing = tmp_path / "path" / "to" / "tokenizer-files"
+    assert main(["check", "--base-url", "http://127.0.0.1:9/v1", "--model", "m", "--reference", str(missing), "--prompt-only"]) == 2
+    assert f"error: --reference: no directory {missing} (give a directory of tokenizer files" in capsys.readouterr().err
+
+
+def test_zoo_on_a_port_above_65535_exits_2_without_the_busy_hint(capsys):
+    assert main(["zoo", "--port", "70000"]) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("error: cannot listen on 127.0.0.1:70000") and "zoo still running" not in err
+
+
+def test_zoo_on_a_busy_port_says_a_zoo_may_still_be_running(capsys):
+    import socket
+
+    with socket.socket() as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+        assert main(["zoo", "--port", str(busy.getsockname()[1])]) == 2
+    assert "is a zoo still running? Pass another --port" in capsys.readouterr().err
+
+
+def test_a_reference_that_is_a_file_is_not_a_directory(tmp_path, capsys):
+    (tmp_path / "tokenizer.json").write_text("{}", encoding="utf-8")
+    assert main(["check", "--base-url", "http://127.0.0.1:9/v1", "--model", "m", "--reference",
+                 str(tmp_path / "tokenizer.json"), "--prompt-only"]) == 2
+    assert "error: --reference: no directory" in capsys.readouterr().err
+
+
+def test_the_zoo_start_line_reaches_a_log_file_while_it_runs(tmp_path):
+    import subprocess
+    import time
+
+    log = tmp_path / "zoo.log"
+    with open(log, "w", encoding="utf-8") as out:  # a file, not a terminal: Python buffers stdout
+        zoo_process = subprocess.Popen([sys.executable, "-m", "endpoint_parity.cli", "zoo", "--port", "0"],
+                                       stdout=out, stderr=subprocess.STDOUT)
+    try:
+        deadline = time.monotonic() + 20
+        while "bug zoo on http://127.0.0.1:" not in log.read_text(encoding="utf-8") and time.monotonic() < deadline:
+            assert zoo_process.poll() is None, log.read_text(encoding="utf-8")
+            time.sleep(0.1)
+        assert "bug zoo on http://127.0.0.1:" in log.read_text(encoding="utf-8")
+    finally:
+        zoo_process.terminate()
+        zoo_process.wait(10)
