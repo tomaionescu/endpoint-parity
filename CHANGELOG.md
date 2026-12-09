@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-09)
 
 Fixed:
 
@@ -13,6 +13,8 @@ Fixed:
 - `--timeout` must be a finite number above 0 (exit 2). Before, `nan` crashed and `0` skipped every request.
 - `parity zoo` on a port in use prints `error: cannot listen on ...` and exits 2, not a traceback. With a `--transcripts` directory that holds no `.json` file it exits 2; before, it started and answered 404 to every request. Its start line is flushed, so it shows in a log file.
 - `check` exits 2 with an `error:` line on stderr when no request got an answer. Before, only the report said so.
+- A carriage return (or another line separator than `\n`) in a verdict's detail, such as an error text quoted from the server, ended the row in `report.md` early, and the rest was read as Markdown in the job summary and the pull-request comment. Every line break in a detail is now a space.
+- `compare` with a sample file nested too deep to parse, and `check`, `sample` or `bisect` with a fixture nested that deep, ended with a traceback and exit 1. They now print an `error:` line and exit 2.
 - `--reference` with a path that is not a directory says so; before, the error came from transformers and spoke of repo ids.
 - The errors for a missing extra told users to `pip install 'endpoint-parity[...]'`, a package that is not on PyPI. They now say `uv run --extra ...`.
 - CONTRIBUTING.md and SECURITY.md said `report.md` and `run.json` hold the requests and answers. They hold verdicts with short quotes; the `--record` transcripts hold the full answers.
@@ -23,8 +25,9 @@ New:
 - `check`, `sample` and `compare` list their exit codes in `--help`; `parity zoo --help` sorts the faults into legal streams, legal streams some client mishandles, and serving bugs.
 - `uv.lock` is in the repository, and every `uv run` in `action.yml` and the workflows has `--locked`. Up to 0.5.0 the lock was ignored by git and dependencies resolved fresh on every run. The build backend is not in the lock.
 - Workflows: every action pinned by a commit SHA, a time limit on every job, and a newer push to the same branch cancels the older run (except on `main`). `real-server.yml` runs the real-tokenizer tests with the 0.8B files it already downloads. All three workflows ran green on GitHub on 2026-12-08 (commit 19b34d7).
+- The Action installs uv 0.12.6. Before, `setup-uv` installed the latest uv, or the version the calling repository's `pyproject.toml` asks for.
 - `pyproject.toml` has project URLs (source, issues, changelog), so the wheel's metadata links to the repository.
-- Tests: 1056 (42 new). Run on 2026-12-08 on macOS, Python 3.14.7: 1038 passed and 18 skipped without tokenizer files; 1056 passed with the Qwen 3.5 4B files. On Python 3.10.4: 1034 passed and 22 skipped without them. `tools/zoo_matrix.py`: 1193 of 1193, unchanged.
+- Tests: 1064 (50 new). Run on 2026-12-09 on macOS, Python 3.14.7: 1046 passed and 18 skipped without tokenizer files; 1064 passed with the Qwen 3.5 4B files. On Python 3.10.4: 1042 passed and 22 skipped without them. `tools/zoo_matrix.py`: 1193 of 1193, unchanged.
 - `.gitignore` lists the files the README examples write (`clean.json`, `faulty.json`, `releases.txt`, `bisect-out/` and others), so a source archive built in a used working tree leaves them out.
 
 ## 0.5.0 (2026-12-06)

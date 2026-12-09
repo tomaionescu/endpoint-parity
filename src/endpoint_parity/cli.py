@@ -48,7 +48,7 @@ def markdown(verdicts: list[Verdict], base_url: str, model: str) -> str:
     for fixture, vs in sorted(by_fixture.items()):
         shown = [v for v in vs if v.outcome != "pass"] or [Verdict(fixture, "", "", "pass")]
         for v in sorted(shown, key=lambda v: OUTCOMES.index(v.outcome)):
-            detail = v.detail.replace("|", "\\|").replace("\n", " ")
+            detail = " ".join(v.detail.replace("|", "\\|").splitlines())
             lines.append(f"| {fixture} | {v.outcome} | {v.mode} | {v.check} | {detail} |")
     return "\n".join(lines) + "\n"
 
@@ -224,7 +224,7 @@ def compare_cmd(args: argparse.Namespace) -> int:
     except stats.NotComparable as err:
         print(f"error: the two files cannot be compared: {err}", file=sys.stderr)
         return 2
-    except (OSError, ValueError) as err:
+    except (OSError, ValueError, RecursionError) as err:
         print(f"error: cannot read a sample file: {err}", file=sys.stderr)
         return 2
     report = stats.markdown(result, args.baseline, args.target)

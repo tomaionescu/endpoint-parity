@@ -11,7 +11,7 @@ model. They build the prompt and parse the model's output back into structured
 `tool_calls`. When that goes wrong the request still returns HTTP 200. The only
 symptom is an agent that loops, or a tool call printed as text.
 
-**Status: version 0.5.0. The 12-step plan it was built along is finished and [reviewed](docs/week12-review.md). It is an open-source project maintained at about 2 hours a week; there is no hosted or paid version and none is planned. Early and incomplete.** See [What works today](#what-works-today), [DESIGN.md](DESIGN.md) for how it decides and what was measured, and [LIMITATIONS.md](LIMITATIONS.md) for what it cannot tell you.
+**Status: version 0.6.0. The 12-step plan it was built along is finished and [reviewed](docs/week12-review.md). It is an open-source project maintained at about 2 hours a week; there is no hosted or paid version and none is planned. Early and incomplete.** See [What works today](#what-works-today), [DESIGN.md](DESIGN.md) for how it decides and what was measured, and [LIMITATIONS.md](LIMITATIONS.md) for what it cannot tell you.
 
 ## What it has found
 
@@ -23,6 +23,8 @@ symptom is an agent that loops, or a tool call printed as text.
 - OpenAI's harmony library and the gpt-oss chat template render the same conversation differently in four places, with no server involved. Whether OpenAI knows of it was not looked up ([KNOWN-BUGS.md](KNOWN-BUGS.md#openai-references-for-gpt-oss)).
 
 None of these was reported upstream by this project.
+
+Each measurement, with its date and setup: [docs/results.md](docs/results.md).
 
 ## Try it in one minute, without a model
 
@@ -37,9 +39,9 @@ uv run parity zoo --fault merged-calls
 
 Without `--transcripts` the zoo replays the clean answers, which ship in the wheel, so once the
 package is installed the demo needs no clone. There is no PyPI package; without a clone, put
-`uvx --from git+https://github.com/tomaionescu/endpoint-parity@v0.5.0` in place of `uv run` in both
-commands (checked on 2026-12-06 in that form and with the wheel of the
-[0.5.0 release](https://github.com/tomaionescu/endpoint-parity/releases/tag/v0.5.0)).
+`uvx --from git+https://github.com/tomaionescu/endpoint-parity@v0.6.0` in place of `uv run` in both
+commands (checked on 2026-12-09 with a wheel built from the source of the
+[0.6.0 release](https://github.com/tomaionescu/endpoint-parity/releases/tag/v0.6.0)).
 
 In a second terminal:
 
@@ -52,6 +54,19 @@ were streamed under one index. The merged call also fails
 `tool.arguments_invalid_json` and gives a `stream.C001` warning and a
 `stream.shape_differs` line. The exit code is 1.
 
+The report it prints, from the counts on, with the 12 passing rows left out:
+
+```markdown
+**1 fail**  **12 pass**
+
+| Fixture | Result | Mode | Check | Detail |
+|---|---|---|---|---|
+| tool-parallel | fail | stream | stream.S009 | one tool-call index received two different ids or names (two calls merged) (event 4: index 0: id 'call_zoo_0' then 'call_zoo_1') |
+| tool-parallel | fail | stream | tool.arguments_invalid_json | call 0: Extra data at 17 |
+| tool-parallel | warn | stream | stream.C001 | a tool call's function.name was sent again on a later delta; openai-python 3.62.2 ... |
+| tool-parallel | inconclusive | both | stream.shape_differs | non-streamed tool calls ['get_weather', 'get_weather'], streamed ['get_weather'] |
+```
+
 ## Check your own endpoint
 
 ```bash
@@ -60,8 +75,9 @@ uv run parity check --base-url http://localhost:8080/v1 --model your-model --out
 
 - The API key, if any, is read from the `PARITY_API_KEY` environment variable. It is never written to disk.
 - Requests use `temperature: 0`, `seed: 0` and `max_tokens: 1024`. A full run is 26 chat requests: 13 fixtures, each non-streamed and streamed.
-- `--timeout` (default 120) is the seconds one attempt may take. An answer of 429 or 5xx is tried up to 3 times; a request that timed out is not tried again.
+- `--timeout` (default 120) is the seconds one attempt may take. A network error, 429 or 5xx is tried up to 3 times; a request that timed out is not tried again.
 - Exit code 0: no failure. 1: at least one failure. 2: bad arguments, no request got an answer, or the endpoint rejected every request (wrong URL, model or key). Code 2 is checked first, and an `error:` line on stderr says which.
+- Run so far against llama.cpp and Ollama only; vLLM, SGLang and hosted APIs have not been tested ([LIMITATIONS.md](LIMITATIONS.md#servers-and-models-covered)).
 
 **Only point this at endpoints you own or are allowed to test.** Some commercial
 providers forbid benchmarking in their terms of service.
@@ -227,7 +243,7 @@ Both send no chat request, so they need `--reference`.
 
 ### gpt-oss
 
-gpt-oss has two references, both from OpenAI. As this tool feeds a chat request to each, they render 7 of 14 fixtures differently:
+gpt-oss has two references, both from OpenAI. As this tool feeds a chat request to each, they render 7 of 14 fixtures (the 13 core and the 1 edge) differently, with no server involved:
 
 ```bash
 uv sync --extra harmony
@@ -279,7 +295,7 @@ far; other formats get `skipped`, a gpt-oss call left as text included.
 | `fail` | The response is broken for a client: unparsed tool-call markup in `content`, arguments that are not JSON (`inconclusive` when the answer was cut off at `max_tokens` inside that call, or when Python's parser gives up on a huge number or deep nesting), a malformed stream, or an HTTP error for a valid request. |
 | `warn` | Legal, but risky for a client. A `stream.C…` warning names the client library that mishandles it. A warning never changes the exit code. |
 | `inconclusive` | The model may simply have chosen this (for example, it did not call the tool). Not evidence of a server bug. |
-| `skipped` | The check could not run. For a chat request: a network error, a timeout, or a 429 or any 5xx other than 500 that three tries did not get past (a 500 that survives the tries is the server's answer, and a `fail`). For prompt parity and triage: the server has no route for it, the route or the reference refused the conversation or returned an error, or the comparison does not apply. |
+| `skipped` | The check could not run. For a chat request: a timeout, or a network error, 429 or 5xx other than 500 that three tries did not get past (a 500 that survives the tries is the server's answer, and a `fail`). For prompt parity and triage: the server has no route for it, the route or the reference refused the conversation or returned an error, or the comparison does not apply. |
 
 A `fail` says the response is broken. With `--reference`, a `triage` line
 adds who caused a missing tool call, when that can be shown: its text starts with
@@ -302,68 +318,6 @@ adds who caused a missing tool call, when that can be shown: its text starts wit
 - `parity bisect`: the release at which a check starts or stops failing, with official llama.cpp and Ollama builds fetched by `tools/release.py` ([Find the release that changed a check](#find-the-release-that-changed-a-check)).
 
 Not built yet: prompt parity for vLLM.
-
-## First real run
-
-Ollama 0.40.19 with `qwen3.5:4b`, on 2026-12-02, on the 10 fixtures of week 1:
-8 fixtures pass, 1 is inconclusive, 1 fails. The raw answers are saved in
-`zoo/transcripts/ollama-0.40.19-qwen3.5-4b` and replayed by the tests. Answers
-for 3 more fixtures were added later; replaying all 13 today gives 11 pass,
-1 inconclusive, 1 fail.
-
-- `tool-named` fails: the request sets `tool_choice` to a named function, and
-  Ollama answers 200 with plain text. Ollama's documentation lists `tool_choice`
-  as unsupported, so this is a known limit, not a new bug. The point is that the
-  setting is accepted silently.
-- `plain-chat` is inconclusive: the model spent all 1024 tokens reasoning and
-  returned no content.
-
-The answers in `zoo/transcripts/clean` are hand-made and stand for a perfect server.
-
-## First prompt-parity result
-
-Qwen 3.5 4B on 2026-12-02, details in [docs/week2-findings.md](docs/week2-findings.md):
-
-- llama.cpp 1.1.0: all 12 prompts identical to the reference, text and token ids.
-- Ollama 0.40.19: tool definitions have their JSON keys reordered (`warn`); `<`, `>`
-  and `&` in a tool description become `\u003c`, `\u003e`, `\u0026` (`fail`); past
-  tool-call arguments are written without spaces (`fail`).
-
-Whether these differences change what the model answers is not measured.
-
-## First triage result
-
-Same model and date, details in [docs/week3-findings.md](docs/week3-findings.md):
-
-- llama.cpp started with `--skip-chat-parsing` (its output parser off): 6 fixtures
-  come back with the call as text, and triage reports `serving` on all 6.
-- llama.cpp with default settings: 12 of 12 pass, no triage line.
-- Ollama gave three different answers to one identical request at
-  `temperature: 0`, depending on what ran before it. One run on Ollama is one sample.
-
-## A reported issue, tested on old and current releases
-
-Ollama issue [14493](https://github.com/ollama/ollama/issues/14493), details in [docs/week4-findings.md](docs/week4-findings.md):
-
-- Two of its prompt bugs (wrong tool-call layout, reasoning not closed before a
-  call) reproduce on 0.17.4 and 0.17.5 and are fixed from 0.17.6 on, with
-  thinking on. With thinking off, 0.40.19 still drops past reasoning. In week 11,
-  `parity bisect` over 87 releases named 0.17.6 again ([docs/week11-findings.md](docs/week11-findings.md)).
-- The third (no new assistant turn) is still in 0.40.19, but only for a
-  conversation that ends with a tool call. With a tool result after the call,
-  every release tested opens the new turn.
-- Penalties are applied by both runners of 0.40.19. The runner the issue blames
-  is no longer in that release, so this does not test the original claim.
-
-## Stream rules with two severities
-
-Details in [docs/week6-findings.md](docs/week6-findings.md).
-
-- A spec rule fails the run: the stream breaks the OpenAI API description or cannot be put back together.
-- A compat rule only warns: the stream is allowed, but a named client mishandles it. The warning names the client and its version and links the source lines, for example `stream.C001` for a function name sent twice, which openai-python 3.62.2 joins into `get_weatherget_weather`.
-- Clients examined: openai-python, openai-node, the Vercel AI SDK, LangChain, LiteLLM (seven packages; six are behind a rule). `tools/client_check.py` reruns 18 of the 19 claims against the real library, on its plain streaming helper; the findings say what that leaves out.
-- Validating 10,000 chunks takes 25.7 to 28.5 ms (recorded and hand-made streams) on one Mac with Apple Silicon, with Python 3.14 (`uv run python tools/bench_stream.py`, 2026-12-05).
-- The recorded Ollama 0.40.19 and llama.cpp 1.1.0 streams trigger no compat warning.
 
 ## Watching upstream releases
 
@@ -403,7 +357,7 @@ jobs:
         run: |
           your-server-command --port 8080 &
           for i in $(seq 90); do curl -sf http://127.0.0.1:8080/v1/models && break; sleep 2; done
-      - uses: tomaionescu/endpoint-parity@v0.5.0
+      - uses: tomaionescu/endpoint-parity@v0.6.0
         with:
           base-url: http://127.0.0.1:8080/v1
           model: your-model
@@ -415,7 +369,7 @@ jobs:
           path: parity-out
 ```
 
-The `v0.5.0` tag marks a commit whose self-test ran green on GitHub.
+The `v0.6.0` tag marks a commit whose self-test ran green on GitHub.
 
 Replace the two `your-...` placeholders with your server command and model name.
 
@@ -439,7 +393,7 @@ Outputs: `exit-code` (0, 1 or 2, as for `parity check`) and `report` (the path o
 - On a pull request from a fork the token is read-only. The report is then in the job summary only, and a warning says so. The same holds for Dependabot.
 - Do not switch the workflow to `pull_request_target` to get the comment on forks: the job would start a server from the fork's code with a write token and your secrets.
 - A problem with the comment or the job summary never changes the job result. It shows as a warning, and the job result is still the check's exit code.
-- Pin a commit SHA instead of the tag if you want this repository's code not to move. Up to 0.5.0 its dependencies still moved: they were resolved when the job ran, in a step that holds your API key. Since Unreleased the Action runs with `uv run --locked` against the `uv.lock` in this repository, so a SHA also pins the library versions; the Action's self-test ran green on GitHub on 2026-12-08 (commit 19b34d7) this way. The build backend (hatchling and what it needs) is not in the lock and still resolves when the job runs, in that same step.
+- Pin a commit SHA instead of the tag if you want this repository's code not to move. Up to 0.5.0 its dependencies still moved: they were resolved when the job ran, in a step that holds your API key. Since 0.6.0 the Action runs with `uv run --locked` against the `uv.lock` in this repository, so a SHA also pins the library versions; the Action's self-test ran green on GitHub on 2026-12-08 (commit 19b34d7) this way. The build backend (hatchling and what it needs) is not in the lock and still resolves when the job runs, in that same step. The Action installs uv 0.12.6.
 - The step deletes `report.md` and `run.json` in `out` before the check, so a report from an earlier run in the same workspace is never posted.
 - For prompt parity, add `reference: path/to/tokenizer-files` and `extras: reference`; the tokenizer files must then be in the job. For gpt-oss, `reference: harmony` and `extras: harmony`.
 
@@ -492,7 +446,7 @@ the `mistral` extra, and the harmony tests without the `harmony` extra or withou
 To save real answers as zoo transcripts: `parity check ... --record some/dir`.
 
 CI (`.github/workflows/ci.yml`) runs the test suite on Linux and macOS, Python 3.10 and 3.14, with a 20-minute limit per job. In 0.5.0 it got a job `wheel` (Linux) that runs the lint above, builds the wheel with `uv build`, and runs the zoo demo from the built wheel in an empty folder, expecting exit code 1 and `stream.S009`. All five jobs ran green on GitHub on 2026-12-06 at 0.5.0. At 0.4.0 the macOS job with Python 3.14 did not finish ([INCIDENTS.md](INCIDENTS.md)).
-Since Unreleased every `uv run` in the workflows has `--locked`, every action is pinned by a commit SHA, every job has a
+Since 0.6.0 every `uv run` in the workflows has `--locked`, every action is pinned by a commit SHA, every job has a
 time limit, a newer push to the same branch cancels the older run (except on `main`), and `real-server.yml` also runs
 the real-tokenizer tests with the Qwen 3.5 0.8B files it downloads. All three workflows ran green on GitHub on 2026-12-08 (commit 19b34d7);
 the real-tokenizer tests were run locally with the same three files.

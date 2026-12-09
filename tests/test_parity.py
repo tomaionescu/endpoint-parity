@@ -194,9 +194,15 @@ PLAIN = {"role": "assistant", "content": "It is 22 degrees. The channel, the mes
     ("tool-result-string", "keep", {"role": "assistant", "content": "It is warm."}, "stop", {("content.missing_fact", "inconclusive")}),
     ("plain-chat", "keep", {"role": "assistant", "content": None, "reasoning_content": "hmm"}, "stop", {("content.empty", "inconclusive")}),
     ("plain-chat", "keep", {"role": "assistant", "content": ""}, "length", {("content.empty", "inconclusive")}),
+    ("tool-auto", "keep", {"role": "assistant", "content": None, "tool_calls": [{"type": "function", "function": {"name": "get_weather", "arguments": '{"city": "Lisbon"}'}}]}, "tool_calls", {("tool.missing_id", "warn"), ("stream.C007", "warn")}),
 ])
 def test_outcome_of_each_check(fixture, tool_choice, message, finish, expected):
     assert judge(fixture, message, finish, tool_choice) == expected
+
+
+@pytest.mark.parametrize("name", ["../clean/plain-chat", "a/b", "a\\b", ".hidden", ""])
+def test_zoo_refuses_a_fixture_id_outside_its_folder(name):
+    assert zoo.load_transcript(CLEAN, name) is None
 
 
 def test_wrong_name_says_which_tool_was_wanted_and_which_were_called():
@@ -1870,6 +1876,25 @@ def test_a_pipe_in_a_detail_cannot_break_the_report_table():
     row = markdown([Verdict("f", "stream", "x", "fail", "a|b\nc")], "http://h/v1", "m").splitlines()[-1]
     assert row == "| f | fail | stream | x | a\\|b c |"
     assert len(row.replace("\\|", "").strip("|").split("|")) == 5
+
+
+def test_a_carriage_return_in_a_detail_cannot_break_the_report_table():
+    from endpoint_parity.checks import Verdict
+    from endpoint_parity.cli import markdown
+
+    out = markdown([Verdict("f", "prompt", "x", "fail", "a\rb\r\nc")], "u", "m")
+    assert "\r" not in out and out.count("| f |") == 1
+
+
+def test_compare_and_fixtures_too_deep_to_parse_exit_2(tmp_path, capsys):
+    deep, ok = tmp_path / "deep.json", tmp_path / "ok.json"
+    deep.write_text("[" * 100000 + "]" * 100000, encoding="utf-8")
+    ok.write_text("{}", encoding="utf-8")
+    assert main(["compare", str(deep), str(ok)]) == 2
+    (tmp_path / "fx").mkdir()
+    (tmp_path / "fx" / "deep.yaml").write_text("id: deep\ndescription: d\nmessages: " + "[" * 5000 + "]" * 5000 + "\n")
+    assert main(["check", "--base-url", "http://x/v1", "--model", "m", "--fixtures", str(tmp_path / "fx")]) == 2
+    assert "malformed fixture" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("option", ["--out", "--record"])

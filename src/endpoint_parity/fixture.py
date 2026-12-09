@@ -107,6 +107,6 @@ def load_dir(directory: Path) -> list[Fixture]:
             fixtures.append(load(path))
         except FixtureError:
             raise
-        except (yaml.YAMLError, OSError, UnicodeDecodeError, AttributeError, TypeError, ValueError, KeyError) as err:
+        except (yaml.YAMLError, OSError, UnicodeDecodeError, AttributeError, TypeError, ValueError, KeyError, RecursionError) as err:
             raise FixtureError(f"{path}: malformed fixture: {err}") from err
     return fixtures
