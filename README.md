@@ -11,7 +11,7 @@ model. They build the prompt and parse the model's output back into structured
 `tool_calls`. When that goes wrong the request still returns HTTP 200. The only
 symptom is an agent that loops, or a tool call printed as text.
 
-**Status: version 0.6.0. The 12-step plan it was built along is finished and [reviewed](docs/week12-review.md). It is an open-source project maintained at about 2 hours a week; there is no hosted or paid version and none is planned. Early and incomplete.** See [What works today](#what-works-today), [DESIGN.md](DESIGN.md) for how it decides and what was measured, and [LIMITATIONS.md](LIMITATIONS.md) for what it cannot tell you.
+**Status: version 0.7.0. The 12-step plan it was built along is finished and [reviewed](docs/week12-review.md). It is an open-source project maintained at about 2 hours a week; there is no hosted or paid version and none is planned. Early and incomplete.** See [What works today](#what-works-today), [DESIGN.md](DESIGN.md) for how it decides and what was measured, and [LIMITATIONS.md](LIMITATIONS.md) for what it cannot tell you.
 
 ## What it has found
 
@@ -39,9 +39,9 @@ uv run parity zoo --fault merged-calls
 
 Without `--transcripts` the zoo replays the clean answers, which ship in the wheel, so once the
 package is installed the demo needs no clone. There is no PyPI package; without a clone, put
-`uvx --from git+https://github.com/tomaionescu/endpoint-parity@v0.6.0` in place of `uv run` in both
-commands (checked on 2026-12-09 with a wheel built from the source of the
-[0.6.0 release](https://github.com/tomaionescu/endpoint-parity/releases/tag/v0.6.0)).
+`uvx --from git+https://github.com/tomaionescu/endpoint-parity@v0.7.0` in place of `uv run` in both
+commands, or install the wheel from the
+[0.7.0 release](https://github.com/tomaionescu/endpoint-parity/releases/tag/v0.7.0).
 
 In a second terminal:
 
@@ -365,7 +365,7 @@ jobs:
         run: |
           your-server-command --port 8080 &
           for i in $(seq 90); do curl -sf http://127.0.0.1:8080/v1/models && break; sleep 2; done
-      - uses: tomaionescu/endpoint-parity@v0.6.0
+      - uses: tomaionescu/endpoint-parity@v0.7.0
         with:
           base-url: http://127.0.0.1:8080/v1
           model: your-model
@@ -377,7 +377,7 @@ jobs:
           path: parity-out
 ```
 
-The `v0.6.0` tag marks a commit whose self-test ran green on GitHub.
+The [Action self-test](https://github.com/tomaionescu/endpoint-parity/actions/workflows/action-selftest.yml) checks both a clean response and a deliberately broken stream.
 
 Replace the two `your-...` placeholders with your server command and model name.
 

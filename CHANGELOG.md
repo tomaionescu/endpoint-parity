@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 (2026-12-15)
 
-- `parity check` reports differences in the arguments of completed tool calls with matching names, including repeated calls to one tool. Ambiguous comparisons get a separate finding. Both are `inconclusive` and leave the exit code unchanged.
+- `parity check` now flags changes in tool arguments between streamed and non-streamed answers, even when both pass their individual checks. Calling a weather tool for Paris twice differs from calling it once for Paris and once for Rome. Reordering those two calls is fine.
+- `stream.arguments_differ` reports unmatched calls. `stream.arguments_uncompared` flags ambiguous JSON keys or comparison limits. Both results are `inconclusive` because the answers come from separate generations. Neither changes the exit code or prints argument values.
 - Stream reassembly splits the events once and joins argument fragments once per tool call.
 
 ## 0.6.0 (2026-12-09)
