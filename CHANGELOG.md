@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `parity check` reports differences in the arguments of completed tool calls with matching names, including repeated calls to one tool. Ambiguous comparisons get a separate finding. Both are `inconclusive` and leave the exit code unchanged.
+- Stream reassembly splits the events once and joins argument fragments once per tool call.
+
 ## 0.6.0 (2026-12-09)
 
 Fixed:

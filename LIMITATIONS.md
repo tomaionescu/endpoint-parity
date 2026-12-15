@@ -80,6 +80,7 @@ Most lines name the file where the behaviour is, or the findings document where 
 
 ## Stream rules
 
+- Matching arguments in two generations cannot establish what the model originally wrote. Different arguments can result from generation alone. The comparison ignores call IDs and call order, which can matter to an application that executes calls in sequence.
 - S007, S008 and S009 are inferred from the API description, not stated in it ([docs/stream-rules.md](docs/stream-rules.md)). A server could dispute them.
 - A compat warning is true for the client version it names. Rerun `tools/client_check.py` when you upgrade a client; it needs the libraries installed.
 - Seven client packages were examined. A stream with no warning can still break a client that was not examined. `@ai-sdk/openai-compatible` is not run by `tools/client_check.py`.

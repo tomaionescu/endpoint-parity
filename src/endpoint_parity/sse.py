@@ -187,7 +187,8 @@ def reassemble(raw: str) -> Reassembled:
     def bad(rule: str, event: int, detail: str = "") -> None:
         out.violations.append(Violation(rule, event, detail))
 
-    for n, payload in enumerate(data_events(raw)):
+    events = data_events(raw)
+    for n, payload in enumerate(events):
         if done:
             bad("S003", n, payload[:80])
             continue
@@ -260,7 +261,9 @@ def reassemble(raw: str) -> Reassembled:
                 if not first and previous != index:
                     once("C009", n, None, f"index {index} continues after index {previous}")
                 previous = index
-                call = calls.setdefault(index, {"id": None, "name": None, "arguments": ""})
+                if first:
+                    calls[index] = {"id": None, "name": None, "pieces": []}
+                call = calls[index]
                 fn = tc.get("function")
                 if fn is None:
                     once("C004", n, index, f"index {index}")
@@ -290,14 +293,15 @@ def reassemble(raw: str) -> Reassembled:
                 if not isinstance(args, (str, type(None))):
                     bad("S010", n, "function.arguments")
                 elif args:
-                    call["arguments"] += args
+                    # Join once per index. Copying the growing prefix on every delta is quadratic.
+                    call["pieces"].append(args)
             finish = choice.get("finish_reason")
             if not isinstance(finish, (str, type(None))):
                 bad("S010", n, "finish_reason")
             elif finish:
                 out.finish_reason = finish
 
-    total = len(data_events(raw))
+    total = len(events)
     if not done:
         bad("S002", total)
     if out.finish_reason is None and out.error is None:
@@ -317,7 +321,7 @@ def reassemble(raw: str) -> Reassembled:
                 "index": index,
                 "id": call["id"],
                 "type": "function",
-                "function": {"name": call["name"], "arguments": call["arguments"]},
+                "function": {"name": call["name"], "arguments": "".join(call["pieces"])},
             }
             for index, call in sorted(calls.items())
         ]

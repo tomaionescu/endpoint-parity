@@ -17,7 +17,7 @@ from math import comb, isfinite
 from . import sse
 
 # The checks that fail a sample in each class. A check in no class (warnings, `ok`, `transport`, which
-# `answered` reads from the sample's own field, `stream.shape_differs`, which needs both modes) changes nothing.
+# `answered` reads from the sample's own field, comparisons that need both modes) changes nothing.
 FAILS = {
     "answered": frozenset({"http.rejected", "response.shape", "stream.error_event"}),
     "call.made": frozenset({"tool.not_called", "tool.required_missing", "tool.markup_in_content"}),
@@ -26,7 +26,8 @@ FAILS = {
     "text.answer": frozenset({"tool.unexpected_call", "content.empty", "content.missing_fact", "tool.markup_in_content"}),
     "stream.spec": frozenset(f"stream.{rule}" for rule, (severity, _) in sse.RULES.items() if severity == "spec"),
 }
-NO_CLASS = frozenset({"ok", "transport", "stream.shape_differs", "tool.missing_id", "finish_reason.mismatch"}
+NO_CLASS = frozenset({"ok", "transport", "stream.shape_differs", "stream.arguments_differ",
+                      "stream.arguments_uncompared", "tool.missing_id", "finish_reason.mismatch"}
                      | {f"stream.{rule}" for rule, (severity, _) in sse.RULES.items() if severity == "compat"})
 THRESHOLD = 0.05 / len(FAILS)  # Bonferroni over the five classes
 OVERLOAD_LIMIT = 0.05  # share of a class's samples lost to overload above which a side is not compared

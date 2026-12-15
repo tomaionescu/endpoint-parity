@@ -209,7 +209,8 @@ def test_the_check_classes_written_out():
                        "tool.arguments_not_object", "tool.arguments_schema"},
         "text.answer": {"tool.unexpected_call", "content.empty", "content.missing_fact", "tool.markup_in_content"},
     }
-    assert stats.NO_CLASS == {"ok", "transport", "stream.shape_differs", "tool.missing_id", "finish_reason.mismatch"} \
+    assert stats.NO_CLASS == {"ok", "transport", "stream.shape_differs", "stream.arguments_differ",
+                              "stream.arguments_uncompared", "tool.missing_id", "finish_reason.mismatch"} \
         | {f"stream.C{n:03}" for n in range(1, 11)}
 
 
@@ -504,7 +505,8 @@ def test_sample_sends_every_request_with_a_seed_of_its_own_in_a_shuffled_order()
 def test_each_mode_is_evaluated_on_its_own():
     with zoo.running(CLEAN, "markup-in-content", 0.5) as url:
         samples = runner.sample([fx for fx in FIXTURES if fx.id == "tool-required"], url, "zoo", 20, 0.7, 0)
-    assert not any(check == "stream.shape_differs" for r in samples["results"] for check, _ in r["verdicts"])
+    paired = {"stream.shape_differs", "stream.arguments_differ", "stream.arguments_uncompared"}
+    assert not any(check in paired for r in samples["results"] for check, _ in r["verdicts"])
 
 
 def test_the_seed_reaches_the_server_and_decides_the_fault():

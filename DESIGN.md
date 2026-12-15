@@ -62,9 +62,19 @@ different strength.
 | The model's own chat template (through transformers), or mistral-common, as a differential oracle for prompts | The prompt text the server builds, and on llama.cpp its token ids, against the reference | That the serving layer builds a different prompt. No text is generated, so the model is not involved | That the difference changes what the model answers (see KNOWN-BUGS.md, "Not measured") | `pass`, `warn`, `fail`, `skipped` |
 | OpenAI's harmony library (`openai-harmony`) for gpt-oss, `--reference harmony`, as a second differential oracle for prompts | The same as the row above; the server's `Current date:` line is adopted, not compared | That the server's prompt differs from what the harmony library renders | That the server is wrong: as this tool drives them, OpenAI's own chat template differs from the library in four ways (KNOWN-BUGS.md), and a server that follows the template fails on them | `pass`, `warn`, `fail`, `skipped` |
 | The fixture's own expectations (`expect.tool_call`, `expect.tool_name`, `expect.content_contains`, the tool's JSON Schema), as a weak oracle | The returned message against what a sensible answer would contain | Only a failure where the request leaves the model no choice: a forced `tool_choice` ignored, a call although no tools were offered | That the server is at fault in any other case: a model can decline, call another tool or break the schema by itself | `inconclusive`; `fail` only where the request left no choice: a forced `tool_choice`, a call when no tools were offered, or a call with no usable name |
-| Non-streamed against streamed answer of the same request | The sorted names of the tool calls in the two modes | Nothing on its own: the two requests are two generations | That a streaming parser is broken (markup in `content` is reported by the checks above) | `inconclusive` |
+| Non-streamed against streamed answer of the same request | Tool names and counts, then arguments for matching names on completed calls | The two generations contain different calls | That a streaming parser is broken (markup in `content` is reported by the checks above) | `inconclusive` |
 | The answer's own `content`, read by the reference parser (`triage.content`) | Tool-call markup the server left in `content`, against the layout the model's template teaches | That the model wrote a well-formed, schema-valid call and the server returned it as text | Anything about formats the parser does not read (only `<tool_call>` layouts) | `fail`, `inconclusive`, `skipped` |
 | A raw replay of the reference prompt (`triage.replay`) | One raw completion, where the server neither builds the prompt nor parses the output, against the chat answer | That, after reasoning word for word identical to the chat answer, the model wrote a well-formed call the chat answer does not have | That the chat run took the same path after the reasoning. The two are separate runs | `fail`, `warn`, `inconclusive`, `skipped` |
+
+When the names and counts match, both answers finish with `tool_calls` or
+`stop`, and both pass or only warn, compare the counts of each (tool name,
+argument object) pair. Call IDs and call order can vary between generations.
+Argument equality follows [RFC 6902 section 4.6](https://www.rfc-editor.org/rfc/rfc6902.html#section-4.6).
+Object order is irrelevant, array order matters, booleans differ from numbers
+and numbers compare by value. Parse the original decimals again to avoid
+rounding two different values to one float. A repeated object key has
+[no portable interpretation](https://www.rfc-editor.org/rfc/rfc8259.html#section-4),
+so report the comparison as unavailable. Neither finding prints argument values.
 
 ### Every check the tool emits
 
@@ -94,6 +104,8 @@ or names a function. "Truncated" means `finish_reason` is `length`.
 | `content.empty` | checks.py | `inconclusive` |
 | `content.missing_fact` | checks.py | `inconclusive` |
 | `stream.shape_differs` | checks.py | `inconclusive`, mode `both` |
+| `stream.arguments_differ` | checks.py | `inconclusive`, mode `both`, matching names but different argument values or counts for a value |
+| `stream.arguments_uncompared` | checks.py | `inconclusive`, mode `both`, repeated object key or comparison limit |
 | `ok` | checks.py | `pass`: the mode produced no other verdict |
 | `parity.no_render_route` | parity.py | `skipped`, one verdict for fixture `(all)` |
 | `parity.reference_error` | parity.py | `skipped`: the reference template, mistral-common or the harmony reference refused the conversation |
@@ -360,7 +372,7 @@ has no prompt parity or triage verdicts.
   the shuffle's seed, so that a drift during the run does not line up with
   fixtures (runner.py, `_sample`).
 - Each mode on its own. A sample is evaluated as one mode of one request, so
-  `stream.shape_differs`, which needs both modes, never appears.
+  the paired name and argument comparisons never appear.
 - Why not temperature 0. Repeats at temperature 0 are near copies, not
   samples: `sample` refuses a temperature that is not a finite number above 0
   (cli.py). On llama.cpp five repeat runs at temperature 0 gave the same
@@ -401,7 +413,8 @@ verdict is not read, so `inconclusive` fails a class as `fail` does.
 | `stream.spec` | all 13, streamed mode only | 13 | `stream.S001` to `stream.S004`, `stream.S007` to `stream.S011` | `answered` passed |
 
 In no class: `ok`, `transport` (`answered` is read from the sample's own
-field), `stream.shape_differs`, `tool.missing_id`, `finish_reason.mismatch`
+field), `stream.shape_differs`, `stream.arguments_differ`,
+`stream.arguments_uncompared`, `tool.missing_id`, `finish_reason.mismatch`
 and the compat warnings `stream.C001` to `stream.C010` (`NO_CLASS`). A test
 checks that every check id the code can emit is in a class or in that list
 (tests/test_stats.py).

@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from dataclasses import asdict, dataclass
+from decimal import Decimal, InvalidOperation
 
 from . import sse
 from .fixture import Fixture
@@ -240,9 +242,51 @@ def _parse_nonstream(fx: Fixture, attempt: Attempt) -> tuple[dict | None, str | 
         return None, None, [Verdict(fx.id, "nonstream", "response.shape", "fail", detail)]
 
 
+def _argument_key(text: str) -> frozenset:
+    """Hashable JSON value for an already checked argument object (RFC 6902 section 4.6)."""
+    def freeze(value):
+        if isinstance(value, list):
+            return tuple(freeze(v) for v in value)
+        if isinstance(value, bool):
+            return (bool, value)  # Python otherwise matches true with 1 and false with 0.
+        if isinstance(value, Decimal) and not value.is_finite():
+            raise InvalidOperation  # Unsupported exponent with decimal traps disabled.
+        return value
+
+    def object_key(pairs):
+        # A normal dict silently keeps only the last occurrence, which some other clients do not.
+        if len(dict(pairs)) != len(pairs):
+            raise ValueError("duplicate key")
+        return frozenset((k, freeze(v)) for k, v in pairs)
+
+    # Keep the original JSON numbers exact even when two would round to the same float.
+    return json.loads(text, parse_float=Decimal, object_pairs_hook=object_key)
+
+
+def _compare_arguments(fx: Fixture, messages: dict[str, dict]) -> list[Verdict]:
+    # IDs belong to one generation. Pair by name and value, keeping the count of each call.
+    try:
+        calls = {
+            mode: Counter((c["function"]["name"], _argument_key(c["function"]["arguments"]))
+                          for c in m["tool_calls"])
+            for mode, m in messages.items()
+        }
+        missing = calls["nonstream"] - calls["stream"]
+    except (ValueError, InvalidOperation, RecursionError) as err:
+        why = "repeated JSON object key" if isinstance(err, ValueError) else "number or nesting outside comparison limits"
+        return [Verdict(fx.id, "both", "stream.arguments_uncompared", "inconclusive", why)]
+    if not missing:
+        return []
+    name, _ = next(iter(missing))
+    return [Verdict(fx.id, "both", "stream.arguments_differ", "inconclusive",
+                    f"same tool names, but {missing.total()} of {calls['nonstream'].total()} calls unmatched by arguments "
+                    f"in each mode (first unmatched tool {name!r}). Separate generations can differ.")]
+
+
 def evaluate(fx: Fixture, attempts: dict[str, Attempt]) -> list[Verdict]:
     verdicts: list[Verdict] = []
     messages: dict[str, dict] = {}
+    finished = True
     for mode, attempt in attempts.items():
         if attempt.transport_error:
             verdicts.append(Verdict(fx.id, mode, "transport", "skipped", attempt.transport_error))
@@ -266,6 +310,7 @@ def evaluate(fx: Fixture, attempts: dict[str, Attempt]) -> list[Verdict]:
             (message, finish, shape), last = _parse_nonstream(fx, attempt), None
             verdicts += shape
         if message is not None:
+            finished = finished and finish in ("tool_calls", "stop")
             verdicts += _message_checks(fx, mode, message, finish, last)
             if not any(v.check == "response.shape" for v in verdicts[before:]):
                 messages[mode] = message
@@ -282,6 +327,8 @@ def evaluate(fx: Fixture, attempts: dict[str, Attempt]) -> list[Verdict]:
             # Evidence of a streaming-parser bug only if markup leaked, which is reported above.
             verdicts.append(Verdict(fx.id, "both", "stream.shape_differs", "inconclusive",
                                     f"non-streamed tool calls {shapes['nonstream']}, streamed {shapes['stream']}"))
+        elif shapes["stream"] and finished and all(v.outcome in ("pass", "warn") for v in verdicts):
+            verdicts += _compare_arguments(fx, messages)
     return verdicts
 
 

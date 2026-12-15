@@ -301,6 +301,14 @@ A `fail` says the response is broken. With `--reference`, a `triage` line
 adds who caused a missing tool call, when that can be shown: its text starts with
 `serving:` or `model:`. A `skipped` triage line has neither. See [Serving fault or model fault](#serving-fault-or-model-fault).
 
+When both answers pass or only warn, `parity check` also compares completed
+tool calls with matching names. Suppose one answer calls `get_weather` for
+Paris and Rome. Rome then Paris is a match. Paris twice gives
+`stream.arguments_differ` in the `both` row of the report. A repeated JSON
+key can make the comparison ambiguous (`stream.arguments_uncompared`).
+Both findings are `inconclusive` because the requests generate separate
+answers. They add no requests and leave the exit code unchanged.
+
 ## What works today
 
 - 33 fixture files. The default `core` set has 13: plain chat, a system prompt, tool calls (auto, required, named, nested arguments, non-ASCII arguments, parallel), tool results sent back as a string and as content parts, a tool description with `<`, `>` and `&`, a past tool call with nested arguments, and a past tool call with reasoning before it. Also `edge` (1), `mistral` (3) and `prompt` (16 prompt-only fixtures), chosen with `--fixtures NAME`.

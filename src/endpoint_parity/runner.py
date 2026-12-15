@@ -212,7 +212,7 @@ async def _sample(fixtures: list[Fixture], base_url: str, model: str, samples: i
         async with gate:
             attempt = await _send(client, url, {"X-Parity-Fixture": fx.id}, fx, model, mode, timeout, temperature, seed)
         answer, finish = _answer(fx, attempt)
-        # Each mode on its own: the two modes of one fixture are no longer one pair, so shape_differs cannot apply.
+        # Each sample stands alone, so the paired tool-name and argument comparisons cannot apply.
         verdicts = evaluate(fx, {mode: attempt})
         # A transport error with a status is overload (429 or 5xx) after the retries: not counted. Without one: no answer.
         answered = None if attempt.transport_error and attempt.status is not None else attempt.transport_error is None
